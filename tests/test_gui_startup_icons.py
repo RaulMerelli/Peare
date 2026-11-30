@@ -30,11 +30,14 @@ def test_gui_uses_association_icon_family(peare_gui_path, tmp_path, scale):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows resource icons only")
-def test_startup_icons_load_in_background(peare_gui_path, tmp_path):
+@pytest.mark.parametrize("path_mode", ["absolute", "relative"])
+def test_startup_icons_load_in_background(peare_gui_path, tmp_path, path_mode):
+    executable = peare_gui_path.resolve()
+    launch_path = str(executable) if path_mode == "absolute" else os.path.relpath(executable, Path.cwd())
     settings_file = tmp_path / "startup-icons.ini"
     settings_file.write_text(
         "[RT_FOLDER_CLOSE]\n"
-        f"path={peare_gui_path.as_posix()}\n"
+        f"path={executable.as_posix()}\n"
         "ordinal=IDI_ICON1\n"
         "iconExt=folder_close\n",
         encoding="utf-8")
@@ -51,9 +54,9 @@ def test_startup_icons_load_in_background(peare_gui_path, tmp_path):
 
     environment = dict(os.environ)
     environment["QT_QPA_PLATFORM"] = "offscreen"
-    environment["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(plugin_dir)
+    environment["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(plugin_dir.resolve())
     result = subprocess.run(
-        [str(peare_gui_path), "--startup-icons-test", str(settings_file)],
+        [launch_path, "--startup-icons-test", str(settings_file)],
         capture_output=True,
         text=True,
         env=environment,

@@ -41,7 +41,7 @@ jobs:
           -DPEARE_CXX_STANDARD=11
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 2
 
       - name: Stage binaries
         run: |
