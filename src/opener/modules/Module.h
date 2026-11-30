@@ -80,6 +80,10 @@ class IModule {
 public:
     virtual ~IModule() = default;
     virtual const ModuleInfo& info() const noexcept = 0;
+    const QStringList& sourceFiles() const { return sourceFiles_; }
+    void addSourceFiles(const QStringList& paths) { sourceFiles_.append(paths); }
+private:
+    QStringList sourceFiles_;
 };
 
 class IResourceContainer {
@@ -99,5 +103,10 @@ public:
 };
 
 using ModulePtr = std::unique_ptr<IModule>;
+
+inline ModulePtr withSourceFiles(ModulePtr module, const QStringList& paths) {
+    if (module) module->addSourceFiles(paths);
+    return module;
+}
 
 } // namespace peare

@@ -1253,6 +1253,10 @@ bool openArchive(const std::uint8_t* bytes, std::size_t archiveSize,
     if (crc32(next, nextLength) != readLe32(bytes + 28)) {
         return false;
     }
+    if (nextLength == 0) {
+        resources->clear();
+        return true;
+    }
     Cursor header(next, nextLength);
     std::uint8_t property = 0;
     if (!header.byte(&property)) return false;
@@ -1488,9 +1492,10 @@ ModulePtr SevenZipModule::open(const QString& filePath, const QString& password)
         return module;
     }
     if (filePath.endsWith(QStringLiteral(".001"), Qt::CaseInsensitive)) {
+        QStringList volumePaths;
         auto data = std::make_shared<std::vector<std::uint8_t>>();
         const auto appendVolume = [](QFile& volume, std::vector<std::uint8_t>* output) {
-            std::array<std::uint8_t, 1024 * 1024> chunk{};
+            std::vector<std::uint8_t> chunk(1024 * 1024);
             for (;;) {
                 const qint64 count = volume.read(
                     reinterpret_cast<char*>(chunk.data()), qint64(chunk.size()));
@@ -1517,6 +1522,7 @@ ModulePtr SevenZipModule::open(const QString& filePath, const QString& password)
                     QFile nextVolume(volumePath);
                     if (!nextVolume.open(QIODevice::ReadOnly) ||
                         !appendVolume(nextVolume, data.get())) break;
+                    volumePaths.append(volumePath);
                 }
             }
         }
@@ -1524,6 +1530,7 @@ ModulePtr SevenZipModule::open(const QString& filePath, const QString& password)
         module->info_.filePath = filePath;
         module->info_.format = ModuleFormat::SEVEN_ZIP;
         module->info_.description = QStringLiteral("7-Zip archive");
+        module->addSourceFiles(volumePaths);
         std::shared_ptr<void> owner = data;
         if (!openArchive(data->data(), data->size(), filePath, password,
                          &module->resources_, &module->info_.openError, owner)) {

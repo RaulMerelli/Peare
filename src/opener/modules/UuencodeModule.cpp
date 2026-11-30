@@ -5,13 +5,11 @@
 #include <QBuffer>
 #include <QFile>
 #include <QIODevice>
-#include <QTemporaryFile>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <limits>
-#include <mutex>
 #include <memory>
 
 namespace peare {
@@ -178,34 +176,6 @@ bool writeAll(QIODevice& output, const std::uint8_t* data, qint64 size)
     return true;
 }
 
-class UuencodeFileStore final : public fs::IByteStore {
-public:
-    UuencodeFileStore(std::shared_ptr<QTemporaryFile> file, std::int64_t size)
-        : file_(std::move(file)), size_(size) {}
-
-    std::int64_t capacity() const override { return size_; }
-
-    int read(std::int64_t pos, std::uint8_t* destination, int count) const override
-    {
-        if (!file_ || !destination || pos < 0 || count <= 0 || pos >= size_) return 0;
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!file_->seek(pos)) return 0;
-        const qint64 request = std::min<std::int64_t>(count, size_ - pos);
-        const qint64 received = file_->read(reinterpret_cast<char*>(destination), request);
-        return received > 0 ? int(received) : 0;
-    }
-
-    bool validate() const override
-    {
-        return file_ && file_->isOpen() && file_->size() == size_;
-    }
-
-private:
-    std::shared_ptr<QTemporaryFile> file_;
-    std::int64_t size_ = 0;
-    mutable std::mutex mutex_;
-};
-
 QString payloadName(QByteArray name)
 {
     const qsizetype slash = std::max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
@@ -328,12 +298,12 @@ ModulePtr UuencodeModule::open(QIODevice& input, const QString& logicalName)
             return module;
         }
 
-        auto decodedFile = std::make_shared<QTemporaryFile>();
-        if (!decodedFile->open()) {
-            module->info_.error = decodedFile->errorString();
+        QByteArray decodedBytes;
+        QBuffer decodedOutput(&decodedBytes);
+        if (!decodedOutput.open(QIODevice::WriteOnly)) {
+            module->info_.error = decodedOutput.errorString();
             return module;
         }
-        std::int64_t decodedSize = 0;
         bool sawZeroLengthLine = false;
         bool sawEnd = false;
         bool hasBase64Padding = false;
@@ -362,29 +332,26 @@ ModulePtr UuencodeModule::open(QIODevice& input, const QString& logicalName)
                 if (line.at(0) == ' ' || line.at(0) == '`') sawZeroLengthLine = true;
                 decodedData = decodedLine.data();
             }
-            if (decodedSize > std::numeric_limits<std::int64_t>::max() - lineSize ||
-                !writeAll(*decodedFile, decodedData, lineSize)) {
+            if (!writeAll(decodedOutput, decodedData, lineSize)) {
                 module->info_.error = QStringLiteral("Cannot store decoded UUencode payload");
                 return module;
             }
-            decodedSize += lineSize;
         }
         if (!sawEnd) {
             module->info_.error = QStringLiteral("UUencode end marker is missing");
             return module;
         }
-        if (!decodedFile->flush() || !decodedFile->seek(0)) {
-            module->info_.error = decodedFile->errorString();
-            return module;
-        }
+        decodedOutput.close();
 
         ResourceEntry entry;
         entry.name = payloadName(encodedName);
         entry.type = QStringLiteral("UUE_FILE");
         entry.format = ModuleFormat::UUE;
         entry.isEmbeddedFile = true;
-        entry.dataSize = quint64(decodedSize);
-        entry.content = std::make_shared<UuencodeFileStore>(decodedFile, decodedSize);
+        entry.dataSize = quint64(decodedBytes.size());
+        entry.content = std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(decodedBytes.constData()),
+            std::size_t(decodedBytes.size()));
         entry.hierarchyPath = QStringList() << entry.name;
         module->resources_.push_back(std::move(entry));
         encodedName.clear();

@@ -391,16 +391,22 @@ void appendNeStructure(QVector<ResourceEntry>& destination, const QByteArray& da
 
 std::unique_ptr<NeModule> NeModule::open(const QString& filePath)
 {
-    auto module = std::unique_ptr<NeModule>(new NeModule);
-    module->info_.filePath = filePath;
-    module->info_.format = ModuleFormat::NE;
-
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
+        auto module = std::unique_ptr<NeModule>(new NeModule);
+        module->info_.filePath = filePath;
+        module->info_.format = ModuleFormat::NE;
         module->info_.error = file.errorString();
         return module;
     }
-    const QByteArray fileBytes = file.readAll();
+    return open(file.readAll(), filePath);
+}
+
+std::unique_ptr<NeModule> NeModule::open(const QByteArray& fileBytes, const QString& filePath)
+{
+    auto module = std::unique_ptr<NeModule>(new NeModule);
+    module->info_.filePath = filePath;
+    module->info_.format = ModuleFormat::NE;
 
     qsizetype neHeaderOffset = 0;
     if (fileBytes.size() >= 2 && u16(fileBytes, 0) == 0x454E) {

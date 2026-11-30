@@ -1181,7 +1181,7 @@ target_compile_definitions(PeareExtFs PRIVATE
     CONFIG_DEBUG_PRINTF=0
     CONFIG_DEBUG_ASSERT=0
 )
-target_include_directories(PeareExtFs PUBLIC
+target_include_directories(PeareExtFs SYSTEM PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/writer/third_party/lwext4/include
 )
 set_target_properties(PeareExtFs PROPERTIES
@@ -1200,6 +1200,22 @@ include(src/writer/third_party/ntfs-3g/PeareNtfs3g.cmake)
 set(PEARE_APP_SOURCES
     src/app/main.cpp
     src/app/MainWindow.cpp
+    src/app/GuiIcons.cpp
+    src/app/GuiIcons.h
+    src/app/ImagePreviewWidget.cpp
+    src/app/ImagePreviewWidget.h
+    src/app/FileTypeCategories.cpp
+    src/app/FileTypeCategories.h
+    src/app/ExtractionDialog.cpp
+    src/app/ExtractionDialog.h
+    src/app/ArchiveCreationDialog.cpp
+    src/app/ArchiveCreationDialog.h
+    src/app/ExtractionJob.cpp
+    src/app/ExtractionJob.h
+    src/app/SearchDialog.cpp
+    src/app/SearchDialog.h
+    src/app/LocalDirectoryListing.cpp
+    src/app/LocalDirectoryListing.h
     src/app/MainWindow.h
     src/app/FileAssociationSettingsDialog.cpp
     src/app/FileAssociationSettingsDialog.h
@@ -1240,7 +1256,8 @@ target_include_directories(Peare PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/decoder/api
     ${CMAKE_CURRENT_SOURCE_DIR}/src/writer/api
 )
-target_link_libraries(Peare PRIVATE PeareOpener PeareDecoder PeareWriter ${PEARE_QT_WIDGETS})
+target_link_libraries(Peare PRIVATE PeareOpener PeareDecoder PeareWriter
+    ${PEARE_QT_WIDGETS} ${PEARE_QT_CORE5COMPAT})
 if(WIN32)
     target_link_libraries(Peare PRIVATE shell32 shlwapi advapi32)
 endif()

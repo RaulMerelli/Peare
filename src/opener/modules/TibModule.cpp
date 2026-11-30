@@ -118,7 +118,7 @@ struct TibOpenedContext {
 };
 
 bool readVaultKey(const QDir& dir, const QString& password, std::vector<std::uint8_t>* key,
-                  bool* encrypted, std::string* error) {
+                  bool* encrypted, std::string* error, QStringList* paths) {
     *encrypted = false;
     QByteArray keyInfo;
     QDir meta(dir.filePath(QStringLiteral(".meta")));
@@ -141,6 +141,7 @@ bool readVaultKey(const QDir& dir, const QString& password, std::vector<std::uin
             else if (xml.isEndElement() && xml.name() == QLatin1String("metainfo"))
                 location = false;
         }
+        if (!xml.hasError() && !method.isEmpty() && paths) paths->append(info.absoluteFilePath());
         if (!xml.hasError() && !method.isEmpty() && method != QLatin1String("0")) {
             const QByteArray hex = encoded.toLatin1();
             if (*encrypted || hex.isEmpty() || hex.size() % 2 != 0) {
@@ -199,7 +200,7 @@ private:
 };
 
 std::shared_ptr<fs::TibDedupProvider> findDedupProvider(const QString& name, const QString& password,
-                                                        std::string* error, bool disk) {
+                                                        std::string* error, bool disk, QStringList* paths) {
     const QFileInfo file(name);
     if (!file.isFile()) return std::shared_ptr<fs::TibDedupProvider>();
     QDir dir = file.absoluteDir();
@@ -233,11 +234,15 @@ std::shared_ptr<fs::TibDedupProvider> findDedupProvider(const QString& name, con
             }
             stores[group].push_back(std::make_pair(source,
                 used > static_cast<std::uint64_t>(capacity) ? capacity : static_cast<std::int64_t>(used)));
+            if (paths) {
+                paths->append(path);
+                if (QFileInfo::exists(sizePath)) paths->append(sizePath);
+            }
         }
         if (!stores[0].empty() || !stores[1].empty() || invalid[0] || invalid[1]) {
             std::vector<std::uint8_t> key;
             bool encrypted = false;
-            if (!readVaultKey(dir, password, &key, &encrypted, error)) return std::shared_ptr<fs::TibDedupProvider>();
+            if (!readVaultKey(dir, password, &key, &encrypted, error, paths)) return std::shared_ptr<fs::TibDedupProvider>();
             std::vector<std::shared_ptr<fs::TibDedupProvider> > providers;
             for (int group = 0; group != 2; ++group) {
                 if (invalid[group] || stores[group].empty()) continue;
@@ -745,6 +750,8 @@ bool openTibFilesystemV1Catalog(const fs::ByteStorePtr& source, QVector<Resource
 } // namespace
 
 ModulePtr TibModule::open(const QString& path, const QString& password) {
+    QStringList paths;
+    const auto finish = [&](ModulePtr module) -> ModulePtr { return withSourceFiles(std::move(module), paths); };
     const fs::ByteStorePtr selected = std::make_shared<fs::QFileByteStore>(path);
     QDir vault = QFileInfo(path).absoluteDir();
     do {
@@ -757,7 +764,7 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
             std::vector<std::uint8_t> key;
             bool encrypted = false;
             std::string vaultError;
-            if (!readVaultKey(vault, password, &key, &encrypted, &vaultError)) {
+            if (!readVaultKey(vault, password, &key, &encrypted, &vaultError, &paths)) {
                 auto module = peare::makeUnique<TibModule>();
                 module->info_.filePath = path;
                 module->info_.format = ModuleFormat::TIB;
@@ -817,7 +824,7 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
                 const std::int64_t tailOffset = trailerOffset + sizeof(trailer);
                 fs::ByteStorePtr tail = std::make_shared<fs::SubStore>(selected, tailOffset, size - tailOffset);
                 fs::ByteStorePtr rest = std::make_shared<TibPrefixedStore>(content, tail, selected);
-                return open(std::make_shared<TibPrefixedStore>(prefix, rest, selected), path, QString(), password);
+                return finish(open(std::make_shared<TibPrefixedStore>(prefix, rest, selected), path, QString(), password));
             }
             break;
         }
@@ -826,13 +833,14 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
     if (readExactStore(selected, 0, signature, sizeof(signature)) &&
         fs::tibheader::le32(signature) == 0xa2b924ceU && fs::tibheader::le16(signature + 6) == 1) {
         const QString companionPath = path + QStringLiteral(".metadata");
-        return openMac(selected, std::make_shared<fs::QFileByteStore>(companionPath), path, companionPath);
+        paths.append(companionPath);
+        return finish(openMac(selected, std::make_shared<fs::QFileByteStore>(companionPath), path, companionPath));
     }
     const QFileInfo info(path);
     VolumeHeader selectedHeader;
     if (!volumeHeader(selected, &selectedHeader) ||
         info.suffix().compare(QStringLiteral("tib"), Qt::CaseInsensitive) != 0)
-        return open(selected, path, QString(), password);
+        return finish(open(selected, path, QString(), password));
     const QString stem = info.completeBaseName();
     const QString suffix = QString::number(selectedHeader.number);
     const QFileInfoList files = info.dir().entryInfoList(QDir::Files | QDir::Hidden | QDir::System);
@@ -866,7 +874,7 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
     } else if (stem.endsWith(suffix)) {
         base.chop(suffix.size());
     } else {
-        return open(selected, path, QString(), password);
+        return finish(open(selected, path, QString(), password));
     }
 
     QMap<std::uint32_t, fs::ByteStorePtr> candidates;
@@ -878,6 +886,7 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
         if (!volumeHeader(source, &header) || header.archiveId != selectedHeader.archiveId) continue;
         if (candidates.contains(header.number)) { ambiguous = true; break; }
         candidates.insert(header.number, source);
+        paths.append(file.absoluteFilePath());
     }
     const bool standaloneFallback = !ambiguous && selectedHeader.number == 1 && candidates.size() <= 1;
 
@@ -912,7 +921,7 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
             fs::ByteStorePtr contextual = std::make_shared<TibOldContextStore>(oldParts.front(), directory);
             if (!listOld(directory, contextual, QString(), &module->resources_, &module->info_.error))
                 module->resources_.clear();
-            return ModulePtr(std::move(module));
+            return finish(ModulePtr(std::move(module)));
         }
         std::uint8_t legacyPrefix[4];
         if (parts.size() > 1 &&
@@ -924,7 +933,7 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
                 legacyLogical = fs::openTibMultiVolume(oldParts, &legacyError);
             if (!legacyLogical && oldParts.size() < parts.size())
                 legacyLogical = fs::openTibMultiVolume(parts, &legacyError);
-            if (legacyLogical) return open(legacyLogical, path, QString(), password);
+            if (legacyLogical) return finish(open(legacyLogical, path, QString(), password));
         }
     }
     fs::ByteStorePtr logical;
@@ -942,7 +951,7 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
         logical.reset();
         error = "Invalid TIB assembled size or first volume";
     }
-    if (!logical && standaloneFallback) return open(selected, path, QString(), password);
+    if (!logical && standaloneFallback) return finish(open(selected, path, QString(), password));
     if (!logical) {
         auto module = peare::makeUnique<TibModule>();
         module->info_.filePath = path;
@@ -952,7 +961,7 @@ ModulePtr TibModule::open(const QString& path, const QString& password) {
         return ModulePtr(std::move(module));
     }
     fs::ByteStorePtr prefix = std::make_shared<fs::SubStore>(parts.front(), 0, firstHeader.dataOffset);
-    return open(std::make_shared<TibPrefixedStore>(prefix, logical, parts.front()), path, QString(), password);
+    return finish(open(std::make_shared<TibPrefixedStore>(prefix, logical, parts.front()), path, QString(), password));
 }
 
 ModulePtr TibModule::openParts(const std::vector<std::pair<fs::ByteStorePtr, QString> >& parts,
@@ -1081,7 +1090,9 @@ ModulePtr TibModule::open(const fs::ByteStorePtr& source, const QString& name,
         std::shared_ptr<fs::TibDedupProvider>(), &needsProviderDuringProbe);
     if (!existing && !openedDisk && fileBacked && needsProviderDuringProbe) {
         std::string providerError;
-        diskProvider = findDedupProvider(name, password, &providerError, true);
+        QStringList paths;
+        diskProvider = findDedupProvider(name, password, &providerError, true, &paths);
+        module->addSourceFiles(paths);
         if (diskProvider) {
             partitions.clear();
             openedDisk = fs::openTibLegacyDisk(source, &partitions, &error, diskProvider);
@@ -1311,8 +1322,10 @@ ModulePtr TibModule::open(const fs::ByteStorePtr& source, const QString& name,
             [](const fs::TibFileItem& item) { return item.providerRequired && !item.directory; });
         if (needsProvider && !existing) {
             const auto prefixed = std::dynamic_pointer_cast<TibPrefixedStore>(source);
+            QStringList paths;
             if (std::dynamic_pointer_cast<fs::QFileByteStore>(source) || (prefixed && prefixed->isFileBacked()))
-                provider = findDedupProvider(name, password, &providerError, false);
+                provider = findDedupProvider(name, password, &providerError, false, &paths);
+            module->addSourceFiles(paths);
             if (provider) {
                 const auto contextual = std::dynamic_pointer_cast<TibContextStore>(directorySource);
                 if (contextual) {
@@ -1455,7 +1468,9 @@ ModulePtr TibModule::open(const fs::ByteStorePtr& source, const QString& name,
     }
     if (fs::tibLegacyNeedsDedupProvider(partitions) && fileBacked) {
         std::string providerError;
-        if (!diskProvider) diskProvider = findDedupProvider(name, password, &providerError, true);
+        QStringList paths;
+        if (!diskProvider) diskProvider = findDedupProvider(name, password, &providerError, true, &paths);
+        module->addSourceFiles(paths);
         fs::attachTibLegacyDedupProvider(&partitions, diskProvider);
     }
     const std::vector<fs::ByteStorePtr> partitionStores = fs::makeTibLegacyPartitionStores(partitions);

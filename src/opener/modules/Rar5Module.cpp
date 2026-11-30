@@ -776,6 +776,7 @@ ModulePtr Rar5Module::open(const fs::ByteStorePtr& initialSource, const QString&
                 }
                 source = nextSource;
                 currentSourcePath = nextPath;
+                module->addSourceFiles({nextPath});
                 position = nextMarker + std::int64_t(sizeof(kMarker));
                 encryptedHeaders = false;
                 headerKey.fill(char(0));

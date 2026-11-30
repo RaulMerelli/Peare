@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from external_tools import tar_executable
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -197,7 +198,7 @@ def test_fonts_return_metadata_text_rendering_and_glyphs(mcp):
 
 
 def test_update_compressed_tar_by_reference(mcp, tmp_path):
-    tar = shutil.which("tar")
+    tar = tar_executable()
     if not tar:
         pytest.skip("An independent tar utility is required.")
     original = tmp_path / "example.tar.gz"

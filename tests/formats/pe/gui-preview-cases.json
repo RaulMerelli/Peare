@@ -2,6 +2,9 @@
   {
     "name": "pe-group-icon-resource",
     "source": "tests/formats/pe/fixtures/MerelliBattleShip.exe",
-    "tree_path": ".rsrc/RT_GROUP_ICON/#32512/#0"
+    "tree_path": ".rsrc/RT_GROUP_ICON/#32512/#0/#32512",
+    "expected_size": 90,
+    "expected_sha256": "853bdf0220e1c964f8d1f5d341b396404a7ad320f177c11ae884df6ab33d0199",
+    "min_images": 6
   }
 ]

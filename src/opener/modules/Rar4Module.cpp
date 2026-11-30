@@ -534,7 +534,7 @@ ModulePtr Rar4Module::open(const QString& filePath, const QString& password)
             module->info_.error = QStringLiteral("One or more RAR4 volumes are unavailable");
             return module;
         }
-        return open(source, filePath, password);
+        return withSourceFiles(open(source, filePath, password), volumePaths);
     }
     auto holder = std::make_shared<QFile>(filePath);
     if (!holder->open(QIODevice::ReadOnly)) {

@@ -18,6 +18,7 @@ batch `peare_writer_add_files_to_ex()` call creates a new container and adds
 all selected files, or updates an existing target and adds all selected files. A
 failed batch is aborted. The older begin/add/finish functions remain available
 for streaming clients.
+`peare_writer_add_paths_to_ex()` also accepts folders and reports progress and cancellation.
 
 ```c
 size_t peare_writer_create_format_count(void);
@@ -27,6 +28,13 @@ size_t peare_writer_create_variant_count(const char *format_id_utf8);
 peare_writer_status peare_writer_get_create_variant(
     const char *format_id_utf8, size_t index,
     peare_writer_variant *out_variant);
+peare_writer_status peare_writer_get_create_security(
+    const char *format_id_utf8, const char *variant_id_utf8,
+    peare_writer_create_security *out_security);
+peare_writer_status peare_writer_get_create_capabilities(
+    const char *format_id_utf8, const char *variant_id_utf8,
+    peare_writer_create_capabilities *out_capabilities);
+const char *peare_writer_create_empty_extensions(const char *format_id_utf8);
 peare_writer_status peare_writer_create_begin(
     peare_writer_handle writer, const char *format_id_utf8,
     const char *output_path_utf8);
@@ -46,6 +54,11 @@ peare_writer_status peare_writer_add_files_to_ex(
     peare_writer_handle writer, const char *target_path_utf8,
     const peare_writer_create_options *create_options, size_t target_index,
     const peare_writer_input_file *files, size_t file_count);
+peare_writer_status peare_writer_add_paths_to_ex(
+    peare_writer_handle writer, const char *target_path_utf8,
+    const peare_writer_create_options *create_options, size_t target_index,
+    const peare_writer_input_file *paths, size_t path_count,
+    peare_writer_batch_callback progress, void *context);
 peare_writer_status peare_writer_add_file(
     peare_writer_handle writer, const char *source_path_utf8,
     const char *entry_name_utf8);
@@ -70,6 +83,45 @@ are supported. WAD3 creation writes raw, untyped lumps; it does not encode or
 validate GoldSrc miptex, palette, font, or decal payloads.
 
 Format descriptors and their strings remain valid for the process lifetime.
+The creation-capability query accepts a format and optional variant ID.
+`PEARE_WRITER_CREATE_EMPTY_OUTPUT` permits batch creation with `files = NULL` and `file_count = 0`.
+Archive and disk-image formats report this capability. Flat streams and Intel HEX require at least one input file.
+`PEARE_WRITER_CREATE_EMPTY_NEEDS_EXTENSION` requires one of the suffixes returned by `peare_writer_create_empty_extensions()`.
+The suffix list uses semicolon separators and static storage. Do not free it.
+An empty list means no additional filename requirement. Unknown format IDs also return an empty list.
+TAR and compressed TAR formats without a stored TAR member name require these hints for an empty output.
+For example, an empty uncompressed TAR requires `.tar`. An empty BZIP2 TAR accepts `.tar.bz2`, `.tbz`, and the other reported aliases.
+The batch rejects an invalid empty-output name before it writes. Nonempty archives retain normal content-based detection.
+Empty GZIP TAR output stores its TAR member name in the GZIP header and does not require an outer filename hint.
+Updates validate the decoded TAR and retain the wrapper when all its members are deleted.
+Debian updates accept an empty `data.tar` member and preserve the package's other members.
+RPM updates can add files when the original payload is empty, including after all previous files are deleted.
+Updates reorder only per-file metadata arrays, not package scalars, dependency arrays, or shared dictionaries.
+The [RPM tag reference](https://rpm.org/docs/latest/manual/tags.html) defines these groups.
+Compressed zero-filled data without a TAR hint remains a flat stream.
+Unknown IDs return `PEARE_WRITER_INVALID_ARGUMENT` and clear the capability mask.
+Zero-input updates and nonzero input counts with a null input pointer remain invalid.
+`PEARE_WRITER_CREATE_DIRECTORY_INPUT` permits recursive folder inputs through `peare_writer_add_paths_to_ex()`.
+Flat formats without directory entries do not report this capability.
+
+The security query returns creation capabilities for a format and optional variant.
+Use `NULL` or an empty variant ID for the format default.
+Unknown IDs return `PEARE_WRITER_INVALID_ARGUMENT` and clear the output fields.
+The returned `method_name` string has static storage. Do not free it.
+
+`PEARE_WRITER_CREATE_PASSWORD` indicates password-protected creation.
+`PEARE_WRITER_CREATE_ENCRYPTED_NAMES` indicates that creation also encrypts entry names.
+Currently, all 7z creation variants report both capabilities and use AES-256.
+Other creation formats report zero security capabilities.
+
+Set the password with `peare_writer_set_password()` before creation.
+`NULL` clears the password; an empty non-null string requests an empty password.
+An unsupported creation format returns `PEARE_WRITER_UNSUPPORTED_OPERATION` before it writes the output.
+This rule also applies to batch creation and the legacy ZIP creation API.
+The Writer never silently ignores a creation password.
+For existing encrypted archives, the password supplies credentials for the update operation.
+For example, RAR update credentials do not imply encrypted RAR creation support.
+
 Floppy images support the 12 geometries in the Writer variant list. Raw disks
 support MBR and GPT layouts. VHD and VHDX support fixed and dynamic variants.
 VMDK supports monolithic sparse, split sparse, monolithic flat, split flat, and
@@ -95,7 +147,11 @@ preserves the control TAR and updates the data TAR with its original codec.
 
 RPM creation writes unsigned RPM v3 packages with CPIO payloads. The ABI
 offers uncompressed, GZIP, BZIP2, XZ, Zstandard, and LZMA-alone payloads. The
-Writer updates existing RPM v3/v4 packages with supported CPIO payloads. It
+creation API accepts directories, including empty directories. It rejects
+file/directory path conflicts before publication. File digests are encoded
+once as hexadecimal text; non-regular entries have empty digest fields.
+The [LSB package format](https://refspecs.linuxfoundation.org/LSB_3.1.0/LSB-Core-generic/LSB-Core-generic/pkgformat.html) defines these digest fields.
+The Writer updates existing RPM v3/v4 packages with supported CPIO payloads. It
 preserves package identity and updates file metadata and payload digests. It
 rebuilds the RPM integrity header after each update. Updates remove the original
 cryptographic signature tags. The resulting package is unsigned.
@@ -209,6 +265,44 @@ also pass a filesystem ID. For an existing container, set create options to
 null and pass the selected target index. Each input gives a UTF-8 source path
 and destination entry name. The call creates or updates the target and commits
 it before it returns success.
+
+### Folder inputs and cancellation
+
+`peare_writer_add_paths_to_ex()` accepts the same input structure and creation options.
+Each folder's entry name sets its path inside the output. Its children retain their relative paths, including empty folders.
+Hidden files and directories are included. Symbolic links and directory junctions are rejected, including links in parent paths.
+The destination cannot match an input or reside inside an input folder.
+Duplicate entry paths and file-versus-directory conflicts return explicit errors.
+Existing targets use their selected backend's directory support. Unsupported operations abort the transaction.
+
+```c
+typedef enum peare_writer_batch_phase {
+    PEARE_WRITER_BATCH_SCANNING = 0,
+    PEARE_WRITER_BATCH_WRITING,
+    PEARE_WRITER_BATCH_FINALIZING
+} peare_writer_batch_phase;
+
+typedef int (*peare_writer_batch_callback)(
+    void *context, peare_writer_batch_phase phase,
+    const char *entry_name_utf8, size_t completed, size_t total);
+```
+
+The callback runs synchronously on the calling thread. It must not reenter the Writer handle or release its inputs.
+The entry-name pointer remains valid only during the callback. Copy it if you need to retain it.
+During scanning, `total` is zero because the final entry count is unknown.
+During writing, `completed` counts entries processed before the current entry; `total` includes files and directories.
+Before finalization, both counts equal the complete entry count and the entry name is empty.
+Return nonzero to continue or zero to cancel. A null callback disables progress and cancellation.
+
+Cancellation returns `PEARE_WRITER_CANCELLED` and aborts staged changes.
+Callbacks occur between enumeration and entry operations, and immediately before finalization.
+An active codec operation and finalization must return normally; the function does not interrupt them.
+Callers must keep inputs and callback state alive until the function returns.
+
+The batch checks source paths, types, sizes, and modification times before and after writes, then again before finalization.
+These metadata checks detect many changes but do not provide an atomic source snapshot.
+An enumeration error or detected source change aborts the transaction without publishing its result.
+The older file-only batch functions do not expand folders or provide this callback.
 
 ## Generic update operations
 

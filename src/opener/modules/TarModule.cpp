@@ -3,6 +3,7 @@
 #include "../fs/QFileByteStore.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QStringList>
 
 #include <algorithm>
@@ -94,6 +95,25 @@ fs::ByteStorePtr storeForFile(const QString& path) {
 }
 
 }  // namespace
+
+bool TarModule::hasEmptyArchiveName(const QString& name) {
+    return QFileInfo(name).suffix().compare(QStringLiteral("tar"), Qt::CaseInsensitive) == 0;
+}
+
+ModulePtr TarModule::openEmpty(const fs::ByteStorePtr& file, const QString& sourceName,
+                               const QString& subPath) {
+    // Empty TAR has only zero end markers, not a distinguishing member header.
+    // https://www.gnu.org/software/tar/manual/html_node/Standard.html
+    if (!hasEmptyArchiveName(sourceName) || !file || file->capacity() < 2 * kTarBlock ||
+        file->capacity() % kTarBlock != 0) return nullptr;
+    for (std::int64_t offset = 0; offset < file->capacity();) {
+        const std::int64_t count = std::min<std::int64_t>(64 * 1024, file->capacity() - offset);
+        const auto bytes = file->readRange(offset, count);
+        if (bytes.size() != std::size_t(count) || !zeroBlock(bytes)) return nullptr;
+        offset += count;
+    }
+    return open(file, sourceName, subPath);
+}
 
 ModulePtr TarModule::open(const QString& filePath) {
     return open(storeForFile(filePath), filePath);

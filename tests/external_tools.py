@@ -1,7 +1,9 @@
 """Resolve optional local oracles without making CI results host-dependent."""
 
 import os
+from pathlib import Path
 import shutil
+import sys
 
 
 def enabled():
@@ -17,3 +19,10 @@ def find(*names):
         if path:
             return path
     return None
+
+
+def tar_executable():
+    if sys.platform == "win32":
+        native = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "tar.exe"
+        return str(native) if native.is_file() else None
+    return shutil.which("tar")

@@ -3,20 +3,26 @@
 #include "peare/peare.h"
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QImage>
 #include <QString>
 #include <QStringList>
 #include <QVector>
 
 #include <memory>
+#include <functional>
+#include <vector>
 
 namespace pearegui {
 
 QString blobToString(const peare_blob& blob);
+// Counts GUI Resource::payload requests, not source reads or transferred bytes.
+quint64 fullPayloadRequestCount();
 QString statusText(peare_status status);
 QString containerName(peare_container_format format);
 QString sanitizeFileName(QString value);
 QString uniquePath(const QString& path);
+QString fileIdentityKey(const QString& path);
 QString originalExtension(const QString& type, const QByteArray& payload,
                           const QString& identifier = {});
 
@@ -47,6 +53,27 @@ struct ResourceContext {
 
 class Session;
 
+struct SessionLocation {
+    int parent = -1;
+    size_t folder = 0;
+    size_t index = 0;
+    ResourceContext expected;
+    QString password;
+    QByteArray privateKey;
+    QString keyPassphrase;
+    QString error;
+    ~SessionLocation();
+};
+
+struct SessionPath {
+    QString sourcePath;
+    qint64 sourceSize = -1;
+    QDateTime sourceModified;
+    std::vector<SessionLocation> sources;
+    int target = -1;
+    bool unchanged() const;
+};
+
 class Resource final {
 public:
     Resource() = default;
@@ -61,7 +88,9 @@ public:
     bool isValid() const { return handle_ != nullptr || rawValid_; }
     peare_resource_handle handle() const { return handle_; }
     QByteArray payload() const;
-    ResourceContext context() const;
+    peare_status read(quint64 offset, char* buffer, size_t capacity,
+                      size_t* bytesRead) const;
+    ResourceContext context(peare_status* status = nullptr) const;
     QStringList convertedExtensions(const Session* session = nullptr) const;
     QVector<QByteArray> convert(const QString& extension, const Session* session = nullptr) const;
 
@@ -78,6 +107,7 @@ public:
     ~Session();
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
+    void swap(Session& other) noexcept;
 
     bool openFile(const QString& path, QString* error = nullptr,
                   const QString& password = QString(),
@@ -88,15 +118,16 @@ public:
     peare_status lastStatus() const { return lastStatus_; }
     peare_container_format containerFormat() const;
     QString description() const;
+      QStringList sourceFiles(peare_status* status = nullptr) const;
     QString password() const { return password_; }
     QString tibxKeyPassphrase() const { return tibxKeyPassphrase_; }
     QByteArray tibxPrivateKey() const {
         return QByteArray(tibxPrivateKey_.constData(), tibxPrivateKey_.size());
     }
-    size_t folderCount() const;
-    QString folderType(size_t folder) const;
-    size_t resourceCount(size_t folder) const;
-    Resource openResource(size_t folder, size_t resource) const;
+    size_t folderCount(peare_status* status = nullptr) const;
+    QString folderType(size_t folder, peare_status* status = nullptr) const;
+    size_t resourceCount(size_t folder, peare_status* status = nullptr) const;
+    Resource openResource(size_t folder, size_t resource, peare_status* status = nullptr) const;
     Resource findResource(const QString& type, const QString& identifier, const QString& language = {}) const;
 
     // Open the content of one of this session's resources as a nested child
@@ -127,6 +158,8 @@ struct Preview {
 };
 
 Preview decode(const Resource& resource, const Session* session = nullptr);
+std::unique_ptr<Session> openSessionPath(const SessionPath& path, peare_status* status, QString* error,
+    const std::function<bool()>& interrupted = std::function<bool()>());
 bool getUnsigned(const Resource& resource, peare_info_id id, quint64* value,
                  const QString& resourceTypeOverride = {});
 QImage renderFont(const Resource& resource, const QString& text,

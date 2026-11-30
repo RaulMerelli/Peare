@@ -2,6 +2,9 @@
   {
     "name": "7z-explicit-root-directories",
     "source": "tests/formats/7z/fixtures/explicit-directories.7z",
-    "tree_path": "nested/settings.ini"
+    "tree_path": "nested/settings.ini",
+    "sample_id": "tests/formats/7z/fixtures/explicit-directories.7z",
+    "expected_size": 1193,
+    "expected_sha256": "6a26f9b09f8614b865c066e504db2b104bca45e7bcc43f502dfabda1d0d84632"
   }
 ]

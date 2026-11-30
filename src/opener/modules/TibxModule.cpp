@@ -472,10 +472,13 @@ ModulePtr TibxModule::open(const QString& path, const QString& password, const Q
     if (invalidNumbering) return failure(QStringLiteral("Invalid TIBX part numbering"));
     std::vector<std::pair<fs::ByteStorePtr, QString> > sources;
     sources.push_back(std::make_pair(first, info.fileName()));
-    for (auto it = candidates.cbegin(); it != candidates.cend(); ++it)
+    QStringList paths{primaryPath};
+    for (auto it = candidates.cbegin(); it != candidates.cend(); ++it) {
         sources.push_back(std::make_pair(std::make_shared<fs::QFileByteStore>(it.value()),
                                          QFileInfo(it.value()).fileName()));
-    return openParts(sources, path, password, privateKey, keyPassphrase);
+        paths.append(it.value());
+    }
+    return withSourceFiles(openParts(sources, path, password, privateKey, keyPassphrase), paths);
 }
 
 ModulePtr TibxModule::openParts(const std::vector<std::pair<fs::ByteStorePtr, QString> >& sources,

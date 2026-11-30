@@ -10,8 +10,6 @@
 #include <utility>
 #include <vector>
 
-class QTemporaryFile;
-
 namespace peare {
 
 enum class ResourcePlatform {
@@ -91,6 +89,7 @@ public:
     const QVector<ResourceFolder>& folders() const noexcept;
     bool hasResourceContainer() const noexcept;
     int resourceCount() const noexcept;
+    QStringList sourceFiles() const { return module_ ? module_->sourceFiles() : QStringList(); }
 
     const ResourceEntry* resourceEntry(int resourceIndex) const noexcept;
     OpenedResource openResource(int resourceIndex) const;
@@ -110,7 +109,6 @@ private:
     QVector<ResourceEntry> resources_;
     ModuleInfo info_;
     QVector<ResourceFolder> folders_;
-    std::unique_ptr<QTemporaryFile> bufferFile_;
 };
 
 QString resourcePlatformName(ResourcePlatform platform);

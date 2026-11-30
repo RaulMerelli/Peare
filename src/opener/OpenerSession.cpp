@@ -15,7 +15,7 @@
 #include <QCryptographicHash>
 #include <QHash>
 #include <QSet>
-#include <QTemporaryFile>
+#include <algorithm>
 #include <utility>
 
 namespace peare {
@@ -194,24 +194,12 @@ bool OpenerSession::openBuffer(const QByteArray& data, const QString& sourceName
                                const QString& password, const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase)
 {
     close();
-
-    auto temporary = peare::makeUnique<QTemporaryFile>();
-    if (!temporary->open()) {
-        info_.filePath = sourceName;
-        info_.error = temporary->errorString();
-        return false;
-    }
-    if (temporary->write(data) != data.size() || !temporary->flush()) {
-        info_.filePath = sourceName;
-        info_.error = temporary->errorString();
-        return false;
-    }
-
-    const QString temporaryPath = temporary->fileName();
-    temporary->close();
-    ModulePtr module = ModuleFactory::open(temporaryPath, sourceName, password, tibxPrivateKey, tibxKeyPassphrase);
-    bufferFile_ = std::move(temporary);
-    return adoptModule(std::move(module), sourceName);
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(data.size()));
+    if (!bytes.empty())
+        std::copy(data.constData(), data.constData() + data.size(), bytes.begin());
+    fs::ByteStorePtr store = std::make_shared<fs::MemoryStore>(std::move(bytes));
+    return adoptModule(ModuleFactory::open(store, sourceName, QString(), password,
+                                           tibxPrivateKey, tibxKeyPassphrase), sourceName);
 }
 
 void OpenerSession::close()
@@ -220,7 +208,6 @@ void OpenerSession::close()
     resourceContainer_ = nullptr;
     resources_.clear();
     module_.reset();
-    bufferFile_.reset();
     info_ = {};
 }
 

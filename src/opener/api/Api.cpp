@@ -6,6 +6,7 @@
 #include "opener/fs/AcronisRestoredStore.h"
 #include <QByteArray>
 #include <QString>
+#include <QFileInfo>
 #include <climits>
 #include <atomic>
 #include <cstdlib>
@@ -88,6 +89,37 @@ public:
 private:
     std::vector<peare::fs::ByteStorePtr> stores_;
 };
+
+class PhysicalSourceGuard final : public peare::fs::IByteStore {
+public:
+    PhysicalSourceGuard(peare::fs::ByteStorePtr parent, const QStringList& paths)
+        : parent_(std::move(parent)) {
+        const auto inherited = std::dynamic_pointer_cast<PhysicalSourceGuard>(parent_);
+        if (inherited) paths_ = inherited->paths();
+        for (const QString& path : paths) {
+            const QFileInfo info(path);
+            const QString canonical = info.canonicalFilePath();
+            const QString resolved = canonical.isEmpty() ? info.absoluteFilePath() : canonical;
+#ifdef Q_OS_WIN
+            if (!paths_.contains(resolved, Qt::CaseInsensitive)) paths_.append(resolved);
+#else
+            if (!paths_.contains(resolved)) paths_.append(resolved);
+#endif
+        }
+    }
+    std::int64_t capacity() const override { return 0; }
+    int read(std::int64_t, std::uint8_t*, int) const override { return -1; }
+    bool validate() const override { return !parent_ || parent_->validate(); }
+    const QStringList& paths() const { return paths_; }
+private:
+    peare::fs::ByteStorePtr parent_;
+    QStringList paths_;
+};
+
+QStringList sourceFiles(const peare::fs::ByteStorePtr& guard) {
+    const auto physical = std::dynamic_pointer_cast<PhysicalSourceGuard>(guard);
+    return physical ? physical->paths() : QStringList();
+}
 
 bool guardValid(const void* guard) {
     const auto* store = static_cast<const peare::fs::ByteStorePtr*>(guard);
@@ -527,6 +559,9 @@ peare_status peare_opener_open(peare_opener_handle opener, peare_source_handle s
                                               opener->tibxPrivateKey, opener->tibxKeyPassphrase);
         }
         opener->state = std::move(next);
+        QStringList paths = opener->state->session.sourceFiles();
+        if (source->isFile) paths.prepend(source->filePath);
+        opener->state->sourceGuard = std::make_shared<PhysicalSourceGuard>(opener->state->sourceGuard, paths);
         if (source->sourceGuard && !source->sourceGuard->validate())
             return PEARE_STATUS_INTEGRITY_FAILED;
         if (opened) return PEARE_STATUS_OK;
@@ -592,6 +627,12 @@ peare_status peare_opener_open_parts(peare_opener_handle opener,
         next->sourceGuard = guard;
         const bool opened = next->session.openParts(sources, opener->password, opener->tibxPrivateKey,
                                                     opener->tibxKeyPassphrase);
+        QStringList paths = next->session.sourceFiles();
+        for (size_t i = 0; i < part_count; ++i) {
+            if (parts[i]->isFile) paths.append(parts[i]->filePath);
+            paths.append(sourceFiles(parts[i]->sourceGuard));
+        }
+        next->sourceGuard = std::make_shared<PhysicalSourceGuard>(guard, paths);
         opener->state = std::move(next);
         if (!guard->validate()) return PEARE_STATUS_INTEGRITY_FAILED;
         if (opened) return PEARE_STATUS_OK;
@@ -663,6 +704,34 @@ peare_status peare_opener_get_container_format(peare_opener_handle opener,
         return PEARE_STATUS_NOT_FOUND;
     *out_format = toCFormat(opener->state->session.info().format);
     return PEARE_STATUS_OK;
+}
+
+peare_status peare_opener_get_source_file_count(peare_opener_handle opener, size_t* out_count)
+{
+    if (!out_count) return PEARE_STATUS_INVALID_ARGUMENT;
+    *out_count = 0;
+    if (!opener || !opener->state) return PEARE_STATUS_INVALID_HANDLE;
+    if (!opener->state->session.isOpen()) return PEARE_STATUS_NOT_OPEN;
+    try {
+        *out_count = size_t(sourceFiles(opener->state->sourceGuard).size());
+        return PEARE_STATUS_OK;
+    } catch (const std::bad_alloc&) { return PEARE_STATUS_ALLOCATION_FAILED; }
+      catch (...) { return PEARE_STATUS_INTERNAL_ERROR; }
+}
+
+peare_status peare_opener_get_source_file_path(peare_opener_handle opener, size_t index, peare_blob* out_path_utf8)
+{
+    if (!out_path_utf8) return PEARE_STATUS_INVALID_ARGUMENT;
+    out_path_utf8->bytes = nullptr;
+    out_path_utf8->length = 0;
+    if (!opener || !opener->state) return PEARE_STATUS_INVALID_HANDLE;
+    if (!opener->state->session.isOpen()) return PEARE_STATUS_NOT_OPEN;
+    try {
+        const auto paths = sourceFiles(opener->state->sourceGuard);
+        if (index >= size_t(paths.size())) return PEARE_STATUS_OUT_OF_RANGE;
+        return copyUtf8(paths.at(int(index)), out_path_utf8);
+    } catch (const std::bad_alloc&) { return PEARE_STATUS_ALLOCATION_FAILED; }
+      catch (...) { return PEARE_STATUS_INTERNAL_ERROR; }
 }
 
 peare_status peare_opener_get_description(peare_opener_handle opener,

@@ -363,14 +363,25 @@ void appendLxStructure(QVector<ResourceEntry>& destination, const QByteArray& by
 
 std::unique_ptr<LxModule> LxModule::open(const QString& filePath)
 {
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        auto module = std::unique_ptr<LxModule>(new LxModule);
+        module->info_.filePath = filePath;
+        module->info_.format = ModuleFormat::LX;
+        module->info_.description = QStringLiteral("Linear Executable (LX)");
+        module->info_.error = file.errorString();
+        return module;
+    }
+    return open(file.readAll(), filePath);
+}
+
+std::unique_ptr<LxModule> LxModule::open(const QByteArray& bytes, const QString& filePath)
+{
     auto module = std::unique_ptr<LxModule>(new LxModule);
     module->info_.filePath = filePath;
     module->info_.format = ModuleFormat::LX;
     module->info_.description = QStringLiteral("Linear Executable (LX)");
 
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) { module->info_.error = file.errorString(); return module; }
-    const QByteArray bytes = file.readAll();
     quint32 lxHeaderOffset = 0;
     if (bytes.size() >= 2 && u16(bytes, 0) == 0x584C) {
         lxHeaderOffset = 0;

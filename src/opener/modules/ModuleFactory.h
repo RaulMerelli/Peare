@@ -31,6 +31,12 @@ public:
     static ModulePtr openParts(const std::vector<std::pair<fs::ByteStorePtr, QString> >& parts,
                                const QString& password = QString(), const QByteArray& tibxPrivateKey = QByteArray(),
                                const QString& tibxKeyPassphrase = QString());
+
+private:
+    static ModulePtr openStore(const fs::ByteStorePtr& disc, const QString& sourceName,
+                               const QString& subPath, const QString& password,
+                               const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase,
+                               bool allowBufferFallback);
 };
 
 } // namespace peare

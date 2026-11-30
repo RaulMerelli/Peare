@@ -1,15 +1,26 @@
 #include "MainWindow.h"
+#include <QFontMetrics>
+#include "ArchiveCreationDialog.h"
 #include "FileAssociationSettingsDialog.h"
 #include <functional>
-#include "IconFromExt.h"
+#include "GuiIcons.h"
+#include "ImagePreviewWidget.h"
+#include "ExtractionJob.h"
+#include "SearchDialog.h"
+#include "LocalDirectoryListing.h"
 #include "peare/peare_writer.h"
 
 #include <QAction>
 #include <QActionGroup>
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QBuffer>
 #include <QMetaObject>
 #include <QComboBox>
+#include <QCheckBox>
+#include <QCloseEvent>
+#include <QClipboard>
+#include <QCollator>
 #include <QCryptographicHash>
 #include <QDialogButtonBox>
 #include <QDesktopServices>
@@ -22,9 +33,12 @@
 #include <QFormLayout>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QImageReader>
 #include <QFrame>
 #include <QFontDatabase>
+#include <QGridLayout>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QJsonArray>
@@ -34,35 +48,55 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
+#include <QMap>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
 #include <QPainter>
+#include <QProgressDialog>
+#include <QProxyStyle>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QPixmap>
 #include <QScrollArea>
+#include <QScreen>
+#include <QSemaphore>
+#include <QSaveFile>
 #include <QScrollBar>
 #include <QSignalBlocker>
+#include <QScopedValueRollback>
+#include <QScopeGuard>
+#include <QSettings>
+#include <QSet>
+#include <QStatusBar>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStyle>
+#include <QStyleOption>
+#include <QStyleFactory>
 #include <QSizePolicy>
 #include <QToolButton>
 #include <QToolBar>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
+#include <QTreeWidgetItemIterator>
 #include <QTimer>
 #include <QThread>
+#include <QTabWidget>
 #include <QUrl>
 #include <QVector>
 #include <QVBoxLayout>
 
 #include <cstring>
+#include <exception>
+#include <algorithm>
 #include <functional>
 #include <limits>
+#include <mutex>
+#include <atomic>
+#include <climits>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -72,7 +106,148 @@
 #include <winioctl.h>
 #endif
 
+using pearegui::GuiIcon;
+using pearegui::guiIcon;
+
 namespace {
+
+class CreationProgressDialog final : public QProgressDialog {
+public:
+    explicit CreationProgressDialog(QWidget* parent) : QProgressDialog(parent) {}
+    std::function<void()> stop;
+    void reject() override { if (stop) stop(); }
+};
+
+struct ArchiveBatchResult {
+    peare_writer_status status = PEARE_WRITER_INTERNAL_ERROR;
+    QString error;
+    bool usesWorker = false;
+    bool interactivePriority = false;
+    int phases = 0;
+};
+
+ArchiveBatchResult runArchiveBatch(QWidget* parent, const QString& title, const QByteArray& destination,
+    const QString& password, const peare_writer_create_options* options, size_t target,
+    const std::vector<peare_writer_input_file>& inputs, int cancelPhase = -1) {
+    ArchiveBatchResult result;
+    CreationProgressDialog progress(parent);
+    progress.setObjectName(QStringLiteral("archiveCreationProgress"));
+    progress.setWindowTitle(title);
+    progress.setLabelText(QStringLiteral("Scanning inputs..."));
+    progress.setRange(0, 0);
+    auto* cancel = new QPushButton(QStringLiteral("Cancel"), &progress);
+    cancel->setObjectName(QStringLiteral("writerBatchCancel"));
+    progress.setCancelButton(cancel);
+    progress.setWindowFlags(progress.windowFlags() & ~Qt::WindowCloseButtonHint);
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setAutoClose(false);
+    progress.setAutoReset(false);
+    if (auto* label = progress.findChild<QLabel*>()) label->setTextFormat(Qt::PlainText);
+    struct State {
+        std::atomic<bool> cancelled{false};
+        std::mutex mutex;
+        peare_writer_batch_phase phase = PEARE_WRITER_BATCH_SCANNING;
+        QString name;
+        size_t completed = 0;
+        size_t total = 0;
+        bool finalizing = false;
+    } state;
+    progress.stop = [&] {
+        if (state.finalizing) return;
+        state.cancelled.store(true);
+        cancel->setEnabled(false);
+        progress.setLabelText(QStringLiteral("Cancelling after the current input..."));
+    };
+    QObject::connect(&progress, &QProgressDialog::canceled, &progress, [&] {
+        progress.stop();
+        progress.show();
+    });
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, &progress, [&] {
+        if (state.cancelled.load() || state.finalizing) return;
+        std::lock_guard<std::mutex> lock(state.mutex);
+        const bool scanning = state.phase == PEARE_WRITER_BATCH_SCANNING;
+        progress.setLabelText((scanning ? QStringLiteral("Scanning: %1") : QStringLiteral("Adding: %1")).arg(state.name));
+        progress.setRange(0, scanning ? 0 : int(qMin(state.total, size_t(INT_MAX))));
+        progress.setValue(int(qMin(state.completed, size_t(INT_MAX))));
+    });
+    QEventLoop loop;
+    auto* worker = QThread::create([&] {
+        result.usesWorker = QThread::currentThread() != qApp->thread();
+        result.interactivePriority = QThread::currentThread()->priority() == QThread::NormalPriority;
+        peare_writer_handle writer = nullptr;
+        const auto cleanup = qScopeGuard([&] { if (writer) peare_writer_destroy(writer); });
+        try {
+            result.status = peare_writer_create(&writer);
+            if (result.status == PEARE_WRITER_OK && !password.isNull()) {
+                QByteArray bytes = password.toUtf8();
+                result.status = peare_writer_set_password(writer, bytes.constData());
+                bytes.fill(0);
+            }
+            struct Context { State* state; CreationProgressDialog* dialog; QPushButton* cancel; int cancelPhase; int* phases; };
+            Context context{&state, &progress, cancel, cancelPhase, &result.phases};
+            if (result.status == PEARE_WRITER_OK)
+                result.status = peare_writer_add_paths_to_ex(writer, destination.constData(), options, target,
+                    inputs.data(), inputs.size(), [](void* pointer, peare_writer_batch_phase phase,
+                        const char* name, size_t completed, size_t total) -> int {
+                        auto* context = static_cast<Context*>(pointer);
+                        auto* state = context->state;
+                        *context->phases |= 1 << int(phase);
+                        if (state->cancelled.load()) return 0;
+                        {
+                            std::lock_guard<std::mutex> lock(state->mutex);
+                            state->phase = phase;
+                            state->name = QString::fromUtf8(name);
+                            state->completed = completed;
+                            state->total = total;
+                        }
+                        if (int(phase) == context->cancelPhase)
+                            QMetaObject::invokeMethod(context->dialog, [context] { context->cancel->click(); }, Qt::BlockingQueuedConnection);
+                        if (state->cancelled.load()) return 0;
+                        if (phase == PEARE_WRITER_BATCH_FINALIZING) {
+                            QMetaObject::invokeMethod(context->dialog, [context] {
+                                context->state->finalizing = true;
+                                context->cancel->setEnabled(false);
+                                context->dialog->setRange(0, 0);
+                                context->dialog->setLabelText(QStringLiteral("Finalizing archive..."));
+                            }, Qt::BlockingQueuedConnection);
+                        }
+                        return !state->cancelled.load();
+                    }, &context);
+            if (result.status != PEARE_WRITER_OK) {
+                const char* detail = writer ? peare_writer_last_error(writer) : nullptr;
+                result.error = QString::fromUtf8(detail && *detail ? detail : peare_writer_status_message(result.status));
+            }
+        } catch (const std::exception& failure) {
+              result.status = PEARE_WRITER_INTERNAL_ERROR;
+            result.error = QString::fromLocal8Bit(failure.what());
+        } catch (...) {
+              result.status = PEARE_WRITER_INTERNAL_ERROR;
+            result.error = QStringLiteral("Unexpected archive write failure.");
+        }
+    });
+    QObject::connect(worker, &QThread::finished, &loop, &QEventLoop::quit);
+    timer.start(50);
+    progress.show();
+    worker->start(QThread::NormalPriority);
+    loop.exec();
+    worker->wait();
+    timer.stop();
+    progress.hide();
+    delete worker;
+    return result;
+}
+
+class NavigationMenuStyle final : public QProxyStyle {
+public:
+    explicit NavigationMenuStyle(QObject* parent)
+        : QProxyStyle(QStyleFactory::create(QApplication::style()->objectName())) { setParent(parent); }
+    int styleHint(StyleHint hint, const QStyleOption* option = nullptr,
+                  const QWidget* widget = nullptr, QStyleHintReturn* data = nullptr) const override {
+        return hint == QStyle::SH_Menu_Scrollable ? 1 : QProxyStyle::styleHint(hint, option, widget, data);
+    }
+};
 
 struct OpenCredentials {
     QString password;
@@ -246,6 +421,8 @@ enum ItemRole {
     LocalPathRole,
     ChildSessionRole,
     DirectoryLoadedRole,
+    DisplayTypeRole,
+    ExpansionErrorRole,
     DirectResourceRole,
     DirectPayloadIndexRole,
     DirectCollectionRole,
@@ -326,7 +503,7 @@ bool itemIsDirectoryLike(QTreeWidgetItem* item) {
     if (!item)
         return false;
     if (item->data(0, LocalPathRole).isValid())
-        return QFileInfo(item->data(0, LocalPathRole).toString()).isDir();
+        return item->data(0, TypeRole).toString().startsWith(QStringLiteral("LOCAL_DIRECTORY"));
 
     const QVariant typeValue = item->data(0, TypeRole);
     if (!typeValue.isValid())
@@ -352,6 +529,24 @@ bool itemIsFileLike(QTreeWidgetItem* item) {
     if (isDirectoryEntryType(type))
         return false;
     return isFileEntryType(type) || hasFileExtension(iconNameForItem(item));
+}
+
+QString itemDisplayType(QTreeWidgetItem* item) {
+    if (!item) return {};
+    if (item->data(0, DisplayTypeRole).isValid()) return item->data(0, DisplayTypeRole).toString();
+    const QString type = item->data(0, TypeRole).toString();
+    if ((item->data(0, LocalPathRole).isValid() &&
+         type.startsWith(QStringLiteral("LOCAL_DIRECTORY"))) ||
+        !item->data(0, TypeRole).isValid() || isDirectoryEntryType(type))
+        return QStringLiteral("Folder");
+    const quintptr childId = item->data(0, ChildSessionRole).toULongLong();
+    const auto* child = reinterpret_cast<const pearegui::Session*>(childId);
+    if (child && child->isOpen()) return pearegui::containerName(child->containerFormat());
+    if (isFileEntryType(type) || item->data(0, LocalPathRole).isValid()) {
+        const QString name = iconNameForItem(item);
+        return pearegui::fileDisplayType(name);
+    }
+    return type;
 }
 
 QString formatRawDump(const QByteArray& data) {
@@ -390,10 +585,9 @@ QString formatRawDump(const QByteArray& data) {
     return result;
 }
 
-bool localDirectory(QTreeWidgetItem* item) {
+bool localDirectory(const QTreeWidgetItem* item) {
     if (!item || !item->data(0, LocalPathRole).isValid()) return false;
-    const QFileInfo info(item->data(0, LocalPathRole).toString());
-    return info.isDir();
+    return item->data(0, TypeRole).toString().startsWith(QStringLiteral("LOCAL_DIRECTORY"));
 }
 
 #ifdef Q_OS_WIN
@@ -487,15 +681,165 @@ bool renameFilesystemEntry(const QString& from, const QString& to) {
 #endif
 } // namespace
 
+class PreviewTitleLabel final : public QLabel {
+public:
+    explicit PreviewTitleLabel(QWidget* parent) : QLabel(parent) {
+        setTextFormat(Qt::PlainText);
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        setMinimumWidth(0);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        setToolTip(text());
+        const QRect area = contentsRect().adjusted(margin(), 0, -margin(), 0);
+        if (fontMetrics().boundingRect(text()).width() <= area.width()) {
+            QLabel::paintEvent(event);
+            return;
+        }
+        QPainter painter(this);
+        QStyleOption option;
+        option.initFrom(this);
+        style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
+        painter.setPen(palette().color(foregroundRole()));
+        painter.drawText(area, alignment(), fontMetrics().elidedText(text(), Qt::ElideMiddle, area.width()));
+    }
+};
+
+class BrowserDetailsItem final : public QTreeWidgetItem {
+public:
+    explicit BrowserDetailsItem(const QStringList& labels)
+        : QTreeWidgetItem(labels) {}
+
+    bool operator<(const QTreeWidgetItem& other) const override {
+        const int column = treeWidget()->sortColumn();
+        const bool directory = data(0, Qt::UserRole).toBool();
+        const bool otherDirectory = other.data(0, Qt::UserRole).toBool();
+        if (directory != otherDirectory) {
+            const bool ascending = treeWidget()->header()->sortIndicatorOrder() == Qt::AscendingOrder;
+            return ascending ? directory : otherDirectory;
+        }
+        if (column >= 2) {
+            const qulonglong left = data(column, Qt::UserRole).toULongLong();
+            const qulonglong right = other.data(column, Qt::UserRole).toULongLong();
+            if (left != right) return left < right;
+        }
+        static const QCollator collator = [] {
+            QCollator value;
+            value.setCaseSensitivity(Qt::CaseInsensitive);
+            value.setNumericMode(true);
+            return value;
+        }();
+        const int compared = collator.compare(text(column), other.text(column));
+        return compared ? compared < 0 : collator.compare(text(0), other.text(0)) < 0;
+    }
+};
+
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setWindowTitle(QStringLiteral("Peare"));
-    resize(1067, 498);
-    setMinimumSize(760, 360);
+    resize(1280, 800);
+    setMinimumSize(900, 560);
+    setStyleSheet(QStringLiteral(
+        "QMainWindow { background: #f1f4f5; }"
+        "QMenuBar { background: #ffffff; color: #263238; border-bottom: 1px solid #dbe2e4; }"
+        "QMenuBar::item { padding: 7px 11px; background: transparent; }"
+        "QMenuBar::item:selected { background: #e8f2f0; color: #145e55; }"
+        "QMenu { background: #ffffff; border: 1px solid #cfd8dc; padding: 4px; }"
+        "QMenu::item { padding: 7px 28px 7px 28px; color: #263238; }"
+        "QMenu::item:selected { background: #e8f2f0; color: #145e55; }"
+        "QToolBar#mainToolbar { background: #ffffff; border: none; border-bottom: 1px solid #dbe2e4; "
+            "spacing: 5px; padding: 5px 10px; }"
+        "QToolBar#mainToolbar QToolButton { color: #263238; background: transparent; border: 1px solid transparent; "
+            "border-radius: 4px; padding: 5px 7px; min-width: 72px; min-height: 48px; }"
+        "QToolBar#mainToolbar QToolButton:hover { background: #f0f5f4; border-color: #d5e5e1; }"
+        "QToolBar#mainToolbar QToolButton:pressed { background: #dcece8; }"
+        "QToolBar#mainToolbar QToolButton:checked { background: #e8f2f0; border-color: #b8d8d0; }"
+        "QToolBar#mainToolbar QToolButton:disabled { color: #9aa7aa; }"
+        "QToolBar#mainToolbar QToolButton::menu-button { width: 12px; border: none; background: transparent; }"
+        "QToolBar#mainToolbar QToolButton::menu-button:hover { background: #dcece8; }"
+        "QToolBar::separator { width: 1px; margin: 4px 4px; background: #dbe2e4; }"
+        "QWidget#navigationBar { background: #f1f4f5; }"
+        "QWidget#sourceBar { background: #ffffff; border-bottom: 1px solid #dbe2e4; }"
+        "QLabel#sourceName { font-weight: 600; color: #263238; }"
+        "QLabel#sourceFormat { color: #526267; padding: 0 8px; }"
+        "QTabWidget::pane { border: none; }"
+        "QTabBar::tab { background: #f2f5f5; color: #435358; padding: 6px 10px; border-bottom: 2px solid transparent; }"
+        "QTabBar::tab:selected { background: #ffffff; color: #155c55; border-bottom-color: #378f83; }"
+        "QWidget#navigationBar QToolButton { color: #435358; border: 1px solid transparent; "
+            "border-radius: 4px; }"
+        "QWidget#navigationBar QToolButton:hover { background: #e4efec; border-color: #d5e5e1; }"
+        "QWidget#navigationBar QToolButton::menu-button { width: 11px; border: none; background: transparent; }"
+        "QWidget#navigationBar QToolButton::menu-button:hover { background: #dcece8; }"
+        "QLineEdit { color: #263238; background: #ffffff; border: 1px solid #cbd5d8; "
+            "border-radius: 4px; padding: 6px 8px; selection-background-color: #b8ddd5; }"
+        "QLineEdit:focus { border-color: #378f83; }"
+        "QTreeWidget { color: #263238; background: #ffffff; alternate-background-color: #f7f9f9; "
+            "border: 1px solid #dbe2e4; outline: 0; }"
+        "QTreeWidget::item { min-height: 22px; padding: 2px 5px; border: none; }"
+        "QTreeWidget::item:hover { background: #f1f6f5; }"
+        "QTreeWidget::item:selected { color: #164d46; background: #dcefeb; }"
+        "QHeaderView::section { color: #526267; background: #f2f5f5; border: none; "
+            "border-bottom: 1px solid #dbe2e4; padding: 7px 9px; font-weight: 600; }"
+        "QSplitter::handle { background: #e4e9ea; }"
+        "QSplitter::handle:hover { background: #bdd8d3; }"
+        "QLabel#resourceStatusLabel { color: #435358; background: #f6f8f8; "
+            "border: none; border-bottom: 1px solid #dbe2e4; padding: 6px 8px; font-weight: 600; }"
+        "QStatusBar { color: #58676b; background: #f7f9f9; border-top: 1px solid #dbe2e4; }"
+        "QStatusBar::item { border: none; }"
+        "QLabel#statusSummaryLabel { color: #435358; padding: 0 8px; }"));
     buildMenus();
     buildCentralUi();
+    setDetailsMode(true);
+    workspaceSettingsPath_ = QString::fromLocal8Bit(qgetenv("PEARE_GUI_SETTINGS_FILE"));
+    if (workspaceSettingsPath_.isEmpty() && QApplication::platformName() != QStringLiteral("offscreen"))
+        workspaceSettingsPath_ = settingsIcons_.settingsFilePath();
+    restoreWorkspace();
+}
+
+void MainWindow::restoreWorkspace() {
+    if (workspaceSettingsPath_.isEmpty()) return;
+    QSettings settings(workspaceSettingsPath_, QSettings::IniFormat);
+    settings.beginGroup(QStringLiteral("GUI"));
+    restoreGeometry(settings.value(QStringLiteral("geometry")).toByteArray());
+    const bool details = settings.value(QStringLiteral("details"), true).toBool();
+    if (auto* action = findChild<QAction*>(details ? QStringLiteral("detailsViewAction")
+                                                  : QStringLiteral("treeViewAction"))) action->trigger();
+    showTreeAction_->setChecked(settings.value(QStringLiteral("tree"), true).toBool());
+    showNavigationAction_->setChecked(settings.value(QStringLiteral("navigation"), true).toBool());
+    showPreviewAction_->setChecked(settings.value(QStringLiteral("preview"), true).toBool());
+    if (!showNavigationAction_->isChecked() && !showPreviewAction_->isChecked())
+        showNavigationAction_->setChecked(true);
+    showOffsetsAction_->setChecked(settings.value(QStringLiteral("offsets"), false).toBool());
+    splitter_->restoreState(settings.value(QStringLiteral("splitter")).toByteArray());
+    browserSplitter_->restoreState(settings.value(QStringLiteral("browserSplitter")).toByteArray());
+    detailsView_->header()->restoreState(settings.value(QStringLiteral("columns")).toByteArray());
+    detailsView_->setColumnHidden(3, !showOffsetsAction_->isChecked());
+}
+
+void MainWindow::saveWorkspace() {
+    if (workspaceSettingsPath_.isEmpty()) return;
+    QSettings settings(workspaceSettingsPath_, QSettings::IniFormat);
+    settings.beginGroup(QStringLiteral("GUI"));
+    settings.setValue(QStringLiteral("geometry"), saveGeometry());
+    settings.setValue(QStringLiteral("details"), detailsMode_);
+    settings.setValue(QStringLiteral("tree"), showTreeAction_->isChecked());
+    settings.setValue(QStringLiteral("navigation"), showNavigationAction_->isChecked());
+    settings.setValue(QStringLiteral("preview"), showPreviewAction_->isChecked());
+    settings.setValue(QStringLiteral("offsets"), showOffsetsAction_->isChecked());
+    if (!directImageMode_) {
+        settings.setValue(QStringLiteral("splitter"), splitter_->saveState());
+        settings.setValue(QStringLiteral("browserSplitter"), browserSplitter_->saveState());
+    }
+    settings.setValue(QStringLiteral("columns"), detailsView_->header()->saveState());
 }
 
 MainWindow::~MainWindow() {
+    cancelLocalTask();
+    for (const auto& thread : localThreads_) {
+        if (!thread) continue;
+        thread->requestInterruption();
+        thread->wait();
+    }
     if (iconLoadThread_ && iconLoadThread_->isRunning())
         iconLoadThread_->wait();
 }
@@ -524,6 +868,8 @@ void MainWindow::startBackgroundIconLoading(
 }
 
 void MainWindow::refreshConfiguredIcons() {
+    if (activeLocalLoop_) { pendingIconRefresh_ = true; return; }
+    nativeDetailsPath_.clear();
     std::function<void(QTreeWidgetItem*)> refreshItem = [&](QTreeWidgetItem* item) {
         if (!item)
             return;
@@ -534,7 +880,7 @@ void MainWindow::refreshConfiguredIcons() {
             if (info.isDir())
                 item->setIcon(0, item->isExpanded() ? settingsIcons_.folderOpenIcon()
                                                     : settingsIcons_.folderCloseIcon());
-            else
+            else if (!hasEmbeddedExecutableIcon(info.fileName()))
                 item->setIcon(0, settingsIcons_.iconForFileName(info.fileName()));
         } else if (item->data(0, TypeRole).isValid()) {
             const QString type = item->data(0, TypeRole).toString();
@@ -584,22 +930,50 @@ void MainWindow::buildMenus() {
     // them into menus. This follows Qt's Main Windows / Menus example and also
     // gives the native platform menu a stable action hierarchy from startup.
     QAction* openAction = new QAction(QStringLiteral("Open &file..."), this);
+    openAction->setObjectName(QStringLiteral("openFileAction"));
     openAction->setShortcut(QKeySequence::Open);
     connect(openAction, &QAction::triggered, this, [this] { openFile(); });
     QAction* openFolderAction = new QAction(QStringLiteral("Open &folder..."), this);
+    openFolderAction->setObjectName(QStringLiteral("openFolderAction"));
     connect(openFolderAction, &QAction::triggered, this, [this] { openFolder(); });
-    createArchiveAction_ = new QAction(QStringLiteral("Add files &to..."), this);
+    createArchiveAction_ = new QAction(QStringLiteral("Create archive..."), this);
     createArchiveAction_->setObjectName(QStringLiteral("addFilesToNewContainerAction"));
     connect(createArchiveAction_, &QAction::triggered, this,
             [this] { addFilesToNewContainer(); });
 
     QAction* exitAction = new QAction(QStringLiteral("E&xit"), this);
-    connect(exitAction, &QAction::triggered, qApp, &QApplication::quit);
+    connect(exitAction, &QAction::triggered, this, [this] { close(); });
 
     exportOriginalAction_ = new QAction(QStringLiteral("Export &original"), this);
+    exportOriginalAction_->setEnabled(false);
+    extractToolbarAction_ = new QAction(QStringLiteral("Extract"), this);
+    extractToolbarAction_->setObjectName(QStringLiteral("extractSelectionAction"));
+    extractToolbarAction_->setShortcut(QKeySequence(Qt::ALT | Qt::Key_E));
+    addAction(extractToolbarAction_);
+    extractToolbarAction_->setEnabled(false);
+    extractToolbarAction_->setToolTip(QStringLiteral("Extract the selected item in its original form"));
+    connect(extractToolbarAction_, &QAction::triggered, this,
+            [this] { exportSelectedOriginal(); });
+    connect(exportOriginalAction_, &QAction::changed, this, [this] {
+        extractToolbarAction_->setEnabled(!folderMode_ && currentSession_.isOpen());
+    });
+    previewResourceAction_ = new QAction(QStringLiteral("Preview"), this);
+    previewResourceAction_->setObjectName(QStringLiteral("previewResourceAction"));
+    previewResourceAction_->setEnabled(false);
+    previewResourceAction_->setToolTip(QStringLiteral("Preview the selected item"));
+    previewResourceAction_->setShortcut(QKeySequence(Qt::Key_F3));
+    testArchiveAction_ = new QAction(QStringLiteral("Test archive"), this);
+    testArchiveAction_->setObjectName(QStringLiteral("testArchiveAction"));
+    testArchiveAction_->setEnabled(false);
+    testArchiveAction_->setToolTip(QStringLiteral("Read all top-level items to check the archive"));
     exportConvertedAction_ = new QAction(QStringLiteral("Export &converted"), this);
-    exportAllAction_ = new QAction(QStringLiteral("Export &all resources..."), this);
+    exportConvertedAction_->setObjectName(QStringLiteral("exportConvertedAction"));
+    exportAllAction_ = new QAction(QStringLiteral("Export &nested resources..."), this);
     connect(exportOriginalAction_, &QAction::triggered, this, [this] { exportSelectedOriginal(); });
+    connect(previewResourceAction_, &QAction::triggered, this,
+            [this] { showSelectedResource(true); });
+    connect(testArchiveAction_, &QAction::triggered, this,
+            [this] { testCurrentArchive(); });
     connect(exportConvertedAction_, &QAction::triggered, this, [this] {
         if (!directConvertedExtension_.isEmpty())
             exportSelectedConverted(directConvertedExtension_);
@@ -627,6 +1001,7 @@ void MainWindow::buildMenus() {
     renameAction_ = new QAction(QStringLiteral("&Rename..."), this);
     renameAction_->setShortcut(Qt::Key_F2);
     deleteAction_ = new QAction(QStringLiteral("&Delete"), this);
+    deleteAction_->setObjectName(QStringLiteral("deleteEntriesAction"));
     deleteAction_->setShortcut(QKeySequence::Delete);
     replaceAction_ = new QAction(QStringLiteral("&Replace file..."), this);
     for (QAction* action : {newFolderAction_, newFileAction_, newSymbolicLinkAction_,
@@ -668,7 +1043,58 @@ void MainWindow::buildMenus() {
     fileMenu->addSeparator();
     fileMenu->addAction(exitAction);
 
-    QMenu* editMenu = applicationMenuBar->addMenu(QStringLiteral("&Edit"));
+    QToolBar* mainToolbar = addToolBar(QStringLiteral("Main"));
+    mainToolbar->setObjectName(QStringLiteral("mainToolbar"));
+    mainToolbar->setMovable(false);
+    mainToolbar->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    mainToolbar->setIconSize(QSize(32, 32));
+    openAction->setIcon(guiIcon(GuiIcon::OpenFile));
+    openAction->setToolTip(QStringLiteral("Open a file or archive"));
+    openFolderAction->setIcon(guiIcon(GuiIcon::OpenFolder));
+    openFolderAction->setToolTip(QStringLiteral("Browse a local folder"));
+    createArchiveAction_->setIcon(guiIcon(GuiIcon::CreateArchive));
+    createArchiveAction_->setToolTip(QStringLiteral("Create a new archive or disk image"));
+    extractToolbarAction_->setIcon(guiIcon(GuiIcon::Extract));
+    previewResourceAction_->setIcon(guiIcon(GuiIcon::Preview));
+    testArchiveAction_->setIcon(guiIcon(GuiIcon::TestArchive));
+    exportOriginalAction_->setText(QStringLiteral("Export &original"));
+    mainToolbar->addAction(openAction);
+    mainToolbar->addAction(openFolderAction);
+    mainToolbar->addSeparator();
+    mainToolbar->addAction(createArchiveAction_);
+    mainToolbar->addSeparator();
+    mainToolbar->addAction(extractToolbarAction_);
+    mainToolbar->addAction(previewResourceAction_);
+
+    QMenu* editMenu = applicationMenuBar->addMenu(QStringLiteral("E&dit"));
+    editMenu->setObjectName(QStringLiteral("editMenu"));
+    auto* selectAll = editMenu->addAction(QStringLiteral("Select all"));
+    selectAll->setShortcut(QKeySequence::SelectAll);
+    connect(selectAll, &QAction::triggered, this, [this] {
+        if (auto* edit = qobject_cast<QLineEdit*>(QApplication::focusWidget())) { edit->selectAll(); return; }
+        if (auto* text = qobject_cast<QPlainTextEdit*>(QApplication::focusWidget())) { text->selectAll(); return; }
+        if (detailsMode_) detailsView_->selectAll(); else treeView_->selectAll();
+    });
+    auto* invertSelection = editMenu->addAction(QStringLiteral("Invert selection"));
+    connect(invertSelection, &QAction::triggered, this, [this] {
+        if (detailsMode_) {
+            QSignalBlocker blocker(detailsView_);
+            for (int i = 0; i < detailsView_->topLevelItemCount(); ++i) {
+                auto* row = detailsView_->topLevelItem(i);
+                if (!row->isHidden()) row->setSelected(!row->isSelected());
+            }
+        } else {
+            QSignalBlocker blocker(treeView_);
+            QTreeWidgetItemIterator it(treeView_);
+            while (*it) {
+                if (!(*it)->isHidden() && !(*it)->data(0, PlaceholderRole).toBool())
+                    (*it)->setSelected(!(*it)->isSelected());
+                ++it;
+            }
+        }
+        if (detailsMode_) syncSelectionFromDetails(); else updateSelection();
+    });
+    editMenu->addSeparator();
     editMenu->addAction(newFolderAction_);
     editMenu->addAction(newFileAction_);
     QMenu* linksMenu = editMenu->addMenu(QStringLiteral("New link"));
@@ -679,9 +1105,27 @@ void MainWindow::buildMenus() {
     editMenu->addAction(deleteAction_);
     editMenu->addAction(replaceAction_);
 
+    QMenu* toolsMenu = applicationMenuBar->addMenu(QStringLiteral("&Tools"));
+    searchAction_ = toolsMenu->addAction(QStringLiteral("Find files..."));
+    searchAction_->setObjectName(QStringLiteral("findFilesAction"));
+    searchAction_->setIcon(guiIcon(GuiIcon::Find));
+    searchAction_->setShortcut(QKeySequence(Qt::ALT | Qt::Key_F7));
+    searchAction_->setToolTip(QStringLiteral("Find files by name or content"));
+    connect(searchAction_, &QAction::triggered, this, [this] { showFileSearch(); });
+    mainToolbar->addSeparator();
+    mainToolbar->addAction(searchAction_);
+
     resourceMenu_ = applicationMenuBar->addMenu(QStringLiteral("&Resource"));
-    addFilesAction_ = new QAction(QStringLiteral("Add files &to..."), this);
+    addFilesAction_ = new QAction(QStringLiteral("Add to archive..."), this);
+    addFilesAction_->setObjectName(QStringLiteral("addFilesAction"));
     addFilesAction_->setEnabled(false);
+    addFilesAction_->setIcon(guiIcon(GuiIcon::AddFiles));
+    addFilesAction_->setToolTip(QStringLiteral("Add files to the open archive"));
+    mainToolbar->insertAction(extractToolbarAction_, addFilesAction_);
+    mainToolbar->insertAction(previewResourceAction_, testArchiveAction_);
+    mainToolbar->addSeparator();
+    deleteAction_->setIcon(guiIcon(GuiIcon::Delete));
+    mainToolbar->addAction(deleteAction_);
     connect(addFilesAction_, &QAction::triggered, this,
             [this] {
         if (offscreenWriterScenario_ && !offscreenWriterAddSources_.isEmpty())
@@ -690,7 +1134,27 @@ void MainWindow::buildMenus() {
             addFilesToContainer();
     });
     resourceMenu_->addAction(addFilesAction_);
+    auto* addFolder = new QAction(guiIcon(GuiIcon::OpenFolder), QStringLiteral("Add folder to archive..."), this);
+    addFolder->setObjectName(QStringLiteral("addFolderAction"));
+    addFolder->setEnabled(false);
+    connect(addFilesAction_, &QAction::changed, addFolder, [this, addFolder] {
+        addFolder->setEnabled(addFilesAction_->isEnabled() && (sourceWriterCapabilities_ & PEARE_WRITER_CAP_CREATE_DIRECTORY));
+    });
+    connect(addFolder, &QAction::triggered, this, [this] {
+        const QString path = QFileDialog::getExistingDirectory(this, QStringLiteral("Add source folder"), currentDirectory_);
+        if (!path.isEmpty()) addFilesToContainer({path}, writerDestinationPath(treeView_->currentItem()), treeView_->currentItem());
+    });
+    resourceMenu_->addAction(addFolder);
+    auto* addMenu = new QMenu(mainToolbar);
+    addMenu->addAction(addFilesAction_);
+    addMenu->addAction(addFolder);
+    if (auto* button = qobject_cast<QToolButton*>(mainToolbar->widgetForAction(addFilesAction_))) {
+        button->setMenu(addMenu);
+        button->setPopupMode(QToolButton::MenuButtonPopup);
+    }
     resourceMenu_->addSeparator();
+    resourceMenu_->addAction(testArchiveAction_);
+    resourceMenu_->addAction(previewResourceAction_);
     resourceMenu_->addAction(exportOriginalAction_);
     resourceMenu_->addAction(exportConvertedAction_);
     exportConvertedMenu_ = new QMenu(QStringLiteral("Export converted"), resourceMenu_);
@@ -703,9 +1167,11 @@ void MainWindow::buildMenus() {
     viewModeGroup->setExclusive(true);
     QAction* treeModeAction = viewMenu->addAction(QStringLiteral("&Tree"));
     QAction* detailsModeAction = viewMenu->addAction(QStringLiteral("&Details"));
+    treeModeAction->setObjectName(QStringLiteral("treeViewAction"));
+    detailsModeAction->setObjectName(QStringLiteral("detailsViewAction"));
     treeModeAction->setCheckable(true);
     detailsModeAction->setCheckable(true);
-    treeModeAction->setChecked(true);
+    detailsModeAction->setChecked(true);
     viewModeGroup->addAction(treeModeAction);
     viewModeGroup->addAction(detailsModeAction);
     connect(treeModeAction, &QAction::triggered, this, [this] { setDetailsMode(false); });
@@ -714,16 +1180,51 @@ void MainWindow::buildMenus() {
     showNavigationAction_ = viewMenu->addAction(QStringLiteral("Navigation pane"));
     showNavigationAction_->setCheckable(true);
     showNavigationAction_->setChecked(true);
+    showTreeAction_ = viewMenu->addAction(QStringLiteral("Tree pane"));
+    showTreeAction_->setObjectName(QStringLiteral("showTreePaneAction"));
+    showTreeAction_->setCheckable(true);
+    showTreeAction_->setChecked(true);
+    showTreeAction_->setIcon(guiIcon(GuiIcon::Tree));
+    connect(showTreeAction_, &QAction::toggled, this, [this](bool checked) {
+        if (treeView_) treeView_->setVisible(!detailsMode_ || checked);
+    });
     showPreviewAction_ = viewMenu->addAction(QStringLiteral("Preview pane"));
     showPreviewAction_->setCheckable(true);
     showPreviewAction_->setChecked(true);
+    showPreviewAction_->setShortcut(QKeySequence(Qt::ALT | Qt::Key_P));
+    showPreviewAction_->setIcon(guiIcon(GuiIcon::Preview));
+    auto* toolbarSpacer = new QWidget(mainToolbar);
+    toolbarSpacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    mainToolbar->addWidget(toolbarSpacer);
+    auto* previewToggle = new QToolButton(mainToolbar);
+    previewToggle->setObjectName(QStringLiteral("previewPaneToggle"));
+    previewToggle->setDefaultAction(showPreviewAction_);
+    previewToggle->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    previewToggle->setIconSize(QSize(32, 32));
+    previewToggle->setToolTip(QStringLiteral("Show or hide preview pane (Alt+P)"));
+    mainToolbar->addWidget(previewToggle);
+    showOffsetsAction_ = viewMenu->addAction(QStringLiteral("Data offsets"));
+    showOffsetsAction_->setObjectName(QStringLiteral("showOffsetsAction"));
+    showOffsetsAction_->setCheckable(true);
+    showOffsetsAction_->setChecked(false);
     connect(showNavigationAction_, &QAction::toggled, this,
-            [this](bool visible) { if (navigationPane_) navigationPane_->setVisible(visible); });
+            [this] { updatePaneVisibility(); });
     connect(showPreviewAction_, &QAction::toggled, this,
-            [this](bool visible) { if (previewPane_) previewPane_->setVisible(visible); });
+            [this] { updatePaneVisibility(); });
+    connect(showOffsetsAction_, &QAction::toggled, this,
+            [this](bool visible) {
+                if (detailsView_) detailsView_->setColumnHidden(3, !visible);
+            });
     viewMenu->addSeparator();
     viewMenu->addAction(expandAction);
     viewMenu->addAction(collapseAction);
+    refreshSourceAction_ = viewMenu->addAction(QStringLiteral("Refresh"));
+    refreshSourceAction_->setObjectName(QStringLiteral("refreshSourceAction"));
+    refreshSourceAction_->setIcon(guiIcon(GuiIcon::Refresh));
+    refreshSourceAction_->setShortcut(QKeySequence(Qt::Key_F5));
+    refreshSourceAction_->setToolTip(QStringLiteral("Reload the current source (F5)"));
+    refreshSourceAction_->setEnabled(false);
+    connect(refreshSourceAction_, &QAction::triggered, this, &MainWindow::refreshBrowserSource);
 
     QMenu* settingsMenu = applicationMenuBar->addMenu(QStringLiteral("&Settings"));
     QAction* associationsAction = settingsMenu->addAction(
@@ -746,76 +1247,165 @@ void MainWindow::showFileAssociationSettings() {
 
 void MainWindow::buildCentralUi() {
     QWidget* central = new QWidget(this);
+    central->setObjectName(QStringLiteral("workspace"));
     auto* root = new QVBoxLayout(central);
-    root->setContentsMargins(0, 1, 12, 0);
-    root->setSpacing(0);
+    root->setContentsMargins(10, 9, 10, 9);
+    root->setSpacing(8);
+    auto* sourceBar = new QWidget(central);
+    sourceBar->setObjectName(QStringLiteral("sourceBar"));
+    sourceBar->setFixedHeight(38);
+    auto* sourceLayout = new QHBoxLayout(sourceBar);
+    sourceLayout->setContentsMargins(8, 0, 4, 0);
+    sourceLayout->setSpacing(8);
+    sourceIcon_ = new QLabel(sourceBar);
+    sourceIcon_->setFixedSize(24, 24);
+    sourceLabel_ = new PreviewTitleLabel(sourceBar);
+    sourceLabel_->setObjectName(QStringLiteral("sourceName"));
+    sourceLabel_->setText(QStringLiteral("Peare"));
+    sourceFormatLabel_ = new QLabel(sourceBar);
+    sourceFormatLabel_->setObjectName(QStringLiteral("sourceFormat"));
+    sourceLayout->addWidget(sourceIcon_);
+    sourceLayout->addWidget(sourceLabel_, 1);
+    sourceLayout->addWidget(sourceFormatLabel_);
+    root->addWidget(sourceBar);
 
-    splitter_ = new QSplitter(Qt::Horizontal, central);
-    splitter_->setChildrenCollapsible(true);
-    splitter_->setHandleWidth(5);
-
-    navigationPane_ = new QWidget(splitter_);
-    auto* navigationLayout = new QVBoxLayout(navigationPane_);
-    navigationLayout->setContentsMargins(0, 0, 0, 0);
-    navigationLayout->setSpacing(3);
-    navigationPane_->setMinimumWidth(0);
-
-    navigationBar_ = new QWidget(navigationPane_);
+    navigationBar_ = new QWidget(central);
+    navigationBar_->setObjectName(QStringLiteral("navigationBar"));
+    navigationBar_->setFixedHeight(38);
     auto* barLayout = new QHBoxLayout(navigationBar_);
     barLayout->setContentsMargins(2, 0, 2, 0);
-    barLayout->setSpacing(2);
+    barLayout->setSpacing(3);
+    auto* treeToggle = new QToolButton(navigationBar_);
+    treeToggle->setObjectName(QStringLiteral("treePaneToggle"));
+    treeToggle->setDefaultAction(showTreeAction_);
+    treeToggle->setToolTip(QStringLiteral("Show or hide tree pane"));
+    treeToggle->setFixedSize(32, 32);
+    treeToggle->setIconSize(QSize(18, 18));
+    barLayout->addWidget(treeToggle);
 
     backButton_ = new QToolButton(navigationBar_);
     forwardButton_ = new QToolButton(navigationBar_);
     upButton_ = new QToolButton(navigationBar_);
-    backButton_->setIcon(style()->standardIcon(QStyle::SP_ArrowBack));
-    forwardButton_->setIcon(style()->standardIcon(QStyle::SP_ArrowForward));
-    upButton_->setIcon(style()->standardIcon(QStyle::SP_ArrowUp));
+    backButton_->setObjectName(QStringLiteral("navigateBackButton"));
+    forwardButton_->setObjectName(QStringLiteral("navigateForwardButton"));
+    upButton_->setObjectName(QStringLiteral("navigateUpButton"));
+    backButton_->setIcon(guiIcon(GuiIcon::Back));
+    forwardButton_->setIcon(guiIcon(GuiIcon::Forward));
+    upButton_->setIcon(guiIcon(GuiIcon::Up));
     backButton_->setToolTip(QStringLiteral("Back (Alt+Left)"));
     forwardButton_->setToolTip(QStringLiteral("Forward (Alt+Right)"));
     upButton_->setToolTip(QStringLiteral("Up (Alt+Up)"));
     backButton_->setAutoRaise(true);
     forwardButton_->setAutoRaise(true);
     upButton_->setAutoRaise(true);
+    for (QToolButton* button : {backButton_, forwardButton_, upButton_}) {
+        button->setFixedSize(42, 32);
+        button->setIconSize(QSize(22, 22));
+        button->setPopupMode(QToolButton::MenuButtonPopup);
+        auto* menu = new QMenu(button);
+        menu->setStyle(new NavigationMenuStyle(menu));
+        menu->setToolTipsVisible(true);
+        button->setMenu(menu);
+    }
+    backButton_->menu()->setObjectName(QStringLiteral("backHistoryMenu"));
+    forwardButton_->menu()->setObjectName(QStringLiteral("forwardHistoryMenu"));
+    upButton_->menu()->setObjectName(QStringLiteral("ancestorMenu"));
+    connect(backButton_->menu(), &QMenu::aboutToShow, this,
+            [this] { buildHistoryMenu(backButton_->menu(), false); });
+    connect(forwardButton_->menu(), &QMenu::aboutToShow, this,
+            [this] { buildHistoryMenu(forwardButton_->menu(), true); });
+    connect(upButton_->menu(), &QMenu::aboutToShow, this,
+            [this] { buildAncestorMenu(upButton_->menu()); });
     barLayout->addWidget(backButton_);
     barLayout->addWidget(forwardButton_);
     barLayout->addWidget(upButton_);
 
     addressEdit_ = new QLineEdit(navigationBar_);
+    addressEdit_->setObjectName(QStringLiteral("locationEdit"));
     addressEdit_->setPlaceholderText(QStringLiteral("\\"));
     addressEdit_->setClearButtonEnabled(false);
     barLayout->addWidget(addressEdit_, 1);
-    navigationLayout->addWidget(navigationBar_);
+    filterEdit_ = new QLineEdit(navigationBar_);
+    filterEdit_->setObjectName(QStringLiteral("nameFilter"));
+    filterEdit_->setPlaceholderText(QStringLiteral("Filter by name"));
+    filterEdit_->setToolTip(QStringLiteral("Filter names in the current folder (Ctrl+F)"));
+    filterEdit_->setClearButtonEnabled(true);
+    filterEdit_->setFixedWidth(210);
+    barLayout->addWidget(filterEdit_);
+    connect(filterEdit_, &QLineEdit::textChanged, this, [this] { applyDetailsFilter(); });
+    auto* filterShortcut = new QAction(this);
+    filterShortcut->setShortcut(QKeySequence::Find);
+    addAction(filterShortcut);
+    connect(filterShortcut, &QAction::triggered, this, [this] {
+        if (detailsMode_) { filterEdit_->setFocus(); filterEdit_->selectAll(); }
+    });
+    auto* locationShortcut = new QAction(this);
+    locationShortcut->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
+    addAction(locationShortcut);
+    connect(locationShortcut, &QAction::triggered, this, [this] {
+        if (detailsMode_) { addressEdit_->setFocus(); addressEdit_->selectAll(); }
+    });
+    root->addWidget(navigationBar_);
 
-    navigationStack_ = new QStackedWidget(navigationPane_);
+    splitter_ = new QSplitter(Qt::Horizontal, central);
+    splitter_->setObjectName(QStringLiteral("workspaceSplitter"));
+    splitter_->setChildrenCollapsible(true);
+    splitter_->setHandleWidth(5);
 
-    treeView_ = new QTreeWidget(navigationStack_);
+    navigationPane_ = new QWidget(splitter_);
+    navigationPane_->setObjectName(QStringLiteral("navigationPane"));
+    auto* navigationLayout = new QVBoxLayout(navigationPane_);
+    navigationLayout->setContentsMargins(0, 0, 0, 0);
+    navigationLayout->setSpacing(3);
+    navigationPane_->setMinimumWidth(0);
+
+    browserSplitter_ = new QSplitter(Qt::Horizontal, navigationPane_);
+    browserSplitter_->setObjectName(QStringLiteral("browserSplitter"));
+    browserSplitter_->setChildrenCollapsible(false);
+    browserSplitter_->setHandleWidth(5);
+
+    treeView_ = new QTreeWidget(browserSplitter_);
     treeView_->setHeaderHidden(true);
     treeView_->setIndentation(18);
     treeView_->setUniformRowHeights(true);
+    treeView_->setIconSize(QSize(20, 20));
+    treeView_->setObjectName(QStringLiteral("browserTree"));
+    treeView_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     treeView_->setFrameShape(QFrame::StyledPanel);
     treeView_->setContextMenuPolicy(Qt::CustomContextMenu);
-    navigationStack_->addWidget(treeView_);
+    browserSplitter_->addWidget(treeView_);
 
-    detailsView_ = new QTreeWidget(navigationStack_);
+    detailsView_ = new QTreeWidget(browserSplitter_);
+    detailsView_->setObjectName(QStringLiteral("browserDetails"));
     detailsView_->setColumnCount(4);
     detailsView_->setHeaderLabels(QStringList() << QStringLiteral("Name") << QStringLiteral("Type")
                                                 << QStringLiteral("Size") << QStringLiteral("Offset"));
+    detailsView_->setColumnHidden(3, !showOffsetsAction_->isChecked());
     detailsView_->setRootIsDecorated(false);
     detailsView_->setItemsExpandable(false);
     detailsView_->setUniformRowHeights(true);
+    detailsView_->setIconSize(QSize(20, 20));
     detailsView_->setAllColumnsShowFocus(true);
-    detailsView_->setSelectionMode(QAbstractItemView::SingleSelection);
+    detailsView_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     detailsView_->setSelectionBehavior(QAbstractItemView::SelectRows);
     detailsView_->setFrameShape(QFrame::StyledPanel);
     detailsView_->setContextMenuPolicy(Qt::CustomContextMenu);
     detailsView_->header()->setStretchLastSection(false);
     detailsView_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    detailsView_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    detailsView_->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    detailsView_->header()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
-    navigationStack_->addWidget(detailsView_);
-    navigationLayout->addWidget(navigationStack_, 1);
+    detailsView_->header()->setSectionResizeMode(1, QHeaderView::Interactive);
+    detailsView_->header()->setSectionResizeMode(2, QHeaderView::Interactive);
+    detailsView_->header()->setSectionResizeMode(3, QHeaderView::Interactive);
+    detailsView_->header()->resizeSection(1, 140);
+    detailsView_->header()->resizeSection(2, 80);
+    detailsView_->header()->resizeSection(3, 100);
+    detailsView_->header()->setSectionsMovable(true);
+    detailsView_->setSortingEnabled(true);
+    detailsView_->sortItems(0, Qt::AscendingOrder);
+    browserSplitter_->addWidget(detailsView_);
+    browserSplitter_->setStretchFactor(0, 0);
+    browserSplitter_->setStretchFactor(1, 1);
+    browserSplitter_->setSizes(QList<int>() << 170 << 570);
+    navigationLayout->addWidget(browserSplitter_, 1);
     navigationBar_->setVisible(false);
     splitter_->addWidget(navigationPane_);
     splitter_->setCollapsible(0, true);
@@ -829,19 +1419,22 @@ void MainWindow::buildCentralUi() {
     connect(treeIconTimer_, &QTimer::timeout, this, [this] { loadNextTreeIcon(); });
 
     previewPane_ = new QWidget(splitter_);
+    previewPane_->setObjectName(QStringLiteral("previewPane"));
     previewPane_->setMinimumWidth(0);
     auto* rightLayout = new QVBoxLayout(previewPane_);
-    rightLayout->setContentsMargins(0, 0, 0, 12);
-    rightLayout->setSpacing(3);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->setSpacing(0);
 
-    messageLabel_ = new QLabel(previewPane_);
-    messageLabel_->setFixedHeight(23);
-    messageLabel_->setFrameShape(QFrame::Box);
+    messageLabel_ = new PreviewTitleLabel(previewPane_);
+    messageLabel_->setObjectName(QStringLiteral("resourceStatusLabel"));
+    messageLabel_->setMinimumHeight(34);
+    messageLabel_->setFrameShape(QFrame::NoFrame);
     messageLabel_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     messageLabel_->setMargin(4);
     rightLayout->addWidget(messageLabel_);
 
     contentArea_ = new QScrollArea(previewPane_);
+    contentArea_->setObjectName(QStringLiteral("previewArea"));
     contentArea_->setWidgetResizable(true);
     contentArea_->setFrameShape(QFrame::NoFrame);
     contentArea_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
@@ -851,12 +1444,36 @@ void MainWindow::buildCentralUi() {
 
     splitter_->addWidget(previewPane_);
     splitter_->setCollapsible(1, true);
-    splitter_->setSizes(QList<int>() << 341 << 700);
-    root->addWidget(splitter_);
+    splitter_->setStretchFactor(0, 3);
+    splitter_->setStretchFactor(1, 2);
+    splitter_->setSizes(QList<int>() << 740 << 480);
+    root->addWidget(splitter_, 1);
     setCentralWidget(central);
     setAcceptDrops(true);
+    statusSummaryLabel_ = new QLabel(this);
+    statusSummaryLabel_->setObjectName(QStringLiteral("statusSummaryLabel"));
+    statusSummaryLabel_->setMinimumWidth(170);
+    statusSummaryLabel_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    statusBar()->addPermanentWidget(statusSummaryLabel_);
+    updateStatusSummary();
 
-    connect(treeView_, &QTreeWidget::itemSelectionChanged, this, &MainWindow::showSelectedResource);
+    connect(treeView_, &QTreeWidget::itemSelectionChanged, this,
+            [this] {
+        const quint64 generation = browserGeneration_;
+        if (detailsMode_ && treeView_->hasFocus() && treeView_->selectedItems().size() == 1) {
+            auto* item = treeView_->currentItem();
+            auto* location = item && itemIsDirectoryLike(item) && !item->data(0, PendingRole).toBool()
+                ? item : item ? item->parent() : nullptr;
+            if (location != currentDetailsLocation_) navigateDetailsTo(location);
+            if (generation != browserGeneration_) return;
+            if (item && item->parent() == currentDetailsLocation_) {
+                QSignalBlocker blocker(detailsView_);
+                detailsView_->clearSelection();
+                selectDetailsSource(item);
+            }
+        }
+        updateSelection();
+    });
     connect(treeView_, &QTreeWidget::customContextMenuRequested, this,
             [this](const QPoint& position) {
                 showItemContextMenu(treeView_, position, treeView_->itemAt(position));
@@ -864,8 +1481,6 @@ void MainWindow::buildCentralUi() {
     connect(detailsView_, &QTreeWidget::customContextMenuRequested, this,
             [this](const QPoint& position) {
                 QTreeWidgetItem* row = detailsView_->itemAt(position);
-                QTreeWidgetItem* source = detailsSourceItem(row);
-                if (source) treeView_->setCurrentItem(source);
                 showItemContextMenu(detailsView_, position, row);
             });
     connect(treeView_, &QTreeWidget::itemActivated, this,
@@ -880,10 +1495,14 @@ void MainWindow::buildCentralUi() {
                     }
                 } else if (item->data(0, PendingRole).toBool()) {
                     expandContainerItem(item);
+                } else if (item->childCount() == 0) {
+                    requestSelectedPreview();
                 }
             });
     connect(treeView_, &QTreeWidget::itemExpanded, this, [this](QTreeWidgetItem* item) {
+        const quint64 generation = browserGeneration_;
         expandContainerItem(item); // lazily open a nested container
+        if (generation != browserGeneration_) return;
         if (itemIsDirectoryLike(item))
             item->setIcon(0, settingsIcons_.folderOpenIcon());
     });
@@ -892,14 +1511,8 @@ void MainWindow::buildCentralUi() {
             item->setIcon(0, settingsIcons_.folderCloseIcon());
     });
 
-    connect(detailsView_, &QTreeWidget::itemSelectionChanged, this, [this] {
-        const QList<QTreeWidgetItem*> rows = detailsView_->selectedItems();
-        if (rows.isEmpty())
-            return;
-        QTreeWidgetItem* source = detailsSourceItem(rows.first());
-        if (source)
-            treeView_->setCurrentItem(source);
-    });
+    connect(detailsView_, &QTreeWidget::itemSelectionChanged, this,
+            [this] { syncSelectionFromDetails(); });
     connect(detailsView_, &QTreeWidget::itemActivated, this,
             [this](QTreeWidgetItem* row, int) {
                 QTreeWidgetItem* source = detailsSourceItem(row);
@@ -914,8 +1527,10 @@ void MainWindow::buildCentralUi() {
                 }
                 if (source->data(0, PendingRole).toBool() || source->childCount() > 0)
                     navigateDetailsTo(source);
-                else
+                else {
                     treeView_->setCurrentItem(source);
+                    requestSelectedPreview();
+                }
             });
 
     connect(backButton_, &QToolButton::clicked, this, [this] { navigateDetailsBack(); });
@@ -935,21 +1550,33 @@ void MainWindow::buildCentralUi() {
     upShortcut->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Up));
     addAction(upShortcut);
     connect(upShortcut, &QAction::triggered, this, [this] { if (detailsMode_) navigateDetailsUp(); });
+    auto* parentShortcut = new QAction(detailsView_);
+    parentShortcut->setShortcut(QKeySequence(Qt::Key_Backspace));
+    parentShortcut->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    detailsView_->addAction(parentShortcut);
+    connect(parentShortcut, &QAction::triggered, this,
+            [this] { if (detailsMode_) navigateDetailsUp(); });
 }
 
 void MainWindow::setDetailsMode(bool enabled) {
-    if (!navigationStack_ || !treeView_ || !detailsView_)
+    if (!browserSplitter_ || !treeView_ || !detailsView_)
         return;
-    if (detailsMode_ == enabled && navigationStack_->currentWidget() == (enabled ? detailsView_ : treeView_))
+    if (detailsMode_ == enabled && detailsView_->isHidden() == !enabled)
         return;
+    if (activeLocalLoop_) {
+        cancelLocalTask();
+        ++browserGeneration_;
+        nativeDetailsPath_.clear();
+    }
+    const quint64 generation = browserGeneration_;
 
     QTreeWidgetItem* selected = treeView_->currentItem();
     detailsMode_ = enabled;
     if (!enabled && detailsIconTimer_)
         detailsIconTimer_->stop();
     navigationBar_->setVisible(enabled);
-    navigationStack_->setCurrentWidget(enabled ? static_cast<QWidget*>(detailsView_)
-                                                : static_cast<QWidget*>(treeView_));
+    detailsView_->setVisible(enabled);
+    treeView_->setVisible(!enabled || showTreeAction_->isChecked());
 
     if (enabled) {
         QTreeWidgetItem* location = selected;
@@ -959,6 +1586,7 @@ void MainWindow::setDetailsMode(bool enabled) {
         previousLocations_.clear();
         nextLocations_.clear();
         navigateDetailsTo(location, false);
+        if (generation != browserGeneration_) return;
         if (selected && selected->parent() == currentDetailsLocation_)
             selectDetailsSource(selected);
     } else if (selected) {
@@ -968,6 +1596,10 @@ void MainWindow::setDetailsMode(bool enabled) {
         treeView_->scrollToItem(currentDetailsLocation_);
     }
     updateNavigationUi();
+    updateStatusSummary();
+    const QString listingError = currentDetailsLocation_
+        ? currentDetailsLocation_->data(0, ExpansionErrorRole).toString() : sourceListingError_;
+    if (!listingError.isEmpty()) showListingError(listingError);
 }
 
 QString MainWindow::detailsPath(QTreeWidgetItem* item) const {
@@ -979,7 +1611,13 @@ QString MainWindow::detailsPath(QTreeWidgetItem* item) const {
     return QStringLiteral("\\") + parts.join(QLatin1Char('\\')) + QStringLiteral("\\");
 }
 
+QString MainWindow::listingLocation(QTreeWidgetItem* item) const {
+    if (folderMode_) return item ? item->data(0, LocalPathRole).toString() : currentDirectory_;
+    return currentFilePath_ + QStringLiteral("::") + detailsPath(item);
+}
+
 QTreeWidgetItem* MainWindow::findDetailsPath(const QString& input) const {
+    const quint64 generation = browserGeneration_;
     QString path = input.trimmed();
     path.replace(QLatin1Char('/'), QLatin1Char('\\'));
     while (path.startsWith(QLatin1Char('\\')))
@@ -991,7 +1629,8 @@ QTreeWidgetItem* MainWindow::findDetailsPath(const QString& input) const {
 
     const QStringList parts = path.split(QLatin1Char('\\'), Qt::SkipEmptyParts);
     QTreeWidgetItem* parent = nullptr;
-    for (const QString& part : parts) {
+    for (int partIndex = 0; partIndex < parts.size(); ++partIndex) {
+        const QString& part = parts.at(partIndex);
         QTreeWidgetItem* match = nullptr;
         const int count = parent ? parent->childCount() : treeView_->topLevelItemCount();
         for (int i = 0; i < count; ++i) {
@@ -1004,31 +1643,42 @@ QTreeWidgetItem* MainWindow::findDetailsPath(const QString& input) const {
         if (!match)
             return nullptr;
         parent = match;
-        if (parent->data(0, PendingRole).toBool())
+        if (partIndex + 1 < parts.size() && parent->data(0, PendingRole).toBool()) {
             const_cast<MainWindow*>(this)->expandContainerItem(parent);
+            if (generation != browserGeneration_) return nullptr;
+            if (stoppedListingPaths_.contains(listingLocation(parent))) return nullptr;
+        }
+        if (generation != browserGeneration_) return nullptr;
     }
     return parent;
 }
 
 void MainWindow::selectResourceItem(QTreeWidgetItem* item) {
-    for (QTreeWidgetItem* ancestor = item->parent(); ancestor; ancestor = ancestor->parent())
+    const quint64 generation = browserGeneration_;
+    for (QTreeWidgetItem* ancestor = item->parent(); ancestor; ancestor = ancestor->parent()) {
         ancestor->setExpanded(true);
+        if (generation != browserGeneration_) return;
+    }
     treeView_->setCurrentItem(item);
+    if (generation != browserGeneration_) return;
     treeView_->scrollToItem(item);
     if (detailsMode_) {
         navigateDetailsTo(item->parent(), false);
+        if (generation != browserGeneration_) return;
         selectDetailsSource(item);
     }
 }
 
 bool MainWindow::navigateToResource(const QString& path) {
+    const quint64 generation = browserGeneration_;
     QTreeWidgetItem* item = findDetailsPath(path);
     if (!item) return false;
     selectResourceItem(item);
-    return true;
+    return generation == browserGeneration_;
 }
 
 bool MainWindow::navigateToFirstLeafResource() {
+    const quint64 generation = browserGeneration_;
     QVector<QTreeWidgetItem*> pending;
     for (int index = treeView_->topLevelItemCount() - 1; index >= 0; --index)
         pending.push_back(treeView_->topLevelItem(index));
@@ -1038,14 +1688,127 @@ bool MainWindow::navigateToFirstLeafResource() {
             expandContainerItem(item);
             QApplication::processEvents();
         }
+        if (generation != browserGeneration_) return false;
         if (item->data(0, TypeRole).isValid() && item->childCount() == 0) {
             selectResourceItem(item);
-            return true;
+            return generation == browserGeneration_;
         }
         for (int index = item->childCount() - 1; index >= 0; --index)
             pending.push_back(item->child(index));
     }
     return false;
+}
+
+bool MainWindow::selectedResourceIsFileEntry() const {
+    const QTreeWidgetItem* item = treeView_ ? treeView_->currentItem() : nullptr;
+    return item && (isFileEntryType(item->data(0, TypeRole).toString()) ||
+        (item->data(0, LocalPathRole).isValid() && !localDirectory(item)));
+}
+
+bool MainWindow::selectedFileEntryPreviewDeferred() const {
+    const QLabel* details = contentWidget_
+        ? contentWidget_->findChild<QLabel*>(QStringLiteral("resourceSelectionDetails"))
+        : nullptr;
+    return selectedResourceIsFileEntry() && previewResourceAction_ &&
+           previewResourceAction_->isEnabled() && currentPreview_.images.isEmpty() &&
+           currentPreview_.text.isEmpty() && currentPreview_.pngs.isEmpty() &&
+           currentPreview_.texts.isEmpty() && details &&
+           details->property("previewDeferred").toBool();
+}
+
+bool MainWindow::runOffscreenNestedSelectionScenario(const QString& archivePath,
+                                                      const QString& resourcePath,
+                                                      QString* error,
+                                                      const QString& exportPath) {
+    openFilePath(archivePath);
+    qApp->processEvents();
+    QString normalizedPath = resourcePath;
+    normalizedPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    const QStringList parts = normalizedPath.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    QTreeWidgetItem* parent = nullptr;
+    QTreeWidgetItem* selected = nullptr;
+    for (int partIndex = 0; partIndex < parts.size(); ++partIndex) {
+        selected = nullptr;
+        const int count = parent ? parent->childCount() : treeView_->topLevelItemCount();
+        for (int childIndex = 0; childIndex < count; ++childIndex) {
+            QTreeWidgetItem* child = parent ? parent->child(childIndex)
+                                            : treeView_->topLevelItem(childIndex);
+            if (child && child->text(0).compare(parts.at(partIndex), Qt::CaseInsensitive) == 0) {
+                selected = child;
+                break;
+            }
+        }
+        if (!selected) {
+            if (error) *error = QStringLiteral("Nested resource path was not found.");
+            return false;
+        }
+        if (partIndex + 1 < parts.size() && selected->data(0, PendingRole).toBool())
+            expandContainerItem(selected);
+        parent = selected;
+    }
+    if (!selected || !selected->data(0, PendingRole).toBool()) {
+        if (error) *error = QStringLiteral("The selected resource is not a lazy container.");
+        return false;
+    }
+
+    pearegui::Session* owner = sessionOf(selected);
+    pearegui::Resource resource = owner
+        ? owner->openResource(selected->data(0, FolderIndexRole).toULongLong(),
+                              selected->data(0, ResourceIndexRole).toULongLong())
+        : pearegui::Resource();
+    if (!resource.isValid() || !resource.context().isContainer) {
+        if (error) *error = QStringLiteral("The selected resource is not a recognized container.");
+        return false;
+    }
+
+    selectResourceItem(selected);
+    qApp->processEvents();
+    const QLabel* details = contentWidget_
+        ? contentWidget_->findChild<QLabel*>(QStringLiteral("resourceSelectionDetails"))
+        : nullptr;
+    const bool deferred = selected->data(0, PendingRole).toBool() &&
+        !selected->data(0, ChildSessionRole).isValid() && details &&
+        details->property("previewDeferred").toBool();
+    if (!deferred || previewResourceAction_->isEnabled() ||
+        !exportOriginalAction_->isEnabled()) {
+        if (error) *error = QStringLiteral("Selecting the nested container opened or read it eagerly.");
+        return false;
+    }
+
+    selected->setExpanded(true);
+    qApp->processEvents();
+    if (selected->data(0, PendingRole).toBool() ||
+        !selected->data(0, ChildSessionRole).isValid() || selected->childCount() == 0) {
+        if (error) *error = QStringLiteral("Expanding the nested container did not enumerate its contents.");
+        return false;
+    }
+    const auto* nested = reinterpret_cast<const pearegui::Session*>(
+        static_cast<quintptr>(selected->data(0, ChildSessionRole).toULongLong()));
+    showSelectedResource();
+    if (!nested || !messageLabel_->text().startsWith(pearegui::containerName(nested->containerFormat()))) {
+        if (error) *error = QStringLiteral("Nested item type does not describe its own content.");
+        return false;
+    }
+    if (!exportPath.isEmpty()) {
+        owner = sessionOf(selected);
+        resource = owner
+            ? owner->openResource(selected->data(0, FolderIndexRole).toULongLong(),
+                                  selected->data(0, ResourceIndexRole).toULongLong())
+            : pearegui::Resource();
+        QString exportError;
+        if (!resource.isValid() ||
+            !writeResourceToPath(resource, exportPath, nullptr, &exportError)) {
+            if (error) *error = exportError.isEmpty()
+                ? QStringLiteral("Could not open the selected resource for extraction.")
+                : exportError;
+            return false;
+        }
+    }
+    return true;
+}
+
+void MainWindow::requestSelectedPreview() {
+    showSelectedResource(true);
 }
 
 bool MainWindow::inspectOffscreenPreview(OffscreenPreviewDiagnostics* diagnostics) {
@@ -1167,9 +1930,41 @@ void MainWindow::selectDetailsSource(QTreeWidgetItem* source) {
     }
 }
 
+void MainWindow::syncSelectionFromDetails() {
+    {
+        QSignalBlocker blocker(treeView_);
+        treeView_->clearSelection();
+        QTreeWidgetItem* current = detailsSourceItem(detailsView_->currentItem());
+        treeView_->setCurrentItem(current, 0, QItemSelectionModel::NoUpdate);
+        for (auto* row : detailsView_->selectedItems()) {
+            if (!row->isHidden()) {
+                if (auto* source = detailsSourceItem(row)) source->setSelected(true);
+            }
+        }
+    }
+    updateSelection();
+}
+
+void MainWindow::updateSelection() {
+    showSelectedResource();
+    extractToolbarAction_->setEnabled(!folderMode_ && currentSession_.isOpen());
+    updateStatusSummary();
+}
+
 void MainWindow::refreshDetailsView() {
     if (!detailsView_)
         return;
+    const quint64 generation = browserGeneration_;
+    const QString nativePath = listingLocation(currentDetailsLocation_);
+    if (folderMode_ && nativeDetailsGeneration_ == generation && nativeDetailsPath_ == nativePath) {
+        applyDetailsFilter();
+        scheduleDetailsIconLoading();
+        updateStatusSummary();
+        return;
+    }
+    QElapsedTimer phase;
+    phase.start();
+    const int oldCount = detailsView_->topLevelItemCount();
 
     if (detailsIconTimer_)
         detailsIconTimer_->stop();
@@ -1177,42 +1972,62 @@ void MainWindow::refreshDetailsView() {
 
     QTreeWidgetItem* previouslySelected = treeView_->currentItem();
     QSignalBlocker blocker(detailsView_);
+    detailsView_->setSortingEnabled(false);
     detailsView_->clear();
+    if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("details-clear"), phase.elapsed(), oldCount);
+    phase.restart();
 
     const int count = currentDetailsLocation_ ? currentDetailsLocation_->childCount()
                                               : treeView_->topLevelItemCount();
-    for (int i = 0; i < count; ++i) {
+    QList<QTreeWidgetItem*> rows;
+    rows.reserve(count);
+    const bool incremental = count > 128;
+    if (incremental) {
+        auto* location = currentDetailsLocation_;
+        int index = 0;
+        const auto result = runLocalTask(QStringLiteral("Preparing %1").arg(QDir::toNativeSeparators(nativePath)), nullptr,
+            [&](QProgressDialog& progress) {
+                progress.setProperty("listingPhase", QStringLiteral("details"));
+                QList<QTreeWidgetItem*> batch;
+                QElapsedTimer slice;
+                slice.start();
+                int added = 0;
+                while (index < count && added < 128 && slice.elapsed() < 8) {
+                    auto* source = location ? location->child(index++) : treeView_->topLevelItem(index++);
+                    if (source && !source->data(0, PlaceholderRole).toBool()) batch.append(makeDetailsRow(source));
+                    ++added;
+                }
+                {
+                    const QSignalBlocker blocker(detailsView_);
+                    detailsView_->addTopLevelItems(batch);
+                }
+                progress.setRange(0, count);
+                progress.setValue(index);
+                return index < count;
+            }, nativePath, location);
+        if (result == LocalTaskResult::Obsolete) return;
+        if (result == LocalTaskResult::Stopped) {
+            stoppedListingPaths_.insert(nativePath);
+            const QString error = QStringLiteral("Item loading stopped: %1").arg(QDir::toNativeSeparators(nativePath));
+            if (location) location->setData(0, ExpansionErrorRole, error);
+            else sourceListingError_ = error;
+        }
+    }
+    for (int i = 0; !incremental && i < count; ++i) {
         QTreeWidgetItem* source = currentDetailsLocation_ ? currentDetailsLocation_->child(i)
                                                          : treeView_->topLevelItem(i);
         if (!source || (!source->data(0, TypeRole).isValid() && source->text(0) == QStringLiteral("...")))
             continue;
 
-        QString typeText;
-        QString sizeText;
-        QString offsetText;
-        const bool hasResource = source->data(0, TypeRole).isValid();
-        const QString resourceType = source->data(0, TypeRole).toString();
-        if (!hasResource) {
-            typeText = QStringLiteral("Folder");
-        } else if (resourceType.endsWith(QStringLiteral("_DIR"), Qt::CaseInsensitive)) {
-            typeText = QStringLiteral("Folder");
-        } else {
-            typeText = resourceType;
-            sizeText = formatDetailsSize(source->data(0, SizeRole).toULongLong());
-            offsetText = QStringLiteral("0x%1")
-                             .arg(QString::number(source->data(0, OffsetRole).toULongLong(), 16).toUpper());
-        }
-
-        auto* row = new QTreeWidgetItem(detailsView_,
-                                        QStringList() << source->text(0) << typeText
-                                                      << sizeText << offsetText);
-        row->setIcon(0, source->icon(0));
-        row->setData(0, DetailsSourceRole,
-                     QVariant::fromValue<qulonglong>(reinterpret_cast<quintptr>(source)));
-        row->setTextAlignment(2, Qt::AlignRight | Qt::AlignVCenter);
-        row->setTextAlignment(3, Qt::AlignRight | Qt::AlignVCenter);
+        rows.append(makeDetailsRow(source));
     }
 
+    if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("details-build"), phase.elapsed(), incremental ? detailsView_->topLevelItemCount() : rows.size());
+    phase.restart();
+    detailsView_->addTopLevelItems(rows);
+    detailsView_->setSortingEnabled(true);
+    if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("details-attach-sort"), phase.elapsed(), rows.size());
+    phase.restart();
     const bool selectedIsVisible = previouslySelected &&
         ((currentDetailsLocation_ && previouslySelected->parent() == currentDetailsLocation_) ||
          (!currentDetailsLocation_ && !previouslySelected->parent()));
@@ -1224,7 +2039,110 @@ void MainWindow::refreshDetailsView() {
         treeView_->clearSelection();
     }
 
+    applyDetailsFilter();
     scheduleDetailsIconLoading();
+    updateStatusSummary();
+    if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("details-finish"), phase.elapsed(), rows.size());
+    if (folderMode_) { nativeDetailsPath_ = nativePath; nativeDetailsGeneration_ = generation; }
+    const QString listingError = currentDetailsLocation_
+        ? currentDetailsLocation_->data(0, ExpansionErrorRole).toString() : sourceListingError_;
+    if (!listingError.isEmpty()) showListingError(listingError);
+}
+
+QTreeWidgetItem* MainWindow::makeDetailsRow(QTreeWidgetItem* source) {
+    const QString type = itemDisplayType(source);
+    const QString resourceType = source->data(0, TypeRole).toString();
+    const bool hasResource = source->data(0, TypeRole).isValid();
+    QString size;
+    QString offset;
+    if (hasResource && !isDirectoryEntryType(resourceType)) {
+        size = formatDetailsSize(source->data(0, SizeRole).toULongLong());
+        offset = QStringLiteral("0x%1").arg(QString::number(source->data(0, OffsetRole).toULongLong(), 16).toUpper());
+    }
+    auto* row = new BrowserDetailsItem(QStringList() << source->text(0) << type << size << offset);
+    row->setData(0, Qt::UserRole, !hasResource || isDirectoryEntryType(resourceType) || localDirectory(source));
+    row->setData(2, Qt::UserRole, source->data(0, SizeRole));
+    row->setData(3, Qt::UserRole, source->data(0, OffsetRole));
+    row->setToolTip(0, source->toolTip(0).isEmpty() ? source->text(0) : source->toolTip(0));
+    row->setToolTip(1, type);
+    row->setIcon(0, source->icon(0));
+    row->setData(0, DetailsSourceRole, QVariant::fromValue<qulonglong>(reinterpret_cast<quintptr>(source)));
+    row->setTextAlignment(2, Qt::AlignRight | Qt::AlignVCenter);
+    row->setTextAlignment(3, Qt::AlignRight | Qt::AlignVCenter);
+    return row;
+}
+
+void MainWindow::applyDetailsFilter() {
+    if (!detailsView_ || !filterEdit_) return;
+    const QString query = filterEdit_->text();
+    QSignalBlocker blocker(detailsView_);
+    bool selectionHidden = false;
+    for (int i = 0; i < detailsView_->topLevelItemCount(); ++i) {
+        QTreeWidgetItem* row = detailsView_->topLevelItem(i);
+        const bool hidden = !row->text(0).contains(query, Qt::CaseInsensitive);
+        selectionHidden = selectionHidden || (hidden && row->isSelected());
+        row->setHidden(hidden);
+        if (hidden) row->setSelected(false);
+    }
+    if (selectionHidden) {
+        syncSelectionFromDetails();
+    }
+    updateStatusSummary();
+}
+
+void MainWindow::updateStatusSummary() {
+    if (!statusSummaryLabel_ || !treeView_)
+        return;
+    if (activeLocalLoop_) {
+        const QString phase = activeLocalProgress_ ? activeLocalProgress_->property("listingPhase").toString() : QString();
+        statusSummaryLabel_->setText(phase == QStringLiteral("source-open") ? QStringLiteral("Opening source...")
+            : phase == QStringLiteral("nested-open") ? QStringLiteral("Opening nested container...")
+            : phase == QStringLiteral("writer-probe") ? QStringLiteral("Checking operations...")
+            : folderMode_ ? QStringLiteral("Loading folder...") : QStringLiteral("Loading items..."));
+        statusSummaryLabel_->setToolTip(QString());
+        return;
+    }
+
+    QTreeWidgetItem* location = currentDetailsLocation_;
+    if (!detailsMode_) {
+        QTreeWidgetItem* selected = treeView_->currentItem();
+        location = selected && (itemIsDirectoryLike(selected) ||
+                                selected->data(0, PendingRole).toBool() ||
+                                !selected->data(0, ExpansionErrorRole).toString().isEmpty())
+            ? selected : nullptr;
+    }
+    int count = location ? location->childCount() : treeView_->topLevelItemCount();
+    if (location && count == 1 && location->child(0)->text(0) == QStringLiteral("..."))
+        count = 0;
+
+    const QString expansionError = location ? location->data(0, ExpansionErrorRole).toString() : sourceListingError_;
+    const QString itemCount = count == 1 ? QStringLiteral("1 item") : QStringLiteral("%1 items").arg(count);
+    QString summary = expansionError.isEmpty() ? itemCount : count
+        ? QStringLiteral("Incomplete listing (%1)").arg(itemCount) : QStringLiteral("Unavailable");
+    const QString localPath = listingLocation(location);
+    if (stoppedListingPaths_.contains(localPath)) {
+        summary = count ? QStringLiteral("Stopped (%1)").arg(itemCount) : QStringLiteral("Stopped");
+        if (detailsMode_ && detailsView_->topLevelItemCount() < count)
+            summary = QStringLiteral("Stopped (%1 of %2 items shown)").arg(detailsView_->topLevelItemCount()).arg(count);
+    }
+    if (expansionError.isEmpty() && detailsMode_ && filterEdit_ && !filterEdit_->text().isEmpty()) {
+        int visible = 0;
+        for (int i = 0; i < detailsView_->topLevelItemCount(); ++i)
+            if (!detailsView_->topLevelItem(i)->isHidden()) ++visible;
+        summary = QStringLiteral("%1 of %2 items").arg(visible).arg(count);
+    }
+    const auto selection = treeView_->selectedItems();
+    if (!selection.isEmpty()) {
+        quint64 bytes = 0;
+        for (const auto* selected : selection) {
+            const quint64 size = selected->data(0, SizeRole).toULongLong();
+            if (size <= std::numeric_limits<quint64>::max() - bytes) bytes += size;
+        }
+        summary += QStringLiteral("  |  %1 selected, %2")
+            .arg(selection.size()).arg(formatDetailsSize(bytes));
+    }
+    statusSummaryLabel_->setText(summary);
+    statusSummaryLabel_->setToolTip(expansionError);
 }
 
 void MainWindow::scheduleDetailsIconLoading() {
@@ -1234,6 +2152,7 @@ void MainWindow::scheduleDetailsIconLoading() {
 }
 
 void MainWindow::loadNextDetailsIcon() {
+    if (extractionActive_ && !folderMode_ && !currentSession_.isOpen()) return;
     if (!detailsMode_ || !detailsView_ || !detailsIconTimer_)
         return;
 
@@ -1247,14 +2166,17 @@ void MainWindow::loadNextDetailsIcon() {
 
         const QString resourceType = source->data(0, TypeRole).toString();
         const QString resourceName = source->data(0, NameRole).toString();
-        if (resourceType.endsWith(QStringLiteral("_DIR"), Qt::CaseInsensitive) ||
+        if (isDirectoryEntryType(resourceType) ||
+            localDirectory(source) ||
             !hasEmbeddedExecutableIcon(resourceName))
             continue;
 
         pearegui::Session* session = sessionOf(source);
         const size_t folder = source->data(0, FolderIndexRole).toULongLong();
         const size_t resource = source->data(0, ResourceIndexRole).toULongLong();
-        const QIcon embedded = settingsIcons_.iconForEmbeddedFile(resourceName, session, folder, resource);
+        const QIcon embedded = source->data(0, LocalPathRole).isValid()
+            ? settingsIcons_.iconForLocalFile(source->data(0, LocalPathRole).toString())
+            : settingsIcons_.iconForEmbeddedFile(resourceName, session, folder, resource);
         if (!embedded.isNull()) {
             source->setIcon(0, embedded);
             row->setIcon(0, embedded);
@@ -1278,6 +2200,7 @@ void MainWindow::scheduleTreeIconLoading() {
 }
 
 void MainWindow::loadNextTreeIcon() {
+    if (extractionActive_ && !folderMode_ && !currentSession_.isOpen()) return;
     if (!treeIconTimer_)
         return;
 
@@ -1290,11 +2213,14 @@ void MainWindow::loadNextTreeIcon() {
     QTreeWidgetItem* source = pendingEmbeddedIconItems_[treeIconIndex_++];
     if (source && source->data(0, TypeRole).isValid()) {
         const QString resourceName = source->data(0, NameRole).toString();
-        if (hasEmbeddedExecutableIcon(resourceName)) {
+        if (!isDirectoryEntryType(source->data(0, TypeRole).toString()) &&
+            !localDirectory(source) && hasEmbeddedExecutableIcon(resourceName)) {
             pearegui::Session* session = sessionOf(source);
             const size_t folder = source->data(0, FolderIndexRole).toULongLong();
             const size_t resource = source->data(0, ResourceIndexRole).toULongLong();
-            const QIcon embedded = settingsIcons_.iconForEmbeddedFile(resourceName, session, folder, resource);
+            const QIcon embedded = source->data(0, LocalPathRole).isValid()
+                ? settingsIcons_.iconForLocalFile(source->data(0, LocalPathRole).toString())
+                : settingsIcons_.iconForEmbeddedFile(resourceName, session, folder, resource);
             if (!embedded.isNull()) {
                 source->setIcon(0, embedded);
                 if (detailsView_) {
@@ -1319,50 +2245,288 @@ void MainWindow::loadNextTreeIcon() {
 }
 
 void MainWindow::navigateDetailsTo(QTreeWidgetItem* location, bool saveHistory) {
-    if (location && location->data(0, PendingRole).toBool())
-        expandContainerItem(location);
-
+    if (activeLocalLoop_) {
+        cancelLocalTask();
+        ++browserGeneration_;
+        nativeDetailsPath_.clear();
+    }
+    const quint64 generation = browserGeneration_;
     if (saveHistory && location != currentDetailsLocation_) {
-        previousLocations_.push_back(currentDetailsLocation_);
+        pushBrowserHistory(previousLocations_, captureBrowserLocation());
         nextLocations_.clear();
     }
+    if (location != currentDetailsLocation_) {
+        QSignalBlocker blocker(filterEdit_);
+        filterEdit_->clear();
+    }
     currentDetailsLocation_ = location;
+    const bool pending = location && location->data(0, PendingRole).toBool();
+    if (pending) {
+        const QSignalBlocker blocker(detailsView_);
+        if (detailsIconTimer_) detailsIconTimer_->stop();
+        detailsView_->clear();
+        nativeDetailsPath_.clear();
+        if (!stoppedListingPaths_.contains(listingLocation(location))) expandContainerItem(location);
+    }
+    if (generation != browserGeneration_) return;
+    currentDetailsLocation_ = location;
+    if (pending && stoppedListingPaths_.contains(listingLocation(location))) {
+        showListingError(location->data(0, ExpansionErrorRole).toString());
+        updateNavigationUi();
+        updateStatusSummary();
+        return;
+    }
     refreshDetailsView();
     updateNavigationUi();
+}
+
+MainWindow::BrowserLocationState MainWindow::captureBrowserLocation() const {
+    BrowserLocationState state;
+    state.sourcePath = currentFilePath_;
+    state.folderMode = folderMode_;
+    state.password = currentSession_.password();
+    state.privateKey = currentSession_.tibxPrivateKey();
+    state.keyPassphrase = currentSession_.tibxKeyPassphrase();
+    state.path = detailsPath(currentDetailsLocation_);
+    state.filter = filterEdit_->text();
+    state.verticalScroll = detailsView_->verticalScrollBar()->value();
+    state.horizontalScroll = detailsView_->horizontalScrollBar()->value();
+    for (auto* row : detailsView_->selectedItems())
+        state.selectedPaths.push_back(detailsPath(detailsSourceItem(row)));
+    if (auto* current = detailsSourceItem(detailsView_->currentItem()))
+        state.currentPath = detailsPath(current);
+    return state;
+}
+
+void MainWindow::pushBrowserHistory(std::vector<BrowserLocationState>& history,
+                                    BrowserLocationState state) {
+    if (history.size() >= 128) history.erase(history.begin());
+    history.push_back(std::move(state));
+}
+
+bool MainWindow::restoreBrowserLocation(const BrowserLocationState& state) {
+    if (state.sourcePath != currentFilePath_ || state.folderMode != folderMode_) {
+        const QFileInfo source(state.sourcePath);
+        if (!source.exists() || source.isDir() != state.folderMode) {
+            messageLabel_->setText(QStringLiteral("Location is no longer available: %1").arg(state.sourcePath));
+            return false;
+        }
+        const BrowserLocationState original = captureBrowserLocation();
+        if (!openBrowserSource(state.sourcePath, state.password, state.privateKey, state.keyPassphrase, true)) return false;
+        if (!folderMode_ && !currentSession_.isOpen() && !directImageMode_ && directResourcePayloads_.isEmpty()) {
+            if (!openBrowserSource(original.sourcePath, original.password, original.privateKey, original.keyPassphrase, true)) return false;
+            restoreBrowserLocation(original);
+            return false;
+        }
+    }
+    const quint64 generation = browserGeneration_;
+    QTreeWidgetItem* location = findDetailsPath(state.path);
+    if (generation != browserGeneration_) return false;
+    if (location && !itemIsDirectoryLike(location) &&
+        !location->data(0, PendingRole).toBool() && location->childCount() == 0)
+        location = nullptr;
+    navigateDetailsTo(location, false);
+    if (generation != browserGeneration_) return false;
+    {
+        QSignalBlocker filterBlocker(filterEdit_);
+        filterEdit_->setText(location || state.path == QStringLiteral("\\") ? state.filter : QString());
+    }
+    applyDetailsFilter();
+    {
+        QSignalBlocker detailsBlocker(detailsView_);
+        QSignalBlocker treeBlocker(treeView_);
+        detailsView_->clearSelection();
+        treeView_->clearSelection();
+        detailsView_->setCurrentItem(nullptr);
+        treeView_->setCurrentItem(location, 0, QItemSelectionModel::NoUpdate);
+        for (int index = 0; index < detailsView_->topLevelItemCount(); ++index) {
+            auto* row = detailsView_->topLevelItem(index);
+            if (row->isHidden()) continue;
+            auto* source = detailsSourceItem(row);
+            const QString path = detailsPath(source);
+            if (path == state.currentPath) {
+                detailsView_->setCurrentItem(row, 0, QItemSelectionModel::NoUpdate);
+                treeView_->setCurrentItem(source, 0, QItemSelectionModel::NoUpdate);
+            }
+            if (state.selectedPaths.contains(path)) {
+                row->setSelected(true);
+                source->setSelected(true);
+            }
+        }
+    }
+    updateSelection();
+    detailsView_->verticalScrollBar()->setValue(state.verticalScroll);
+    detailsView_->horizontalScrollBar()->setValue(state.horizontalScroll);
+    detailsView_->setFocus(Qt::OtherFocusReason);
+    return true;
 }
 
 void MainWindow::navigateDetailsBack() {
-    if (previousLocations_.empty())
-        return;
-    nextLocations_.push_back(currentDetailsLocation_);
-    currentDetailsLocation_ = previousLocations_.back();
-    previousLocations_.pop_back();
-    refreshDetailsView();
-    updateNavigationUi();
+    if (!previousLocations_.empty()) navigateBrowserHistory(false, previousLocations_.size() - 1);
 }
 
 void MainWindow::navigateDetailsForward() {
-    if (nextLocations_.empty())
-        return;
-    previousLocations_.push_back(currentDetailsLocation_);
-    currentDetailsLocation_ = nextLocations_.back();
-    nextLocations_.pop_back();
-    if (currentDetailsLocation_ && currentDetailsLocation_->data(0, PendingRole).toBool())
-        expandContainerItem(currentDetailsLocation_);
-    refreshDetailsView();
+    if (!nextLocations_.empty()) navigateBrowserHistory(true, nextLocations_.size() - 1);
+}
+
+void MainWindow::navigateBrowserHistory(bool forward, size_t index) {
+    auto& history = forward ? nextLocations_ : previousLocations_;
+    auto& opposite = forward ? previousLocations_ : nextLocations_;
+    if (index >= history.size()) return;
+    const BrowserLocationState current = captureBrowserLocation();
+    const BrowserLocationState state = history.at(index);
+    if (restoreBrowserLocation(state)) {
+        pushBrowserHistory(opposite, current);
+        for (size_t position = history.size(); position > index + 1; --position)
+            pushBrowserHistory(opposite, history.at(position - 1));
+        history.erase(history.begin() + index, history.end());
+    }
     updateNavigationUi();
 }
 
+void MainWindow::buildHistoryMenu(QMenu* menu, bool forward) {
+    menu->clear();
+    const auto& history = forward ? nextLocations_ : previousLocations_;
+    for (size_t position = history.size(); position > 0; --position) {
+        const size_t index = position - 1;
+        const auto& state = history.at(index);
+        QString title = QFileInfo(state.sourcePath).fileName();
+        if (title.isEmpty()) title = QDir::toNativeSeparators(state.sourcePath);
+        title += QStringLiteral("  ") + state.path;
+        title = menu->fontMetrics().elidedText(title, Qt::ElideMiddle, 480);
+        title.replace(QStringLiteral("&"), QStringLiteral("&&"));
+        auto* action = menu->addAction(state.folderMode ? settingsIcons_.folderOpenIcon()
+            : settingsIcons_.iconForFileName(state.sourcePath), title);
+        action->setToolTip(QDir::toNativeSeparators(state.sourcePath) + QLatin1Char('\n') + state.path);
+        action->setProperty("historyOffset", qulonglong(history.size() - position));
+        action->setProperty("sourcePath", state.sourcePath);
+        action->setProperty("locationPath", state.path);
+        connect(action, &QAction::triggered, this,
+                [this, forward, index] { navigateBrowserHistory(forward, index); });
+    }
+    if (!history.empty()) {
+        menu->addSeparator();
+        auto* clear = menu->addAction(guiIcon(GuiIcon::Delete), QStringLiteral("Clear navigation history"));
+        clear->setObjectName(QStringLiteral("clearNavigationHistoryAction"));
+        connect(clear, &QAction::triggered, this, [this] {
+            previousLocations_.clear();
+            nextLocations_.clear();
+            updateNavigationUi();
+        });
+    }
+}
+
+void MainWindow::navigateSourceAncestor(const QString& directory) {
+    if (currentFilePath_.isEmpty() || !QFileInfo(directory).isDir()) return;
+    const QDir target(directory);
+    const QString relative = QDir::fromNativeSeparators(target.relativeFilePath(currentFilePath_));
+    if (relative == QStringLiteral("..") || relative.startsWith(QStringLiteral("../")) ||
+        QDir::isAbsolutePath(relative)) return;
+    const QString child = target.filePath(relative.section(QLatin1Char('/'), 0, 0));
+    openFolderPath(directory);
+    for (int index = 0; index < detailsView_->topLevelItemCount(); ++index) {
+        auto* row = detailsView_->topLevelItem(index);
+        auto* item = detailsSourceItem(row);
+        if (item && item->data(0, LocalPathRole).toString() == child) {
+            detailsView_->setCurrentItem(row);
+            detailsView_->scrollToItem(row);
+            break;
+        }
+    }
+    detailsView_->setFocus(Qt::OtherFocusReason);
+}
+
+void MainWindow::buildAncestorMenu(QMenu* menu) {
+    menu->clear();
+    const QString sourcePath = currentFilePath_;
+    if (currentDetailsLocation_) {
+        for (auto* ancestor = currentDetailsLocation_->parent();; ancestor = ancestor->parent()) {
+            const QString path = detailsPath(ancestor);
+            QString title = ancestor ? ancestor->text(0) : QFileInfo(sourcePath).fileName();
+            if (title.isEmpty()) title = QDir::toNativeSeparators(sourcePath);
+            title = menu->fontMetrics().elidedText(title, Qt::ElideMiddle, 480);
+            title.replace(QStringLiteral("&"), QStringLiteral("&&"));
+            auto* action = menu->addAction(ancestor || folderMode_ ? settingsIcons_.folderOpenIcon()
+                : settingsIcons_.iconForFileName(sourcePath), title);
+            action->setToolTip(path);
+            action->setProperty("locationPath", path);
+            connect(action, &QAction::triggered, this, [this, sourcePath, path] {
+                if (sourcePath != currentFilePath_) return;
+                const quint64 generation = browserGeneration_;
+                auto* target = findDetailsPath(path);
+                if (generation != browserGeneration_) return;
+                if (!target && path != QStringLiteral("\\")) return;
+                auto* child = currentDetailsLocation_;
+                while (child && child->parent() != target) child = child->parent();
+                navigateDetailsTo(target);
+                if (generation != browserGeneration_) return;
+                if (child) { selectDetailsSource(child); syncSelectionFromDetails(); }
+                detailsView_->setFocus(Qt::OtherFocusReason);
+            });
+            if (!ancestor) break;
+        }
+    }
+    if (currentFilePath_.isEmpty()) return;
+    QString directory = QFileInfo(currentFilePath_).absolutePath();
+    if (directory == currentFilePath_) return;
+    if (!menu->isEmpty()) menu->addSeparator();
+    for (;;) {
+        QString title = menu->fontMetrics().elidedText(QDir::toNativeSeparators(directory), Qt::ElideMiddle, 480);
+        title.replace(QStringLiteral("&"), QStringLiteral("&&"));
+        auto* action = menu->addAction(settingsIcons_.folderOpenIcon(), title);
+        action->setProperty("sourcePath", directory);
+        action->setToolTip(QDir::toNativeSeparators(directory));
+        connect(action, &QAction::triggered, this,
+                [this, directory] { navigateSourceAncestor(directory); });
+        const QString parent = QFileInfo(directory).absolutePath();
+        if (parent == directory) break;
+        directory = parent;
+    }
+}
+
 void MainWindow::navigateDetailsUp() {
-    if (!currentDetailsLocation_)
+    if (!currentDetailsLocation_) {
+        if (currentFilePath_.isEmpty()) return;
+        const QFileInfo source(currentFilePath_);
+        const QString parent = source.absolutePath();
+        if (parent == source.absoluteFilePath()) return;
+        navigateSourceAncestor(parent);
         return;
-    navigateDetailsTo(currentDetailsLocation_->parent());
+    }
+    auto* departed = currentDetailsLocation_;
+    const quint64 generation = browserGeneration_;
+    navigateDetailsTo(departed->parent());
+    if (generation != browserGeneration_) return;
+    selectDetailsSource(departed);
+    syncSelectionFromDetails();
+    detailsView_->setFocus(Qt::OtherFocusReason);
 }
 
 void MainWindow::navigateDetailsAddress() {
     if (!addressEdit_)
         return;
     QString path = addressEdit_->text().trimmed();
+    if (path.size() >= 2 && path.startsWith(QLatin1Char('"')) && path.endsWith(QLatin1Char('"')))
+        path = path.mid(1, path.size() - 2);
+#ifdef Q_OS_WIN
+    const bool localAbsolute = path.startsWith(QStringLiteral("\\\\")) ||
+        path.startsWith(QStringLiteral("//")) ||
+        (path.size() >= 3 && path.at(0).isLetter() && path.at(1) == QLatin1Char(':') &&
+         (path.at(2) == QLatin1Char('/') || path.at(2) == QLatin1Char('\\')));
+#else
+    const bool localAbsolute = path.startsWith(QLatin1Char('/'));
+#endif
+    if (localAbsolute) {
+        const QFileInfo destination(path);
+        if (destination.exists() && (destination.isDir() || destination.isFile())) {
+            openFilePath(destination.absoluteFilePath());
+            detailsView_->setFocus(Qt::OtherFocusReason);
+        } else {
+            updateNavigationUi();
+            messageLabel_->setText(QStringLiteral("Address not found: %1").arg(path));
+        }
+        return;
+    }
     path.replace(QLatin1Char('/'), QLatin1Char('\\'));
     QString rootTest = path;
     rootTest.remove(QLatin1Char('\\'));
@@ -1371,28 +2535,164 @@ void MainWindow::navigateDetailsAddress() {
         return;
     }
 
+    const quint64 generation = browserGeneration_;
     QTreeWidgetItem* target = findDetailsPath(path);
-    if (!target || (!target->data(0, PendingRole).toBool() && target->childCount() == 0)) {
+    if (generation != browserGeneration_) return;
+    if (!target || (!itemIsDirectoryLike(target) &&
+        !target->data(0, PendingRole).toBool() && target->childCount() == 0)) {
         updateNavigationUi();
         if (messageLabel_)
             messageLabel_->setText(QStringLiteral("Address not found: %1").arg(path));
         return;
     }
     navigateDetailsTo(target);
+    detailsView_->setFocus(Qt::OtherFocusReason);
 }
 
 void MainWindow::updateNavigationUi() {
     if (!addressEdit_)
         return;
+    if (searchAction_) searchAction_->setEnabled(folderMode_ || currentSession_.isOpen());
+    if (refreshSourceAction_) refreshSourceAction_->setEnabled(!currentFilePath_.isEmpty());
     QSignalBlocker blocker(addressEdit_);
     addressEdit_->setText(detailsPath(currentDetailsLocation_));
     backButton_->setEnabled(detailsMode_ && !previousLocations_.empty());
     forwardButton_->setEnabled(detailsMode_ && !nextLocations_.empty());
-    upButton_->setEnabled(detailsMode_ && currentDetailsLocation_ != nullptr);
+    const QFileInfo sourceInfo(currentFilePath_);
+    const bool sourceHasParent = !currentFilePath_.isEmpty() &&
+        sourceInfo.absolutePath() != sourceInfo.absoluteFilePath();
+    upButton_->setEnabled(detailsMode_ && (currentDetailsLocation_ || sourceHasParent));
     addressEdit_->setEnabled(detailsMode_ && (folderMode_ || currentSession_.isOpen()));
+    if (sourceLabel_) {
+        sourceLabel_->setText(currentFilePath_.isEmpty() ? QStringLiteral("Peare")
+            : QDir::toNativeSeparators(currentFilePath_));
+        sourceFormatLabel_->setText(folderMode_ ? QStringLiteral("Local folder")
+            : currentSession_.isOpen() ? pearegui::containerName(currentSession_.containerFormat())
+            : directImageMode_ ? QStringLiteral("Image") : QString());
+        sourceIcon_->setPixmap((folderMode_ ? settingsIcons_.folderOpenIcon()
+            : settingsIcons_.iconForFileName(currentFilePath_)).pixmap(24, 24));
+    }
+    updatePaneVisibility();
+}
+
+void MainWindow::refreshBrowserSource() {
+    if (currentFilePath_.isEmpty() || extractionActive_ || archiveTestActive_) return;
+    BrowserLocationState state = captureBrowserLocation();
+    QTreeWidgetItem* retryLocation = detailsMode_ && currentDetailsLocation_ ? currentDetailsLocation_ : treeView_->currentItem();
+    const QString retryPath = retryLocation && retryLocation->data(0, PendingRole).toBool() &&
+        !retryLocation->data(0, ExpansionErrorRole).toString().isEmpty() ? detailsPath(retryLocation) : QString();
+    const QStringList expanded = captureWriterViewState().expandedPaths;
+    const auto previous = previousLocations_;
+    const auto next = nextLocations_;
+    const int treeVertical = treeView_->verticalScrollBar()->value();
+    const int treeHorizontal = treeView_->horizontalScrollBar()->value();
+    if (!detailsMode_) {
+        state.selectedPaths.clear();
+        for (auto* item : treeView_->selectedItems()) state.selectedPaths.append(detailsPath(item));
+        state.currentPath = treeView_->currentItem() ? detailsPath(treeView_->currentItem()) : QString();
+    }
+    const QScopedValueRollback<bool> metadataOnly(metadataSelection_, true);
+    const QScopedValueRollback<bool> restoring(restoringBrowserSource_, true);
+    if (state.folderMode) {
+        cancelLocalTask();
+        ++browserGeneration_;
+        stoppedListingPaths_.clear();
+        if (!showFolderSummary(state.sourcePath)) return;
+    } else if (!openBrowserSource(state.sourcePath, state.password, state.privateKey, state.keyPassphrase, true)) return;
+    const quint64 generation = browserGeneration_;
+    previousLocations_ = previous;
+    nextLocations_ = next;
+    if (!stoppedListingPaths_.isEmpty()) { updateNavigationUi(); updateStatusSummary(); return; }
+    for (const QString& path : expanded) {
+        auto* item = findDetailsPath(path);
+        if (generation != browserGeneration_ || !stoppedListingPaths_.isEmpty()) return;
+        if (item) item->setExpanded(true);
+        if (generation != browserGeneration_ || !stoppedListingPaths_.isEmpty()) return;
+    }
+    if (!retryPath.isEmpty()) {
+        auto* item = findDetailsPath(retryPath);
+        if (generation != browserGeneration_ || !stoppedListingPaths_.isEmpty()) return;
+        if (item && item->data(0, PendingRole).toBool()) expandContainerItem(item);
+        if (generation != browserGeneration_ || !stoppedListingPaths_.isEmpty()) return;
+    }
+    if (detailsMode_) {
+        restoreBrowserLocation(state);
+        if (generation != browserGeneration_) return;
+    }
+    else {
+        filterEdit_->setText(state.filter);
+        {
+            const QSignalBlocker blocker(treeView_);
+            treeView_->clearSelection();
+            treeView_->setCurrentItem(nullptr);
+            for (const QString& path : state.selectedPaths) {
+                auto* item = findDetailsPath(path);
+                if (generation != browserGeneration_) return;
+                if (item) item->setSelected(true);
+            }
+            auto* item = findDetailsPath(state.currentPath);
+            if (generation != browserGeneration_) return;
+            if (item)
+                treeView_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
+        }
+        updateSelection();
+        treeView_->verticalScrollBar()->setValue(treeVertical);
+        treeView_->horizontalScrollBar()->setValue(treeHorizontal);
+        treeView_->setFocus(Qt::OtherFocusReason);
+    }
+    updateNavigationUi();
+}
+
+void MainWindow::showFileSearch() {
+    if (searchDialog_) {
+        searchDialog_->show();
+        searchDialog_->raise();
+        searchDialog_->activateWindow();
+        return;
+    }
+    if (!folderMode_ && !currentSession_.isOpen()) return;
+    SearchLocation location;
+    location.sourcePath = currentFilePath_;
+    location.folderPath = detailsPath(currentDetailsLocation_);
+    if (!detailsMode_) {
+        auto* selected = treeView_->currentItem();
+        location.folderPath = detailsPath(selected && itemIsDirectoryLike(selected) ? selected
+            : selected ? selected->parent() : nullptr);
+    }
+    location.local = folderMode_;
+    location.password = currentSession_.password();
+    location.privateKey = currentSession_.tibxPrivateKey();
+    location.keyPassphrase = currentSession_.tibxKeyPassphrase();
+    auto* dialog = new SearchDialog(std::move(location), this);
+    searchDialog_ = dialog;
+    dialog->locationRequested = [this](const QJsonObject& result) {
+        const QString source = result.value(QStringLiteral("source")).toString();
+        const bool local = result.value(QStringLiteral("local")).toBool();
+        QScopedValueRollback<bool> metadataOnly(metadataSelection_, true);
+        if (currentFilePath_ != source || folderMode_ != local) openBrowserSource(source);
+        if (currentFilePath_ != source || folderMode_ != local ||
+            !navigateToResource(result.value(QStringLiteral("path")).toString())) {
+            statusBar()->showMessage(QStringLiteral("The search result is no longer available."), 10000);
+            return;
+        }
+        statusBar()->showMessage(QStringLiteral("Search result selected"), 3000);
+    };
+    dialog->show();
+}
+
+void MainWindow::updatePaneVisibility() {
+    if (!navigationPane_ || !previewPane_) return;
+    navigationPane_->setVisible(!directImageMode_ && showNavigationAction_->isChecked());
+    navigationBar_->setVisible(!directImageMode_ && detailsMode_);
+    previewPane_->setVisible(directImageMode_ || showPreviewAction_->isChecked());
+    showNavigationAction_->setEnabled(!directImageMode_);
+    showTreeAction_->setEnabled(!directImageMode_ && detailsMode_);
+    showPreviewAction_->setEnabled(!directImageMode_);
 }
 
 void MainWindow::clearContent() {
+    if (previewResourceAction_)
+        previewResourceAction_->setEnabled(false);
     fontGlyphMapLabel_ = nullptr;
     fontGlyphMapImageLabel_ = nullptr;
     fontGlyphMapPreviousButton_ = nullptr;
@@ -1441,13 +2741,65 @@ void MainWindow::openFilePath(const QString& path) {
 }
 
 void MainWindow::openFilePath(const QString& path, const QString& password) {
+    openBrowserSource(path, password);
+}
+
+bool MainWindow::openBrowserSource(const QString& path, const QString& password,
+                                   const QByteArray& privateKey, const QString& keyPassphrase, bool restoring) {
+    if (extractionActive_) return false;
+    const QScopedValueRollback<bool> metadata(metadataSelection_, activeLocalLoop_ && !restoring ? false : metadataSelection_);
+    const QScopedValueRollback<bool> restoration(restoringBrowserSource_, restoring);
+    cancelLocalTask();
+    const quint64 generation = ++browserGeneration_;
+    stoppedListingPaths_.clear();
+    nativeDetailsPath_.clear();
+    setProperty("browserSourceOpenCount", QVariant::fromValue<qulonglong>(++browserSourceOpenCount_));
     const QFileInfo info(path);
-    if (info.isDir()) {
-        openFolderPath(info.absoluteFilePath());
-        return;
+    QString sourcePassword = password;
+    QByteArray sourceKey = privateKey;
+    QString sourceKeyPassphrase = keyPassphrase;
+    if (password.isNull() && privateKey.isEmpty() && keyPassphrase.isNull() && info.isFile()) {
+        BrowserLocationState current;
+        const BrowserLocationState* remembered = nullptr;
+        if (currentFilePath_ == info.absoluteFilePath() && currentSession_.isOpen()) {
+            current = captureBrowserLocation();
+            remembered = &current;
+        } else {
+            for (auto entry = previousLocations_.crbegin(); entry != previousLocations_.crend(); ++entry) {
+                if (entry->sourcePath == info.absoluteFilePath()) { remembered = &*entry; break; }
+            }
+            if (!remembered) {
+                for (auto entry = nextLocations_.crbegin(); entry != nextLocations_.crend(); ++entry) {
+                    if (entry->sourcePath == info.absoluteFilePath()) { remembered = &*entry; break; }
+                }
+            }
+        }
+        if (remembered) {
+            sourcePassword = remembered->password;
+            sourceKey = remembered->privateKey;
+            sourceKeyPassphrase = remembered->keyPassphrase;
+        }
     }
-    currentFilePath_ = info.absoluteFilePath();
-    showModuleSummary(currentFilePath_, password);
+    auto previous = previousLocations_;
+    auto next = nextLocations_;
+    const bool sourceChanged = currentFilePath_ != info.absoluteFilePath() || folderMode_ != info.isDir();
+    if (sourceChanged && !currentFilePath_.isEmpty() && !restoringBrowserSource_) {
+        pushBrowserHistory(previous, captureBrowserLocation());
+        next.clear();
+    }
+    filterEdit_->clear();
+    if (info.isDir()) {
+        if (!showFolderSummary(info.absoluteFilePath())) return false;
+    } else {
+        currentFilePath_ = info.absoluteFilePath();
+        showModuleSummary(currentFilePath_, sourcePassword, sourceKey, sourceKeyPassphrase);
+    }
+    if (generation != browserGeneration_) return false;
+    previousLocations_ = std::move(previous);
+    nextLocations_ = std::move(next);
+    updateNavigationUi();
+    extractToolbarAction_->setEnabled(!folderMode_ && currentSession_.isOpen());
+    return true;
 }
 
 void MainWindow::showWriterError(const QString& title, const QString& message) {
@@ -1597,8 +2949,6 @@ bool MainWindow::runOffscreenWriterScenario(const QString& imagePath,
             for (const QJsonValue& source : operation.value(QStringLiteral("sources")).toArray())
                 offscreenWriterCreateSources_.push_back(source.toString());
             offscreenWriterCreateOptions_ = operation;
-            if (offscreenWriterCreateSources_.isEmpty())
-                return fail(QStringLiteral("Container creation has no source files."));
             if (!createArchiveAction_ || !createArchiveAction_->isEnabled())
                 return fail(QStringLiteral("GUI Add files to action is unavailable."));
             createArchiveAction_->trigger();
@@ -1635,7 +2985,11 @@ bool MainWindow::runOffscreenWriterScenario(const QString& imagePath,
             return fail(QStringLiteral("Unknown GUI writer operation: %1").arg(kind));
         }
         QApplication::processEvents();
-        if (!offscreenWriterError_.isEmpty()) return fail(offscreenWriterError_);
+        const QString operationError = offscreenWriterError_;
+        const bool expectedError = operation.value(QStringLiteral("expect_error")).toBool();
+        if (operationError.isEmpty() == expectedError)
+            return fail(operationError.isEmpty() ? QStringLiteral("Expected archive update failure did not occur.") : operationError);
+        offscreenWriterError_.clear();
 
         const QString expectPresent = operation.value(QStringLiteral("expect_present")).toString();
         const QString expectAbsent = operation.value(QStringLiteral("expect_absent")).toString();
@@ -1693,8 +3047,21 @@ bool MainWindow::runOffscreenWriterScenario(const QString& imagePath,
         result.insert(QStringLiteral("type"), kind);
         result.insert(QStringLiteral("test_id"), activeOperation);
         result.insert(QStringLiteral("passed"), true);
+        result.insert(QStringLiteral("error"), operationError);
         result.insert(QStringLiteral("view_path"), detailsPath(currentDetailsLocation_));
         result.insert(QStringLiteral("selection"), detailsPath(treeView_->currentItem()));
+        if (kind == QStringLiteral("add_files")) {
+            result.insert(QStringLiteral("uses_worker"), property("archiveAddUsesWorker").toBool());
+            result.insert(QStringLiteral("batch_phases"), property("archiveAddPhases").toInt());
+            result.insert(QStringLiteral("icons_paused"), property("archiveAddIconsPaused").toBool());
+        } else if (kind == QStringLiteral("create_directory") || kind == QStringLiteral("create_file") ||
+                   kind == QStringLiteral("rename") || kind == QStringLiteral("replace") || kind == QStringLiteral("delete")) {
+            result.insert(QStringLiteral("uses_worker"), property("archiveUpdateUsesWorker").toBool());
+            result.insert(QStringLiteral("interactive_priority"), property("archiveUpdatePriority").toBool());
+            result.insert(QStringLiteral("heartbeats"), property("archiveUpdateHeartbeats").toInt());
+            result.insert(QStringLiteral("icons_paused"), property("archiveUpdateIconsPaused").toBool());
+            result.insert(QStringLiteral("progress_dialogs"), findChildren<QProgressDialog*>(QStringLiteral("archiveUpdateProgress")).size());
+        }
         results.push_back(result);
         writeProgress(QStringLiteral("operation-complete: ") + kind);
         activeOperation.clear();
@@ -1731,107 +3098,28 @@ void MainWindow::openFolder() {
 }
 
 void MainWindow::addFilesToNewContainer() {
-    const QStringList sources = offscreenWriterScenario_
-        ? offscreenWriterCreateSources_
-        : QFileDialog::getOpenFileNames(
-              this, QStringLiteral("Select files to add"), currentDirectory_.isEmpty()
-                  ? QDir::homePath() : currentDirectory_);
-    if (sources.isEmpty()) return;
-
-    QVector<peare_writer_format> formats;
-    for (size_t i = 0; i < peare_writer_create_format_count(); ++i) {
-        peare_writer_format format{};
-        if (peare_writer_get_create_format(i, &format) != PEARE_WRITER_OK) continue;
-        formats.push_back(format);
-    }
-    if (formats.isEmpty()) {
-        QMessageBox::warning(this, QStringLiteral("Add files to"),
-                             QStringLiteral("No destination format is available."));
-        return;
-    }
-
-    QDialog dialog(this);
-    dialog.setWindowTitle(QStringLiteral("Add files to"));
-    auto* formatSelector = new QComboBox(&dialog);
-    auto* variantSelector = new QComboBox(&dialog);
-    auto* filesystemSelector = new QComboBox(&dialog);
-    auto* outputSelector = new QLineEdit(&dialog);
-    formatSelector->setObjectName(QStringLiteral("createFormatSelector"));
-    variantSelector->setObjectName(QStringLiteral("createVariantSelector"));
-    filesystemSelector->setObjectName(QStringLiteral("createFilesystemSelector"));
-    outputSelector->setObjectName(QStringLiteral("createDestinationPath"));
-    auto* browseButton = new QPushButton(QStringLiteral("Browse..."), &dialog);
-    auto* outputRow = new QWidget(&dialog);
-    auto* outputLayout = new QHBoxLayout(outputRow);
-    outputLayout->setContentsMargins(0, 0, 0, 0);
-    outputLayout->addWidget(outputSelector, 1);
-    outputLayout->addWidget(browseButton);
-    auto* form = new QFormLayout;
-    form->addRow(QStringLiteral("Format"), formatSelector);
-    form->addRow(QStringLiteral("Variant"), variantSelector);
-    form->addRow(QStringLiteral("Filesystem"), filesystemSelector);
-    QWidget* filesystemLabel = form->labelForField(filesystemSelector);
-    form->addRow(QStringLiteral("Destination"), outputRow);
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save |
-                                         QDialogButtonBox::Cancel, &dialog);
-    buttons->button(QDialogButtonBox::Save)->setText(QStringLiteral("Add files"));
-    auto* layout = new QVBoxLayout(&dialog);
-    layout->addLayout(form);
-    layout->addWidget(buttons);
-
-    for (const peare_writer_format& format : formats)
-        formatSelector->addItem(QString::fromUtf8(format.display_name),
-                                QString::fromUtf8(format.id));
-    auto updateVariants = [&]() {
-        variantSelector->clear();
-        filesystemSelector->clear();
-        const QByteArray formatId = formatSelector->currentData().toString().toUtf8();
-        for (size_t i = 0; i < peare_writer_create_variant_count(formatId.constData()); ++i) {
-            peare_writer_variant variant{};
-            if (peare_writer_get_create_variant(formatId.constData(), i, &variant) ==
-                PEARE_WRITER_OK)
-                variantSelector->addItem(QString::fromUtf8(variant.display_name),
-                                         QString::fromUtf8(variant.id));
+    if (extractionActive_ || archiveTestActive_ || activeLocalLoop_) return;
+    QStringList sources = offscreenWriterScenario_ ? offscreenWriterCreateSources_ : QStringList();
+    if (!offscreenWriterScenario_ && folderMode_) {
+        for (auto* item : treeView_->selectedItems()) {
+            const QString path = item->data(0, LocalPathRole).toString();
+            if (!path.isEmpty() && (QFileInfo(path).isFile() || QFileInfo(path).isDir())) sources.append(path);
         }
-        variantSelector->setEnabled(variantSelector->count() > 1);
-        for (size_t i = 0; i < peare_writer_create_filesystem_count(formatId.constData()); ++i) {
-            peare_writer_variant filesystem{};
-            if (peare_writer_get_create_filesystem(formatId.constData(), i, &filesystem) ==
-                PEARE_WRITER_OK)
-                filesystemSelector->addItem(QString::fromUtf8(filesystem.display_name),
-                                            QString::fromUtf8(filesystem.id));
-        }
-        const bool hasFilesystemChoice = filesystemSelector->count() > 0;
-        filesystemSelector->setEnabled(hasFilesystemChoice);
-        filesystemSelector->setVisible(hasFilesystemChoice);
-        if (filesystemLabel) filesystemLabel->setVisible(hasFilesystemChoice);
-    };
-    auto updateSuggestedPath = [&]() {
-        const int index = formatSelector->currentIndex();
-        if (index < 0 || index >= formats.size()) return;
-        const QString extension = QString::fromUtf8(formats.at(index).extension);
-        const QString directory = currentDirectory_.isEmpty()
-            ? QFileInfo(sources.first()).absolutePath() : currentDirectory_;
-        outputSelector->setText(QDir(directory).filePath(
-            QStringLiteral("Archive.") + extension));
-    };
-    connect(formatSelector,
-            static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), &dialog,
-            [&](int) { updateVariants(); updateSuggestedPath(); });
-    connect(browseButton, &QPushButton::clicked, &dialog, [&]() {
-        const int index = formatSelector->currentIndex();
-        if (index < 0 || index >= formats.size()) return;
-        const peare_writer_format format = formats.at(index);
-        const QString filter = QStringLiteral("%1 (*.%2)")
-            .arg(QString::fromUtf8(format.display_name), QString::fromUtf8(format.extension));
-        const QString path = QFileDialog::getSaveFileName(
-            &dialog, QStringLiteral("Add files to"), outputSelector->text(), filter);
-        if (!path.isEmpty()) outputSelector->setText(path);
-    });
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    updateVariants();
-    updateSuggestedPath();
+    }
+    const QFileInfo context(currentFilePath_);
+    const QString directory = !sources.isEmpty() ? QFileInfo(sources.first()).absolutePath()
+        : context.isDir() ? context.absoluteFilePath()
+        : context.isFile() ? context.absolutePath()
+        : currentDirectory_.isEmpty() ? QDir::homePath() : currentDirectory_;
+    QString sourceError;
+    const QStringList protectedPaths = sourceFilesForOutput(&sourceError);
+    if (!sourceError.isEmpty()) { showWriterError(QStringLiteral("Create archive"), sourceError); return; }
+    ArchiveCreationDialog dialog(directory, sources, protectedPaths, this);
+    auto* formatSelector = dialog.findChild<QComboBox*>(QStringLiteral("createFormatSelector"));
+    auto* variantSelector = dialog.findChild<QComboBox*>(QStringLiteral("createVariantSelector"));
+    auto* filesystemSelector = dialog.findChild<QComboBox*>(QStringLiteral("createFilesystemSelector"));
+    auto* outputSelector = dialog.findChild<QLineEdit*>(QStringLiteral("createDestinationPath"));
+    auto* buttons = dialog.findChild<QDialogButtonBox*>(QStringLiteral("createArchiveButtons"));
     if (offscreenWriterScenario_) {
         const int formatIndex = formatSelector->findData(
             offscreenWriterCreateOptions_.value(QStringLiteral("format")).toString());
@@ -1859,26 +3147,27 @@ void MainWindow::addFilesToNewContainer() {
         }
         outputSelector->setText(
             offscreenWriterCreateOptions_.value(QStringLiteral("destination")).toString());
-        QTimer::singleShot(0, &dialog, [buttons] {
-            buttons->button(QDialogButtonBox::Save)->click();
+        if (offscreenWriterCreateOptions_.contains(QStringLiteral("password"))) {
+            dialog.findChild<QCheckBox*>(QStringLiteral("createEncryption"))->setChecked(true);
+            const QString password = offscreenWriterCreateOptions_.value(QStringLiteral("password")).toString();
+            dialog.findChild<QLineEdit*>(QStringLiteral("createPassword"))->setText(password);
+            dialog.findChild<QLineEdit*>(QStringLiteral("createPasswordConfirmation"))->setText(password);
+        }
+        QTimer::singleShot(0, &dialog, [this, &dialog, buttons] {
+            if (buttons->button(QDialogButtonBox::Save)->isEnabled())
+                buttons->button(QDialogButtonBox::Save)->click();
+            else {
+                offscreenWriterError_ = dialog.findChild<QLabel*>(QStringLiteral("createDestinationStatus"))->text();
+                dialog.reject();
+            }
         });
         if (dialog.exec() != QDialog::Accepted) return;
     } else if (dialog.exec() != QDialog::Accepted) {
         return;
     }
 
-    const int formatIndex = formatSelector->currentIndex();
-    if (formatIndex < 0 || formatIndex >= formats.size()) return;
-    const peare_writer_format format = formats.at(formatIndex);
-    const QString extension = QString::fromUtf8(format.extension);
-    QString outputPath = outputSelector->text().trimmed();
-    if (outputPath.isEmpty()) return;
-    if (QFileInfo(outputPath).completeSuffix().compare(
-            extension, Qt::CaseInsensitive) != 0) {
-        const QFileInfo outputInfo(outputPath);
-        outputPath = QDir(outputInfo.absolutePath()).filePath(
-            outputInfo.completeBaseName() + QLatin1Char('.') + extension);
-    }
+    const ArchiveCreationOptions options = dialog.options();
+    const QString outputPath = options.destination;
     if (QFileInfo::exists(outputPath) &&
         QMessageBox::question(this, QStringLiteral("Replace destination"),
             QStringLiteral("The destination already exists. Replace it?"),
@@ -1888,22 +3177,19 @@ void MainWindow::addFilesToNewContainer() {
     std::vector<QByteArray> sourcePaths;
     std::vector<QByteArray> entryNames;
     std::vector<peare_writer_input_file> inputFiles;
-    sourcePaths.reserve(size_t(sources.size()));
-    entryNames.reserve(size_t(sources.size()));
-    inputFiles.reserve(size_t(sources.size()));
-    for (const QString& source : sources) {
-        sourcePaths.push_back(source.toUtf8());
-        entryNames.push_back(QFileInfo(source).fileName().toUtf8());
+    sourcePaths.reserve(size_t(options.sources.size()));
+    entryNames.reserve(size_t(options.sources.size()));
+    inputFiles.reserve(size_t(options.sources.size()));
+    for (int i = 0; i < options.sources.size(); ++i) {
+        sourcePaths.push_back(options.sources.at(i).toUtf8());
+        entryNames.push_back(options.names.at(i).toUtf8());
     }
     for (size_t i = 0; i < sourcePaths.size(); ++i)
         inputFiles.push_back({sourcePaths[i].constData(), entryNames[i].constData()});
 
-    peare_writer_handle writer = nullptr;
-    peare_writer_status status = peare_writer_create(&writer);
-    const QByteArray formatUtf8(format.id);
-    const QByteArray variantUtf8 = variantSelector->currentData().toString().toUtf8();
-    const QByteArray filesystemUtf8 = filesystemSelector->isEnabled()
-        ? filesystemSelector->currentData().toString().toUtf8() : QByteArray();
+    const QByteArray formatUtf8 = options.format.toUtf8();
+    const QByteArray variantUtf8 = options.variant.toUtf8();
+    const QByteArray filesystemUtf8 = options.filesystem.toUtf8();
     const QByteArray outputUtf8 = outputPath.toUtf8();
     const peare_writer_create_options createOptions = {
         formatUtf8.constData(), variantUtf8.constData(),
@@ -1911,31 +3197,39 @@ void MainWindow::addFilesToNewContainer() {
     };
     if (offscreenWriterProgress_)
         offscreenWriterProgress_(QStringLiteral("creating-container"));
-    if (status == PEARE_WRITER_OK)
-        status = peare_writer_add_files_to_ex(
-            writer, outputUtf8.constData(), &createOptions, 0,
-            inputFiles.data(), inputFiles.size());
-    QString error;
-    if (status != PEARE_WRITER_OK) {
-        const char* detail = writer ? peare_writer_last_error(writer) : nullptr;
-        error = QString::fromUtf8(detail && *detail
-            ? detail : peare_writer_status_message(status));
+    ArchiveBatchResult result;
+    {
+        const QScopedValueRollback<bool> active(extractionActive_, true);
+        result = runArchiveBatch(this, QStringLiteral("Create archive"), outputUtf8, options.password,
+            &createOptions, 0, inputFiles, offscreenWriterCreateOptions_.value(QStringLiteral("cancel_phase")).toInt(-1));
     }
-    peare_writer_destroy(writer);
-    if (status != PEARE_WRITER_OK) {
-        QMessageBox::warning(this, QStringLiteral("Add files to"), error);
+    setProperty("archiveCreateUsesWorker", result.usesWorker);
+    setProperty("archiveCreateInteractivePriority", result.interactivePriority);
+    setProperty("archiveCreatePhases", result.phases);
+    setProperty("archiveCreateCancelled", result.status == PEARE_WRITER_CANCELLED);
+    if (result.status == PEARE_WRITER_CANCELLED) {
+        statusBar()->showMessage(QStringLiteral("Archive creation cancelled"));
+        return;
+    }
+    if (result.status != PEARE_WRITER_OK || !result.error.isEmpty()) {
+        showWriterError(QStringLiteral("Create archive"), result.error);
         return;
     }
     if (offscreenWriterProgress_)
         offscreenWriterProgress_(QStringLiteral("opening-created-container"));
-    openFilePath(outputPath);
+    openFilePath(outputPath, options.password);
     if (offscreenWriterProgress_)
         offscreenWriterProgress_(QStringLiteral("created-container-opened"));
 }
 
 void MainWindow::addFilesToContainer(const QStringList& requestedSources,
-                                    const QString& requestedDestination) {
+                                    const QString& requestedDestination,
+                                    QTreeWidgetItem* destinationItem) {
     if (currentFilePath_.isEmpty() || folderMode_) return;
+    if (!writerDestinationAvailable(destinationItem)) {
+        showWriterError(QStringLiteral("Add files"), QStringLiteral("Navigate to a writable folder in the source archive."));
+        return;
+    }
     const QStringList sources = requestedSources.isEmpty()
         ? QFileDialog::getOpenFileNames(
               this, QStringLiteral("Add files"), currentDirectory_.isEmpty()
@@ -1997,44 +3291,52 @@ void MainWindow::addFilesToContainer(const QStringList& requestedSources,
 
     const WriterViewState viewState = captureWriterViewState();
     const QString password = currentSession_.password();
+    if (treeIconTimer_) treeIconTimer_->stop();
+    if (detailsIconTimer_) detailsIconTimer_->stop();
+    pendingEmbeddedIconItems_.clear();
+    treeIconIndex_ = 0;
+    detailsIconIndex_ = 0;
+    setProperty("archiveAddIconsPaused", (!treeIconTimer_ || !treeIconTimer_->isActive()) &&
+        (!detailsIconTimer_ || !detailsIconTimer_->isActive()));
     currentSession_.close();
     childSessions_.clear();
     directResourcePayloads_.clear();
     directResourceType_.clear();
-    peare_writer_handle writer = nullptr;
-    peare_writer_status status = peare_writer_create(&writer);
-    if (status == PEARE_WRITER_OK) {
-        const QByteArray passwordUtf8 = password.toUtf8();
-        status = peare_writer_set_password(
-            writer, password.isNull() ? nullptr : passwordUtf8.constData());
+    ArchiveBatchResult result;
+    reportOffscreenWriterStage(QStringLiteral("writer-update-started"));
+    {
+        const QScopedValueRollback<bool> active(extractionActive_, true);
+        result = runArchiveBatch(this, QStringLiteral("Add files and folders"), containerUtf8,
+            password, nullptr, targetIndex, inputFiles);
     }
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("writer-update-started"));
-    if (status == PEARE_WRITER_OK)
-        status = peare_writer_add_files_to_ex(
-            writer, containerUtf8.constData(), nullptr, targetIndex,
-            inputFiles.data(), inputFiles.size());
-    if (status == PEARE_WRITER_OK)
+    setProperty("archiveAddUsesWorker", result.usesWorker);
+    setProperty("archiveAddPhases", result.phases);
+    if (result.status == PEARE_WRITER_OK && result.error.isEmpty())
         reportOffscreenWriterStage(QStringLiteral("writer-update-finished"));
-    QString error;
-    if (status != PEARE_WRITER_OK) {
-        const char* detail = writer ? peare_writer_last_error(writer) : nullptr;
-        error = QString::fromUtf8(detail && *detail
-            ? detail : peare_writer_status_message(status));
-    }
-    peare_writer_destroy(writer);
-    if (status != PEARE_WRITER_OK) {
-        refreshWriterView(viewState);
-        showWriterError(QStringLiteral("Add files"), error);
-        return;
-    }
     refreshWriterView(viewState);
+    if (result.status == PEARE_WRITER_CANCELLED)
+        statusBar()->showMessage(QStringLiteral("Archive update cancelled"));
+    else if (result.status != PEARE_WRITER_OK || !result.error.isEmpty())
+        showWriterError(QStringLiteral("Add files"), result.error);
 }
 
 void MainWindow::openFolderPath(const QString& path) {
+    if (QFileInfo(path).isDir()) openBrowserSource(path);
+}
+
+bool MainWindow::showFolderSummary(const QString& path) {
+    const quint64 generation = browserGeneration_;
+    sourceListingError_.clear();
+    if (extractionActive_) return false;
+    nativeDetailsPath_.clear();
     const QFileInfo info(path);
-    if (!info.isDir()) return;
+    filterEdit_->clear();
     folderMode_ = true;
+    sourceCanAddFiles_ = false;
+    sourceWriterCapabilities_ = 0;
+    directImageMode_ = false;
+    extractToolbarAction_->setEnabled(false);
+    testArchiveAction_->setEnabled(false);
     currentDirectory_ = info.absoluteFilePath();
     currentFilePath_ = currentDirectory_;
     currentSession_.close();
@@ -2046,8 +3348,12 @@ void MainWindow::openFolderPath(const QString& path) {
     currentDetailsLocation_ = nullptr;
     previousLocations_.clear();
     nextLocations_.clear();
-    treeView_->clear();
-    detailsView_->clear();
+    {
+        QSignalBlocker treeSignals(treeView_);
+        QSignalBlocker detailsSignals(detailsView_);
+        detailsView_->clear();
+        treeView_->clear();
+    }
     clearContent();
     messageLabel_->clear();
     resourceMenu_->setEnabled(false);
@@ -2055,19 +3361,30 @@ void MainWindow::openFolderPath(const QString& path) {
     exportOriginalAction_->setEnabled(false);
     exportConvertedAction_->setEnabled(false);
     exportAllAction_->setEnabled(false);
-    populateLocalDirectory(currentDirectory_, nullptr);
-    if (detailsMode_) navigateDetailsTo(nullptr, false);
-    updateNavigationUi();
-    setWindowTitle(QStringLiteral("Folder: %1").arg(QDir::toNativeSeparators(currentDirectory_)));
-    messageLabel_->setText(QStringLiteral("%1").arg(currentDirectory_));
-    newFolderAction_->setEnabled(true);
-    newFileAction_->setEnabled(true);
-    newSymbolicLinkAction_->setEnabled(true);
-    newJunctionAction_->setEnabled(true);
+    newFolderAction_->setEnabled(false);
+    newFileAction_->setEnabled(false);
+    newSymbolicLinkAction_->setEnabled(false);
+    newJunctionAction_->setEnabled(false);
     renameAction_->setEnabled(false);
     deleteAction_->setEnabled(false);
     replaceAction_->setEnabled(false);
-
+    updateNavigationUi();
+    if (!populateLocalDirectory(currentDirectory_, nullptr)) return false;
+    if (detailsMode_ && !restoringBrowserSource_) navigateDetailsTo(nullptr, false);
+    if (generation != browserGeneration_) return false;
+    updateNavigationUi();
+    setWindowTitle(QStringLiteral("Folder: %1").arg(QDir::toNativeSeparators(currentDirectory_)));
+    messageLabel_->setText(currentDirectory_);
+    const bool available = sourceListingError_.isEmpty();
+    newFolderAction_->setEnabled(available);
+    newFileAction_->setEnabled(available);
+    newSymbolicLinkAction_->setEnabled(available);
+    newJunctionAction_->setEnabled(available);
+    renameAction_->setEnabled(false);
+    deleteAction_->setEnabled(false);
+    replaceAction_->setEnabled(false);
+    if (!available) showListingError(sourceListingError_);
+    return true;
 }
 
 bool MainWindow::runOffscreenFolderOpenScenario(const QString& directoryPath,
@@ -2115,51 +3432,297 @@ bool MainWindow::runOffscreenFolderOpenScenario(const QString& directoryPath,
     return true;
 }
 
-void MainWindow::populateLocalDirectory(const QString& path, QTreeWidgetItem* parent) {
-    QDir directory(path);
-    if (!directory.exists()) return;
-    const QFileInfoList entries = directory.entryInfoList(
-        QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
-        QDir::DirsFirst | QDir::Name | QDir::IgnoreCase);
-    for (const QFileInfo& info : entries) {
-        const QString absolute = info.absoluteFilePath();
-        auto* item = parent ? new QTreeWidgetItem(parent, QStringList(info.fileName()))
-                            : new QTreeWidgetItem(treeView_, QStringList(info.fileName()));
-        item->setData(0, LocalPathRole, absolute);
-        item->setData(0, NameRole, info.fileName());
-        item->setData(0, SizeRole, QVariant::fromValue<qulonglong>(info.size()));
-        item->setData(0, TypeRole, info.isSymLink()
-            ? (info.isDir() ? QStringLiteral("LOCAL_DIRECTORY_LINK")
-                            : QStringLiteral("LOCAL_FILE_LINK"))
-            : (info.isDir() ? QStringLiteral("LOCAL_DIRECTORY")
-                            : QStringLiteral("LOCAL_FILE")));
-        item->setData(0, DirectoryLoadedRole, false);
-        if (info.isDir()) {
-            QString canonical = info.canonicalFilePath();
-            bool cycle = false;
-            for (QTreeWidgetItem* ancestor = parent; ancestor; ancestor = ancestor->parent()) {
-                const QString ancestorPath = ancestor->data(0, LocalPathRole).toString();
-                if (!canonical.isEmpty() &&
-                    QFileInfo(ancestorPath).canonicalFilePath().compare(canonical,
-                        Qt::CaseInsensitive) == 0) {
-                    cycle = true;
-                    break;
+bool MainWindow::runOffscreenExportAllScenario(const QString& archivePath,
+                                               const QString& destination,
+                                               const QString& relativeFilePath,
+                                               QString* error) {
+    auto fail = [&](const QString& message) {
+        if (error) *error = message;
+        return false;
+    };
+    if (relativeFilePath.trimmed().isEmpty() || !QDir(destination).exists())
+        return fail(QStringLiteral("A destination and expected relative path are required."));
+
+    openFilePath(archivePath, QString::fromUtf8(qgetenv("PEARE_GUI_TEST_PASSWORD")));
+    qApp->processEvents();
+    if (!currentSession_.isOpen())
+        return fail(QStringLiteral("The archive did not open."));
+
+    QString scopePath = qEnvironmentVariable("PEARE_GUI_TEST_EXPORT_SCOPE");
+    scopePath.replace(QLatin1Char('/'), QLatin1Char('\\'));
+    QTreeWidgetItem* scope = scopePath.isEmpty() ? nullptr : findDetailsPath(scopePath);
+    if (!scopePath.isEmpty() && !scope) return fail(QStringLiteral("Cannot find the export scope"));
+    if (scope && qgetenv("PEARE_GUI_TEST_EXPORT_BROWSED") == QByteArrayLiteral("1")) expandContainerItem(scope);
+    detailsMode_ = qgetenv("PEARE_GUI_TEST_EXPORT_DETAILS") == QByteArrayLiteral("1");
+    currentDetailsLocation_ = detailsMode_ ? scope : nullptr;
+    {
+        const QSignalBlocker blockTree(treeView_);
+        treeView_->setCurrentItem(scope);
+    }
+    struct Snapshot {
+        QTreeWidgetItem* item;
+        QVariant pending, childSession;
+        int children;
+    };
+    std::vector<Snapshot> snapshots;
+    std::function<void(QTreeWidgetItem*)> snapshot = [&](QTreeWidgetItem* item) {
+        snapshots.push_back({item, item->data(0, PendingRole), item->data(0, ChildSessionRole), item->childCount()});
+        for (int index = 0; index < item->childCount(); ++index) snapshot(item->child(index));
+    };
+    for (int index = 0; index < treeView_->topLevelItemCount(); ++index) snapshot(treeView_->topLevelItem(index));
+    const auto sessions = childSessions_.size();
+    auto* preview = contentWidget_;
+    int heartbeats = 0;
+    QTimer timer;
+    connect(&timer, &QTimer::timeout, this, [&] {
+        if (!extractionActive_) return;
+        ++heartbeats;
+        if (qgetenv("PEARE_GUI_TEST_CANCEL_EXPORT") != QByteArrayLiteral("1")) return;
+        auto* progress = findChild<QProgressDialog*>(QStringLiteral("extractionProgress"));
+        if (progress && progress->isVisible()) {
+            for (auto* button : progress->findChildren<QPushButton*>())
+                if (button->text() == QStringLiteral("Cancel")) button->click();
+        }
+    });
+    timer.start(0);
+    const QString summary = exportAllResourcesToDirectory(destination);
+    timer.stop();
+    lastExtractionReport_.insert(QStringLiteral("gui_heartbeats"), heartbeats);
+    setProperty("nestedExportReport", lastExtractionReport_);
+    if (sessions != childSessions_.size() || preview != contentWidget_)
+        return fail(QStringLiteral("Recursive export changed browser sessions or preview"));
+    for (const auto& saved : snapshots)
+        if (saved.item->childCount() != saved.children || saved.item->data(0, PendingRole) != saved.pending ||
+            saved.item->data(0, ChildSessionRole) != saved.childSession)
+            return fail(QStringLiteral("Recursive export expanded or changed the browser tree"));
+    if (!lastExtractionReport_.value(QStringLiteral("uses_worker")).toBool())
+        return fail(QStringLiteral("Recursive export did not use a worker"));
+    const QString screenshot = qEnvironmentVariable("PEARE_GUI_TEST_EXPORT_SCREENSHOT");
+    if (!screenshot.isEmpty()) {
+        showExtractionReport(lastExtractionReport_);
+        qApp->processEvents();
+        if (!extractionResultsDialog_ || !extractionResultsDialog_->grab().save(screenshot, "PNG"))
+            return fail(QStringLiteral("Cannot save recursive export results"));
+    }
+    if (qgetenv("PEARE_GUI_TEST_EXPORT_EXPECT_FAILURE") == QByteArrayLiteral("1"))
+        return lastExtractionReport_.value(QStringLiteral("failed")).toInt() > 0 || fail(QStringLiteral("Expected an export failure"));
+    if (qgetenv("PEARE_GUI_TEST_CANCEL_EXPORT") == QByteArrayLiteral("1"))
+        return lastExtractionReport_.value(QStringLiteral("cancelled")).toBool() || fail(QStringLiteral("Export was not cancelled"));
+    if (summary.isEmpty() || summary.contains(QStringLiteral("Failed:")) ||
+        summary.contains(QStringLiteral("Canceled")))
+        return fail(summary.isEmpty() ? QStringLiteral("Export all did not run.") : summary);
+
+    QString normalizedPath = relativeFilePath;
+    normalizedPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    if (normalizedPath.startsWith(QLatin1Char('/')) ||
+        normalizedPath.split(QLatin1Char('/')).contains(QStringLiteral("..")))
+        return fail(QStringLiteral("The expected path must stay inside the export directory."));
+    const QString root = QDir(destination).filePath(
+        pearegui::sanitizeFileName(QFileInfo(archivePath).completeBaseName()) +
+        QStringLiteral("_resources"));
+    const QString exportedPath = QDir(root).filePath(normalizedPath);
+    if (!QFileInfo(exportedPath).isFile())
+        return fail(QStringLiteral("The expected nested output file was not exported."));
+    return true;
+}
+
+void MainWindow::cancelLocalTask() {
+    const QString phase = activeLocalProgress_ ? activeLocalProgress_->property("listingPhase").toString() : QString();
+    if (phase == QStringLiteral("source-open") || phase == QStringLiteral("writer-probe")) {
+        currentSession_.close();
+        sourceCanAddFiles_ = false;
+        sourceWriterCapabilities_ = 0;
+    }
+    if (activeLocalLoop_ && !activeLocalPath_.isEmpty()) {
+        stoppedListingPaths_.insert(activeLocalPath_);
+        const QString error = QStringLiteral("Item loading stopped: %1").arg(QDir::toNativeSeparators(activeLocalPath_));
+        if (activeLocalParent_) {
+            activeLocalParent_->setData(0, ExpansionErrorRole, error);
+            activeLocalParent_->setToolTip(0, error);
+            if (folderMode_) activeLocalParent_->setData(0, DirectoryLoadedRole, false);
+            if (phase == QStringLiteral("nested-open")) {
+                activeLocalParent_->setData(0, PendingRole, true);
+                if (!activeLocalParent_->childCount()) {
+                    auto* placeholder = new QTreeWidgetItem(activeLocalParent_, QStringList(QStringLiteral("...")));
+                    placeholder->setData(0, PlaceholderRole, true);
                 }
             }
-            if (!parent && !canonical.isEmpty() &&
-                QFileInfo(currentDirectory_).canonicalFilePath().compare(canonical,
-                    Qt::CaseInsensitive) == 0)
-                cycle = true;
-            item->setIcon(0, settingsIcons_.folderCloseIcon());
-            if (!cycle) {
-                item->setData(0, PendingRole, true);
-                new QTreeWidgetItem(item, QStringList(QStringLiteral("...")));
-            }
-        } else {
-            item->setIcon(0, settingsIcons_.iconForFileName(info.fileName()));
-        }
+        } else sourceListingError_ = error;
     }
-    if (parent) parent->setData(0, DirectoryLoadedRole, true);
+    if (activeLocalStop_) *activeLocalStop_ = true;
+    if (activeLocalThread_) activeLocalThread_->requestInterruption();
+    if (activeLocalTimer_) activeLocalTimer_->stop();
+    if (activeLocalProgress_) activeLocalProgress_->hide();
+    if (activeLocalLoop_) activeLocalLoop_->quit();
+    activeLocalThread_.clear();
+    activeLocalTimer_.clear();
+    activeLocalProgress_.clear();
+    activeLocalLoop_.clear();
+    activeLocalStop_.reset();
+    activeLocalPath_.clear();
+    activeLocalParent_ = nullptr;
+}
+
+MainWindow::LocalTaskResult MainWindow::runLocalTask(const QString& label, QThread* worker,
+        const std::function<bool(QProgressDialog&)>& publish, const QString& path, QTreeWidgetItem* parent,
+        const QString& phase) {
+    cancelLocalTask();
+    setProperty("listingTaskCount", QVariant::fromValue<qulonglong>(property("listingTaskCount").toULongLong() + 1));
+    const quint64 generation = browserGeneration_;
+    QEventLoop loop;
+    QTimer timer;
+    QProgressDialog progress(label, QStringLiteral("Cancel"), 0, 0, this);
+    const int labelWidth = qMax(160, qMin(640, (screen() ? screen()->availableGeometry().width() : width()) - 96));
+    progress.setLabelText(progress.fontMetrics().elidedText(label, Qt::ElideMiddle, labelWidth));
+    progress.setToolTip(label);
+    progress.setObjectName(QStringLiteral("localFolderProgress"));
+    progress.setProperty("listingPhase", phase);
+    progress.setWindowTitle(phase == QStringLiteral("source-open") ? QStringLiteral("Opening source")
+        : phase == QStringLiteral("nested-open") ? QStringLiteral("Opening nested container")
+        : phase == QStringLiteral("writer-probe") ? QStringLiteral("Checking operations")
+        : folderMode_ ? QStringLiteral("Loading folder") : QStringLiteral("Loading items"));
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(250);
+    progress.setAutoClose(false);
+    progress.setAutoReset(false);
+    const auto stopped = std::make_shared<bool>(false);
+    const QPointer<QThread> runningWorker(worker);
+    bool complete = false;
+    activeLocalStop_ = stopped;
+    activeLocalLoop_ = &loop;
+    activeLocalTimer_ = &timer;
+    activeLocalProgress_ = &progress;
+    activeLocalThread_ = worker;
+    activeLocalPath_ = path;
+    activeLocalParent_ = parent;
+    const auto cleanup = qScopeGuard([&] {
+        progress.hide();
+        if (activeLocalLoop_ == &loop) {
+            activeLocalLoop_.clear();
+            activeLocalTimer_.clear();
+            activeLocalProgress_.clear();
+            activeLocalThread_.clear();
+            activeLocalStop_.reset();
+            activeLocalPath_.clear();
+            activeLocalParent_ = nullptr;
+        }
+        if (!activeLocalLoop_ && pendingIconRefresh_) {
+            pendingIconRefresh_ = false;
+            QTimer::singleShot(0, this, [this] { refreshConfiguredIcons(); });
+        }
+    });
+    connect(&progress, &QProgressDialog::canceled, &loop, [&] {
+        *stopped = true;
+        timer.stop();
+        if (runningWorker) runningWorker->requestInterruption();
+        loop.quit();
+    });
+    connect(&timer, &QTimer::timeout, &loop, [&] {
+        if (generation != browserGeneration_ || *stopped) { loop.quit(); return; }
+        const bool more = publish(progress);
+        if (generation != browserGeneration_ || *stopped) { loop.quit(); return; }
+        if (!more) { complete = true; timer.stop(); loop.quit(); }
+    });
+    if (worker) {
+        localThreads_.erase(std::remove_if(localThreads_.begin(), localThreads_.end(),
+            [](const QPointer<QThread>& thread) { return thread.isNull(); }), localThreads_.end());
+        localThreads_.append(worker);
+        connect(worker, &QThread::finished, &loop, [&] {
+            if (generation == browserGeneration_ && !*stopped) timer.start(0);
+            else loop.quit();
+        });
+        connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+        worker->start(QThread::NormalPriority);
+    } else timer.start(0);
+    updateStatusSummary();
+    loop.exec();
+    if (generation != browserGeneration_) return LocalTaskResult::Obsolete;
+    return complete ? LocalTaskResult::Complete : LocalTaskResult::Stopped;
+}
+
+bool MainWindow::populateLocalDirectory(const QString& path, QTreeWidgetItem* parent) {
+    const quint64 generation = browserGeneration_;
+    QStringList ancestors{currentDirectory_};
+    for (auto* ancestor = parent; ancestor; ancestor = ancestor->parent())
+        ancestors.append(ancestor->data(0, LocalPathRole).toString());
+    auto prepared = std::make_shared<pearegui::PreparedLocalDirectory>();
+    auto* worker = new pearegui::LocalDirectoryWorker(path, ancestors, prepared, this);
+    int index = 0;
+    const bool details = currentDetailsLocation_ == parent;
+    if (details) {
+        if (detailsIconTimer_) detailsIconTimer_->stop();
+        const QSignalBlocker blocker(detailsView_);
+        detailsView_->clear();
+        detailsView_->setSortingEnabled(false);
+        nativeDetailsPath_.clear();
+    }
+    const auto result = runLocalTask(QStringLiteral("Reading %1").arg(QDir::toNativeSeparators(path)), worker,
+        [&](QProgressDialog& progress) {
+            QList<QTreeWidgetItem*> items;
+            QList<QTreeWidgetItem*> rows;
+            QElapsedTimer slice;
+            slice.start();
+            int batch = 0;
+            while (index < prepared->entries.size() && batch < 128 && slice.elapsed() < 8) {
+                const auto& entry = prepared->entries.at(index++);
+                auto* item = new QTreeWidgetItem(QStringList(entry.name));
+                item->setData(0, LocalPathRole, entry.path);
+                item->setData(0, NameRole, entry.name);
+                item->setData(0, SizeRole, QVariant::fromValue<qulonglong>(entry.size));
+                item->setData(0, DisplayTypeRole, entry.description);
+                item->setData(0, TypeRole, entry.link
+                    ? (entry.directory ? QStringLiteral("LOCAL_DIRECTORY_LINK") : QStringLiteral("LOCAL_FILE_LINK"))
+                    : (entry.directory ? QStringLiteral("LOCAL_DIRECTORY") : QStringLiteral("LOCAL_FILE")));
+                item->setData(0, DirectoryLoadedRole, false);
+                item->setIcon(0, entry.directory ? settingsIcons_.folderCloseIcon() : settingsIcons_.iconForFileName(entry.name));
+                if (!entry.directory && hasEmbeddedExecutableIcon(entry.name)) {
+                    item->setData(0, EmbeddedIconQueuedRole, true);
+                    pendingEmbeddedIconItems_.push_back(item);
+                }
+                if (entry.directory && !entry.cycle) {
+                    item->setData(0, PendingRole, true);
+                    auto* placeholder = new QTreeWidgetItem(item, QStringList(QStringLiteral("...")));
+                    placeholder->setData(0, PlaceholderRole, true);
+                }
+                if (details) rows.append(makeDetailsRow(item));
+                items.append(item);
+                ++batch;
+            }
+            {
+                const QSignalBlocker treeBlocker(treeView_);
+                const QSignalBlocker detailsBlocker(detailsView_);
+                if (parent) parent->addChildren(items);
+                else treeView_->addTopLevelItems(items);
+                if (generation != browserGeneration_) { qDeleteAll(rows); return false; }
+                if (details) detailsView_->addTopLevelItems(rows);
+            }
+            progress.setRange(0, qMax(1, prepared->entries.size()));
+            progress.setValue(index);
+            return index < prepared->entries.size();
+        }, path, parent);
+    if (result == LocalTaskResult::Obsolete) return false;
+    const bool stopped = result == LocalTaskResult::Stopped;
+    const QString error = stopped ? QStringLiteral("Folder loading stopped: %1").arg(QDir::toNativeSeparators(path)) : prepared->error;
+    if (stopped) stoppedListingPaths_.insert(path);
+    else stoppedListingPaths_.remove(path);
+    if (parent) {
+        parent->setData(0, ExpansionErrorRole, error.isEmpty() ? QVariant() : QVariant(error));
+        parent->setToolTip(0, error);
+        parent->setData(0, DirectoryLoadedRole, error.isEmpty());
+        parent->setData(0, PendingRole, !error.isEmpty() && index == 0);
+        if (parent->data(0, PendingRole).toBool()) {
+            auto* placeholder = new QTreeWidgetItem(parent, QStringList(QStringLiteral("...")));
+            placeholder->setData(0, PlaceholderRole, true);
+        }
+    } else sourceListingError_ = error;
+    if (details) {
+        detailsView_->setSortingEnabled(true);
+        nativeDetailsPath_ = path;
+        nativeDetailsGeneration_ = generation;
+    }
+    if (!stopped && error.isEmpty()) scheduleTreeIconLoading();
+    updateStatusSummary();
+    return true;
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
@@ -2179,7 +3742,7 @@ void MainWindow::dropEvent(QDropEvent* event) {
     for (const QUrl& url : event->mimeData()->urls()) {
         if (!url.isLocalFile()) continue;
         const QString path = url.toLocalFile();
-        if (QFileInfo(path).isFile()) sources.push_back(path);
+        if (QFileInfo(path).isFile() || (!folderMode_ && QFileInfo(path).isDir())) sources.push_back(path);
     }
     if (sources.isEmpty()) {
         event->ignore();
@@ -2195,7 +3758,8 @@ void MainWindow::dropEvent(QDropEvent* event) {
             const QPoint detailsPosition = detailsView_->viewport()->mapFromGlobal(globalPosition);
             if (detailsView_->viewport()->rect().contains(detailsPosition))
                 targetItem = detailsSourceItem(detailsView_->itemAt(detailsPosition));
-        } else {
+        }
+        if (!targetItem && treeView_->isVisible()) {
             const QPoint treePosition = treeView_->viewport()->mapFromGlobal(globalPosition);
             if (treeView_->viewport()->rect().contains(treePosition))
                 targetItem = treeView_->itemAt(treePosition);
@@ -2236,15 +3800,20 @@ void MainWindow::dropEvent(QDropEvent* event) {
         const QPoint detailsPosition = detailsView_->viewport()->mapFromGlobal(globalPosition);
         if (detailsView_->viewport()->rect().contains(detailsPosition))
             targetItem = detailsSourceItem(detailsView_->itemAt(detailsPosition));
-    } else {
+    }
+    if (!targetItem && treeView_->isVisible()) {
         const QPoint treePosition = treeView_->viewport()->mapFromGlobal(globalPosition);
         if (treeView_->viewport()->rect().contains(treePosition))
             targetItem = treeView_->itemAt(treePosition);
     }
     if (!targetItem) targetItem = treeView_->currentItem();
+    if (sourceCanAddFiles_ && !writerDestinationAvailable(targetItem)) {
+        showWriterError(QStringLiteral("Add files"), QStringLiteral("Navigate to a writable folder in the source archive."));
+        return;
+    }
     const QString destination = writerDestinationPath(targetItem);
-    if (addFilesAction_->isEnabled()) {
-        addFilesToContainer(sources, destination);
+    if (sourceCanAddFiles_) {
+        addFilesToContainer(sources, destination, targetItem);
     } else {
         openFilePath(sources.first());
     }
@@ -2254,76 +3823,65 @@ bool MainWindow::showImageFile(const QString& path) {
     QImageReader reader(path);
     reader.setAutoTransform(true);
     if (!reader.canRead()) return false;
-    const QSize size = reader.size();
     const QImage image = reader.read();
     if (image.isNull()) return false;
     clearContent();
     currentPreview_ = {};
     currentPreview_.images.push_back(image);
     auto* layout = qobject_cast<QVBoxLayout*>(contentWidget_->layout());
-    auto* info = new QLabel(QStringLiteral("%1 x %2").arg(size.width()).arg(size.height()),
-                            contentWidget_);
-    layout->addWidget(info);
-    auto* picture = new QLabel(contentWidget_);
-    picture->setPixmap(QPixmap::fromImage(image));
-    picture->setFixedSize(image.size());
-    picture->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    layout->addWidget(picture);
-    contentArea_->setWidgetResizable(false);
-    contentArea_->setWidget(contentWidget_);
+    layout->setAlignment(Qt::Alignment());
+    layout->addWidget(new ImagePreviewWidget(image, contentWidget_), 1);
+    contentWidget_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    contentArea_->setWidgetResizable(true);
+    contentArea_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    contentArea_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     messageLabel_->setText(QStringLiteral("Image preview / %1").arg(QFileInfo(path).fileName()));
     setWindowTitle(QStringLiteral("Image preview: %1").arg(QFileInfo(path).fileName()));
     resourceMenu_->setEnabled(false);
     exportOriginalAction_->setEnabled(false);
     exportConvertedAction_->setEnabled(false);
     exportAllAction_->setEnabled(false);
+    directImageMode_ = !folderMode_;
+    updatePaneVisibility();
     return true;
 }
 
-void MainWindow::showLocalFile(const QString& path) {
-    if (showImageFile(path)) return;
+void MainWindow::showLocalFileMetadata(const QString& path) {
     clearContent();
+    currentPreview_ = {};
     const QFileInfo info(path);
     auto* layout = qobject_cast<QVBoxLayout*>(contentWidget_->layout());
-    QString text = QStringLiteral("<b>%1</b><br><br>Size: %2 bytes<br>Modified: %3")
-        .arg(info.fileName().toHtmlEscaped(), QString::number(info.size()),
+    QString text = QStringLiteral("Type: %1<br>Size: %2 bytes<br>Modified: %3")
+        .arg(pearegui::fileDisplayType(info.fileName()).toHtmlEscaped(), QString::number(info.size()),
              QLocale().toString(info.lastModified(), QLocale::ShortFormat));
     if (info.isSymLink()) text += QStringLiteral("<br>Target: %1").arg(info.symLinkTarget().toHtmlEscaped());
     auto* details = new QLabel(text, contentWidget_);
+    details->setObjectName(QStringLiteral("resourceSelectionDetails"));
+    details->setProperty("previewDeferred", true);
     details->setTextInteractionFlags(Qt::TextSelectableByMouse);
     details->setAlignment(Qt::AlignTop | Qt::AlignLeft);
     layout->addWidget(details);
-    if (info.size() > qint64(kMaxHexPreviewBytes)) {
-        auto* warning = new QLabel(QStringLiteral("Hex preview disabled for files larger than 1 MiB."),
-                                   contentWidget_);
-        layout->addWidget(warning);
-    } else {
-        QFile file(path);
-        if (file.open(QIODevice::ReadOnly)) {
-            const QByteArray bytes = file.read(kMaxHexPreviewBytes + 1);
-            if (!bytes.contains('\0')) {
-                auto* textView = new QPlainTextEdit(contentWidget_);
-                textView->setReadOnly(true);
-                textView->setPlainText(QString::fromUtf8(bytes));
-                layout->addWidget(textView, 1);
-            } else {
-                auto* dump = new QPlainTextEdit(contentWidget_);
-                dump->setReadOnly(true);
-                dump->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-                dump->setPlainText(formatRawDump(bytes));
-                layout->addWidget(dump, 1);
-            }
-        }
-    }
+    const bool canPreview = info.isFile() && info.size() >= 0 && quint64(info.size()) <= kMaxDecodePreviewBytes;
+    previewResourceAction_->setEnabled(canPreview);
     messageLabel_->setText(QStringLiteral("File / %1").arg(info.fileName()));
-    resourceMenu_->setEnabled(false);
+    resourceMenu_->setEnabled(canPreview);
     exportOriginalAction_->setEnabled(false);
     exportConvertedAction_->setEnabled(false);
 }
 
 void MainWindow::showModuleSummary(const QString& filePath,
-                                   const QString& initialPassword) {
+                                   const QString& initialPassword,
+                                   const QByteArray& initialPrivateKey,
+                                   const QString& initialKeyPassphrase) {
+    const quint64 generation = browserGeneration_;
+    QElapsedTimer phase;
+    phase.start();
     folderMode_ = false;
+    sourceCanAddFiles_ = false;
+    sourceWriterCapabilities_ = 0;
+    directImageMode_ = false;
+    testArchiveAction_->setEnabled(false);
+    addFilesAction_->setEnabled(false);
     directResourcePayloads_.clear();
     directResourceType_.clear();
     newFolderAction_->setEnabled(false);
@@ -2333,8 +3891,11 @@ void MainWindow::showModuleSummary(const QString& filePath,
     renameAction_->setEnabled(false);
     deleteAction_->setEnabled(false);
     replaceAction_->setEnabled(false);
+    sourceListingError_.clear();
     QString error;
     const QFileInfo fi(filePath);
+    sourceSizeAtOpen_ = fi.size();
+    sourceModifiedAtOpen_ = fi.lastModified();
     const QString sourceName = fi.fileName().isEmpty() ? filePath : fi.fileName();
     // Reset all previous state (tree + any nested child sessions) before the new
     // file is opened, so nothing from a prior document can survive.
@@ -2345,8 +3906,12 @@ void MainWindow::showModuleSummary(const QString& filePath,
     if (treeIconTimer_) treeIconTimer_->stop();
     pendingEmbeddedIconItems_.clear();
     treeIconIndex_ = 0;
-    if (detailsView_) detailsView_->clear();
-    treeView_->clear();
+    {
+        QSignalBlocker treeSignals(treeView_);
+        QSignalBlocker detailsSignals(detailsView_);
+        detailsView_->clear();
+        treeView_->clear();
+    }
     childSessions_.clear();
     currentPreview_ = {};
     clearContent();
@@ -2358,19 +3923,56 @@ void MainWindow::showModuleSummary(const QString& filePath,
 
     OpenCredentials credentials;
     credentials.password = initialPassword;
+    credentials.tibxPrivateKey = initialPrivateKey;
+    credentials.tibxKeyPassphrase = initialKeyPassphrase;
+    currentSession_.close();
+    extractToolbarAction_->setEnabled(false);
+    auto openingStopped = [&] {
+        currentSession_.close();
+        sourceCanAddFiles_ = false;
+        sourceWriterCapabilities_ = 0;
+        stoppedListingPaths_.insert(listingLocation(nullptr));
+        sourceListingError_ = QStringLiteral("Opening stopped: %1").arg(QDir::toNativeSeparators(filePath));
+        showListingError(sourceListingError_);
+        updateStatusSummary();
+    };
     for (;;) {
-        if (currentSession_.openFile(filePath, &error, credentials.password, credentials.tibxPrivateKey,
-                                     credentials.tibxKeyPassphrase)) break;
+        struct OpenResult { pearegui::Session session; QString error; };
+        const auto opened = std::make_shared<OpenResult>();
+        const auto barrier = offscreenSourceTaskBarrier_;
+        auto* worker = QThread::create([opened, filePath, credentials, barrier] {
+            try {
+                opened->session.openFile(filePath, &opened->error, credentials.password,
+                    credentials.tibxPrivateKey, credentials.tibxKeyPassphrase);
+            } catch (const std::exception& exception) {
+                opened->error = QString::fromLocal8Bit(exception.what());
+            } catch (...) {
+                opened->error = QStringLiteral("Unexpected source opening failure.");
+            }
+            if (barrier) barrier(QStringLiteral("source-open"));
+        });
+        const auto result = runLocalTask(QStringLiteral("Opening %1").arg(QDir::toNativeSeparators(filePath)), worker,
+            [&](QProgressDialog&) {
+                currentSession_.swap(opened->session);
+                error = opened->error;
+                return false;
+            }, listingLocation(nullptr), nullptr, QStringLiteral("source-open"));
+        if (result == LocalTaskResult::Obsolete) return;
+        if (result == LocalTaskResult::Stopped) { openingStopped(); return; }
+        if (currentSession_.isOpen()) break;
         const peare_status status = currentSession_.lastStatus();
         if (status == PEARE_STATUS_PRIVATE_KEY_KDF_LIMIT_EXCEEDED) {
             showCredentialWarning(this, QStringLiteral("Private key"),
                                   QStringLiteral("The private key derivation work limit was exceeded."));
+            if (generation != browserGeneration_) return;
             currentSession_.close();
             setWindowTitle(QStringLiteral("Peare"));
             return;
         }
         if (!isCredentialStatus(status)) break;
-        if (!promptCredentials(this, sourceName, status, &credentials)) {
+        const bool accepted = promptCredentials(this, sourceName, status, &credentials);
+        if (generation != browserGeneration_) return;
+        if (!accepted) {
             currentSession_.close();
             setWindowTitle(QStringLiteral("Peare"));
             return;
@@ -2423,6 +4025,7 @@ void MainWindow::showModuleSummary(const QString& filePath,
                 pearegui::Resource(payload, context));
             if (isFont || !directPreview.images.isEmpty() || !directPreview.text.isEmpty()) {
                 currentSession_.close();
+                directImageMode_ = !isFont && !directPreview.images.isEmpty();
                 directResourcePayloads_ = {payload};
                 directResourceType_ = isFont ? QStringLiteral("RT_FONT") : QString();
                 auto* item = new QTreeWidgetItem(treeView_);
@@ -2430,15 +4033,21 @@ void MainWindow::showModuleSummary(const QString& filePath,
                 item->setData(0, TypeRole, directResourceType_.isEmpty()
                     ? QStringLiteral("DECODED_RESOURCE") : directResourceType_);
                 item->setData(0, NameRole, sourceName);
+                item->setData(0, SizeRole, QVariant::fromValue<qulonglong>(quint64(payload.size())));
+                item->setIcon(0, settingsIcons_.iconForFileName(sourceName));
                 item->setData(0, DirectResourceRole, true);
                 treeView_->setCurrentItem(item);
                 setWindowTitle(QStringLiteral("Decoded content: ") + sourceName);
-                messageLabel_->setText(QStringLiteral("1 resource found"));
-                resourceMenu_->setEnabled(false);
+                messageLabel_->setText(directImageMode_ ? QStringLiteral("Image preview / ") + sourceName
+                                                       : QStringLiteral("1 resource found"));
+                resourceMenu_->setEnabled(exportConvertedAction_->isEnabled());
                 exportOriginalAction_->setEnabled(false);
-                exportConvertedAction_->setEnabled(false);
                 exportAllAction_->setEnabled(false);
                 addFilesAction_->setEnabled(false);
+                if (directImageMode_) {
+                    updatePaneVisibility();
+                    return;
+                }
                 auto* summary = new QLabel(
                     QStringLiteral("<b>Decoded content</b><br><br>File: %1<br>Size: %2 bytes")
                         .arg(fi.absoluteFilePath().toHtmlEscaped(), QString::number(fi.size())),
@@ -2453,25 +4062,56 @@ void MainWindow::showModuleSummary(const QString& filePath,
     if (!currentSession_.isOpen()) {
         if (showImageFile(filePath)) return;
         setWindowTitle(QStringLiteral("Peare"));
-        QMessageBox::information(this, QStringLiteral("Info file"),
-                                 QStringLiteral("Cannot open file: %1\n%2").arg(sourceName, error));
+        sourceListingError_ = QStringLiteral("Cannot open file: %1\n%2").arg(sourceName, error);
+        showListingError(sourceListingError_);
+        updateStatusSummary();
         return;
     }
 
     const peare_container_format format = currentSession_.containerFormat();
+    if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("source-open"), phase.elapsed(), 0);
+    phase.restart();
     const QByteArray filePathUtf8 = filePath.toUtf8();
     const bool writerCheckApplicable = writerProbeApplicable(format);
-    const bool canAddFiles = writerCheckApplicable &&
-        peare_writer_can_add_files(filePathUtf8.constData()) != 0;
     peare_writer_update_capabilities writerCapabilities = 0;
-    if (writerCheckApplicable)
-        peare_writer_get_update_capabilities(filePathUtf8.constData(), 0,
-                                              &writerCapabilities);
-    size_t totalResources = 0;
-    for (size_t f = 0; f < currentSession_.folderCount(); ++f)
-        totalResources += currentSession_.resourceCount(f);
-    treeView_->setUpdatesEnabled(false);
-    populateFromSession(&currentSession_, nullptr);
+    bool canAddFiles = false;
+    if (writerCheckApplicable) {
+        struct WriterProbe { bool canAdd = false; peare_writer_update_capabilities capabilities = 0; QString error; };
+        const auto probe = std::make_shared<WriterProbe>();
+        const auto barrier = offscreenSourceTaskBarrier_;
+        auto* worker = QThread::create([probe, filePathUtf8, barrier] {
+            try {
+                probe->canAdd = peare_writer_can_add_files(filePathUtf8.constData()) != 0;
+                peare_writer_get_update_capabilities(filePathUtf8.constData(), 0, &probe->capabilities);
+            } catch (...) {
+                probe->error = QStringLiteral("Unexpected Writer capability failure.");
+            }
+            if (barrier) barrier(QStringLiteral("writer-probe"));
+        });
+        const auto result = runLocalTask(QStringLiteral("Checking operations for %1").arg(sourceName), worker,
+            [&](QProgressDialog&) {
+                canAddFiles = probe->canAdd;
+                writerCapabilities = probe->capabilities;
+                return false;
+            }, listingLocation(nullptr), nullptr, QStringLiteral("writer-probe"));
+        if (result == LocalTaskResult::Obsolete) return;
+        if (result == LocalTaskResult::Stopped) { openingStopped(); return; }
+        if (!probe->error.isEmpty()) {
+            sourceListingError_ = probe->error;
+            showListingError(sourceListingError_);
+            updateStatusSummary();
+            return;
+        }
+    }
+    sourceCanAddFiles_ = canAddFiles;
+    sourceWriterCapabilities_ = writerCapabilities;
+    if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("writer-probe"), phase.elapsed(), 0);
+    phase.restart();
+    const BrowserListing listing = populateFromSession(&currentSession_, nullptr);
+    if (generation != browserGeneration_) return;
+    if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("source-tree"), phase.elapsed(), int(qMin(listing.resources, size_t(std::numeric_limits<int>::max()))));
+    phase.restart();
+    const size_t totalResources = listing.resources;
 
     // Keep directory and grouping icons separate from file-backed containers.
     std::function<void(QTreeWidgetItem*)> normalizeExpandableIcons = [&](QTreeWidgetItem* item) {
@@ -2482,12 +4122,13 @@ void MainWindow::showModuleSummary(const QString& filePath,
     };
     for (int i = 0; i < treeView_->topLevelItemCount(); ++i)
         normalizeExpandableIcons(treeView_->topLevelItem(i));
-    treeView_->setUpdatesEnabled(true);
+    if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("tree-icons"), phase.elapsed(), 0);
     scheduleTreeIconLoading();
-    if (detailsMode_)
+    if (detailsMode_ && !restoringBrowserSource_ && !listing.stopped)
         navigateDetailsTo(nullptr, false);
     else
         updateNavigationUi();
+    if (generation != browserGeneration_) return;
 
     const QString formatName = pearegui::containerName(format);
     const QString description = currentSession_.description();
@@ -2504,13 +4145,17 @@ void MainWindow::showModuleSummary(const QString& filePath,
         summaryHtml += QStringLiteral("<br>Description: %1").arg(description.toHtmlEscaped());
     summaryHtml +=
         QStringLiteral("<br>Resource groups: %1<br>Resource entries: %2")
-            .arg(QString::number(currentSession_.folderCount()), QString::number(totalResources));
+            .arg(QString::number(listing.groups), QString::number(totalResources));
+    if (listing.failures || listing.stopped || !sourceListingError_.isEmpty())
+        summaryHtml += QStringLiteral("<br><br><b>Incomplete listing</b><br>%1")
+            .arg(sourceListingError_.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
     summary->setText(summaryHtml);
     layout->addWidget(summary);
-    messageLabel_->setText(totalResources == 0
+    messageLabel_->setText(listing.failures ? sourceListingError_.section(QLatin1Char('\n'), 0, 0) : totalResources == 0
                                ? QStringLiteral("No resources found")
                                : QStringLiteral("%1 resources found").arg(totalResources));
     addFilesAction_->setEnabled(canAddFiles);
+    testArchiveAction_->setEnabled(totalResources > 0);
     resourceMenu_->setEnabled(totalResources > 0 || canAddFiles);
     exportOriginalAction_->setEnabled(false);
     exportConvertedAction_->setEnabled(false);
@@ -2524,7 +4169,7 @@ void MainWindow::showModuleSummary(const QString& filePath,
     replaceAction_->setEnabled(false);
 
     QTreeWidgetItem* onlyResource = nullptr;
-    if (totalResources == 1) {
+    if (totalResources == 1 && !listing.failures && !listing.stopped && !metadataSelection_) {
         QVector<QTreeWidgetItem*> pending;
         for (int i = 0; i < treeView_->topLevelItemCount(); ++i)
             pending.push_back(treeView_->topLevelItem(i));
@@ -2541,7 +4186,9 @@ void MainWindow::showModuleSummary(const QString& filePath,
                 pending.push_back(item->child(i));
         }
     }
-    if (onlyResource) {
+    if (onlyResource && !isFileEntryType(onlyResource->data(0, TypeRole).toString()) &&
+        !isDirectoryEntryType(onlyResource->data(0, TypeRole).toString()) &&
+        onlyResource->data(0, SizeRole).toULongLong() <= kMaxDecodePreviewBytes) {
         pearegui::Session* owner = sessionOf(onlyResource);
         pearegui::Resource resource = owner->openResource(
             onlyResource->data(0, FolderIndexRole).toULongLong(),
@@ -2560,6 +4207,8 @@ void MainWindow::showModuleSummary(const QString& filePath,
             onlyResource->setSelected(true);
         }
     }
+    if (!sourceListingError_.isEmpty()) showListingError(sourceListingError_);
+    updateStatusSummary();
 }
 
 static QImage cropVisibleGlyph(const QImage& source, bool* hasInk = nullptr) {
@@ -2656,13 +4305,31 @@ QImage MainWindow::buildFontGlyphMap(const pearegui::Resource& resource,
     }
     imageAreaWidth = qMax(4, imageAreaWidth);
     imageAreaHeight = qMax(4, imageAreaHeight);
-    const int cellWidth = imageAreaWidth + 12, cellHeight = imageAreaHeight + 18;
-    const int viewportWidth = contentArea_ ? contentArea_->viewport()->width() : 0;
-    const int viewportHeight = contentArea_ ? contentArea_->viewport()->height() : 0;
+    QFont codeFont(QStringLiteral("Monospace"), 7);
+    codeFont.setStyleHint(QFont::TypeWriter);
+    const QFontMetrics codeMetrics(codeFont);
+    const auto glyphLabel = [usesGlyphIndexes](quint32 code) {
+        return usesGlyphIndexes
+            ? QStringLiteral("GID %1").arg(code, 4, 16, QLatin1Char('0')).toUpper()
+            : QString::number(code, 16).toUpper().rightJustified(code <= 0xFF ? 2 : 4, QLatin1Char('0'));
+    };
+    int labelWidth = 0;
+    for (quint32 code : pageValues) labelWidth = qMax(labelWidth, codeMetrics.horizontalAdvance(glyphLabel(code)));
+    const int cellWidth = qMax(imageAreaWidth + 12, labelWidth + 8);
+    const int cellHeight = imageAreaHeight + 18;
+    const QScrollArea* glyphArea = contentArea_;
+    QWidget* ancestor = fontGlyphMapImageLabel_ ? fontGlyphMapImageLabel_->parentWidget() : nullptr;
+    while (ancestor && !qobject_cast<QScrollArea*>(ancestor)) ancestor = ancestor->parentWidget();
+    if (ancestor) glyphArea = qobject_cast<QScrollArea*>(ancestor);
+    const int viewportWidth = glyphArea ? glyphArea->viewport()->width() : 0;
+    const int viewportHeight = glyphArea ? glyphArea->viewport()->height() : 0;
     if (viewportWidthOut) *viewportWidthOut = viewportWidth;
     if (viewportHeightOut) *viewportHeightOut = viewportHeight;
     // Keep the grid within the viewport width so every glyph column remains visible.
-    const int availableWidth = qMax(1, viewportWidth - 1);
+    const QMargins margins = glyphArea && glyphArea->widget() && glyphArea->widget()->layout()
+        ? glyphArea->widget()->layout()->contentsMargins() : QMargins();
+    const int scrollbarWidth = glyphArea ? glyphArea->verticalScrollBar()->sizeHint().width() : 0;
+    const int availableWidth = qMax(1, viewportWidth - margins.left() - margins.right() - scrollbarWidth - 1);
     const int columns = qBound(1, viewportWidth > 0 ? availableWidth / cellWidth : 1, 64);
     if (columnCount) *columnCount = columns;
     const int rows = (glyphs.size() + columns - 1) / columns;
@@ -2671,8 +4338,6 @@ QImage MainWindow::buildFontGlyphMap(const pearegui::Resource& resource,
     if (imageHeight) *imageHeight = result.height();
     result.fill(Qt::white);
     QPainter painter(&result);
-    QFont codeFont(QStringLiteral("Monospace"), 7);
-    codeFont.setStyleHint(QFont::TypeWriter);
     for (int i = 0; i < glyphs.size(); ++i) {
         const int x = (i % columns) * cellWidth, y = (i / columns) * cellHeight;
         painter.setPen(QColor(Qt::lightGray));
@@ -2687,11 +4352,7 @@ QImage MainWindow::buildFontGlyphMap(const pearegui::Resource& resource,
         }
         painter.setFont(codeFont);
         painter.setPen(QColor(Qt::darkGray));
-        const quint32 code = pageValues.at(i);
-        const QString label = usesGlyphIndexes
-            ? QStringLiteral("GID %1").arg(code, 4, 16, QLatin1Char('0')).toUpper()
-            : QString::number(code, 16).toUpper().rightJustified(code <= 0xFF ? 2 : 4,
-                                                                  QLatin1Char('0'));
+        const QString label = glyphLabel(pageValues.at(i));
         painter.drawText(x + 2, y + imageAreaHeight + 3, cellWidth - 4, 14,
                          Qt::AlignLeft | Qt::AlignVCenter, label);
     }
@@ -2739,7 +4400,58 @@ pearegui::Session* MainWindow::sessionOf(QTreeWidgetItem* item) const {
     return const_cast<pearegui::Session*>(&currentSession_);
 }
 
-void MainWindow::populateFromSession(pearegui::Session* session, QTreeWidgetItem* parentBase) {
+QString MainWindow::BrowserListing::errorText() const {
+    QString text = errors.join(QLatin1Char('\n'));
+    if (stopped) text = QStringLiteral("Item loading stopped") + (text.isEmpty() ? QString() : QLatin1Char('\n') + text);
+    if (failures > size_t(errors.size()))
+        text += QStringLiteral("\n%1 additional listing errors").arg(qulonglong(failures - size_t(errors.size())));
+    return text;
+}
+
+MainWindow::BrowserListing MainWindow::populateFromSession(pearegui::Session* session, QTreeWidgetItem* parentBase) {
+    const quint64 generation = browserGeneration_;
+    const QString location = listingLocation(parentBase);
+    stoppedListingPaths_.remove(location);
+    BrowserListing listing;
+    QList<QTreeWidgetItem*> pendingRoots;
+    auto createItem = [&](QTreeWidgetItem* parent, const QString& label) {
+        auto* item = new QTreeWidgetItem(QStringList(label));
+        if (parent == parentBase) pendingRoots.append(item);
+        else parent->addChild(item);
+        return item;
+    };
+    auto childCount = [&](QTreeWidgetItem* parent) {
+        return (parent ? parent->childCount() : treeView_->topLevelItemCount()) +
+            (parent == parentBase ? pendingRoots.size() : 0);
+    };
+    auto childAt = [&](QTreeWidgetItem* parent, int index) {
+        const int attached = parent ? parent->childCount() : treeView_->topLevelItemCount();
+        return index < attached ? (parent ? parent->child(index) : treeView_->topLevelItem(index))
+            : pendingRoots.at(index - attached);
+    };
+    auto failed = [&](QTreeWidgetItem* item, const QString& path, peare_status status) {
+        const QString error = QStringLiteral("%1: %2").arg(path, pearegui::statusText(status));
+        ++listing.failures;
+        if (listing.errors.size() < 1000) listing.errors.append(error);
+        if (item && item->data(0, ExpansionErrorRole).toString().isEmpty()) {
+            item->setData(0, ExpansionErrorRole, error);
+            item->setToolTip(0, error);
+        }
+    };
+    auto finish = [&] {
+        const QString error = listing.errorText();
+        if (parentBase) {
+            parentBase->setData(0, ExpansionErrorRole, error.isEmpty() ? QVariant() : QVariant(error));
+            parentBase->setToolTip(0, error);
+        } else sourceListingError_ = error;
+        if (!error.isEmpty()) {
+            messageLabel_->setText(error.section(QLatin1Char('\n'), 0, 0));
+            statusBar()->showMessage(QStringLiteral("Incomplete listing"));
+        }
+        updateStatusSummary();
+        return listing;
+    };
+    auto notify = [this](const QString& stage) { if (offscreenListingStage_) offscreenListingStage_(stage); };
     const quintptr sid = reinterpret_cast<quintptr>(session);
     QHash<QString, QTreeWidgetItem*> hierarchyItems;
     auto ensurePath = [&](const QStringList& path) -> QTreeWidgetItem* {
@@ -2750,11 +4462,9 @@ void MainWindow::populateFromSession(pearegui::Session* session, QTreeWidgetItem
             key += segment;
             auto* existing = hierarchyItems.value(key, nullptr);
             if (!existing) {
-                const int siblingCount = parent ? parent->childCount()
-                                                 : treeView_->topLevelItemCount();
+                const int siblingCount = childCount(parent);
                 for (int i = 0; i < siblingCount; ++i) {
-                    QTreeWidgetItem* sibling = parent ? parent->child(i)
-                                                       : treeView_->topLevelItem(i);
+                    QTreeWidgetItem* sibling = childAt(parent, i);
                     if (sibling->text(0) == segment &&
                         sibling->data(0, NameRole).toString() == segment &&
                         (!sibling->data(0, TypeRole).isValid() ||
@@ -2765,8 +4475,7 @@ void MainWindow::populateFromSession(pearegui::Session* session, QTreeWidgetItem
                     }
                 }
                 if (!existing) {
-                    existing = parent ? new QTreeWidgetItem(parent, QStringList(segment))
-                                      : new QTreeWidgetItem(treeView_, QStringList(segment));
+                    existing = createItem(parent, segment);
                     existing->setIcon(0, settingsIcons_.folderCloseIcon());
                     existing->setData(0, NameRole, segment);
                     existing->setData(0, SessionRole, QVariant::fromValue<qulonglong>(sid));
@@ -2777,89 +4486,157 @@ void MainWindow::populateFromSession(pearegui::Session* session, QTreeWidgetItem
         }
         return parent ? parent : parentBase;
     };
-    const size_t folders = session->folderCount();
-    for (size_t folderIndex = 0; folderIndex < folders; ++folderIndex) {
-        const QString folderType = session->folderType(folderIndex);
-        const size_t resources = session->resourceCount(folderIndex);
-        for (size_t resourceIndex = 0; resourceIndex < resources; ++resourceIndex) {
-            pearegui::Resource resource = session->openResource(folderIndex, resourceIndex);
-            if (!resource.isValid()) continue;
-            const pearegui::ResourceContext context = resource.context();
-            QString label = context.identifier;
-            if (context.type == QStringLiteral("PE_HEADERS"))
-                label = QStringLiteral("PE headers");
-            QStringList hierarchyPath = folderType.split(QChar(0x1f), Qt::SkipEmptyParts);
-            const bool resourceAtPathLeaf = !hierarchyPath.isEmpty() &&
-                hierarchyPath.last() == context.language &&
-                !(context.containerFormat == PEARE_CONTAINER_PE &&
-                  hierarchyPath.first() == QStringLiteral(".rsrc"));
-            if (!resourceAtPathLeaf && hasVisibleLanguage(context.language))
-                label += QStringLiteral(" [%1]").arg(context.language);
-            auto* typeItem = ensurePath(hierarchyPath);
-            const bool directoryLike = isDirectoryEntryType(context.type);
-            QTreeWidgetItem* child = nullptr;
-            if (resourceAtPathLeaf && !typeItem->data(0, TypeRole).isValid())
-                child = typeItem;
-            else if (directoryLike) {
-                QTreeWidgetItem* directoryParent = typeItem ? typeItem : parentBase;
-                const int siblingCount = directoryParent
-                    ? directoryParent->childCount() : treeView_->topLevelItemCount();
-                for (int i = 0; i < siblingCount; ++i) {
-                    QTreeWidgetItem* candidate = directoryParent
-                        ? directoryParent->child(i) : treeView_->topLevelItem(i);
-                    if (!candidate->data(0, TypeRole).isValid() &&
-                        candidate->data(0, NameRole).toString() == context.identifier) {
-                        child = candidate;
-                        break;
+    peare_status status = PEARE_STATUS_INVALID_HANDLE;
+    notify(QStringLiteral("folders"));
+    const size_t folders = session ? session->folderCount(&status) : 0;
+    if (status != PEARE_STATUS_OK) {
+        failed(parentBase, QStringLiteral("Cannot list source groups"), status);
+        return finish();
+    }
+    listing.groups = folders;
+    size_t folderIndex = 0;
+    size_t nextResource = 0;
+    size_t resources = 0;
+    QString folderType;
+    QString groupPath;
+    bool groupReady = false;
+    const auto result = runLocalTask(QStringLiteral("Reading %1").arg(QDir::toNativeSeparators(location)), nullptr,
+        [&](QProgressDialog& progress) {
+            progress.setProperty("listingPhase", QStringLiteral("tree"));
+            QElapsedTimer slice;
+            slice.start();
+            int processed = 0;
+            {
+                const QSignalBlocker blocker(treeView_);
+                while (folderIndex < folders && processed < 128 && slice.elapsed() < 8) {
+                    if (!groupReady) {
+                        notify(QStringLiteral("folder-type"));
+                        folderType = session->folderType(folderIndex, &status);
+                        if (status != PEARE_STATUS_OK) {
+                            failed(parentBase, QStringLiteral("Cannot read group %1").arg(qulonglong(folderIndex + 1)), status);
+                            ++folderIndex;
+                            continue;
+                        }
+                        groupPath = folderType.isEmpty() ? QStringLiteral("Group %1").arg(qulonglong(folderIndex + 1))
+                            : QString(folderType).replace(QChar(0x1f), QLatin1Char('/'));
+                        notify(QStringLiteral("resources"));
+                        resources = session->resourceCount(folderIndex, &status);
+                        if (status != PEARE_STATUS_OK) {
+                            failed(ensurePath(folderType.split(QChar(0x1f), Qt::SkipEmptyParts)),
+                                QStringLiteral("Cannot list %1").arg(groupPath), status);
+                            ++folderIndex;
+                            continue;
+                        }
+                        groupReady = true;
+                        nextResource = 0;
+                    }
+                    if (nextResource == resources) { ++folderIndex; groupReady = false; continue; }
+                    const size_t resourceIndex = nextResource++;
+                    ++processed;
+                    notify(QStringLiteral("resource-open"));
+                    pearegui::Resource resource = session->openResource(folderIndex, resourceIndex, &status);
+                    if (status != PEARE_STATUS_OK || !resource.isValid()) {
+                        failed(ensurePath(folderType.split(QChar(0x1f), Qt::SkipEmptyParts)),
+                            QStringLiteral("Cannot open %1, entry %2").arg(groupPath).arg(qulonglong(resourceIndex + 1)),
+                            status == PEARE_STATUS_OK ? PEARE_STATUS_INVALID_HANDLE : status);
+                        continue;
+                    }
+                    const pearegui::ResourceContext context = resource.context(&status);
+                    if (status != PEARE_STATUS_OK) {
+                        failed(ensurePath(folderType.split(QChar(0x1f), Qt::SkipEmptyParts)),
+                            QStringLiteral("Cannot read %1, entry %2 metadata").arg(groupPath).arg(qulonglong(resourceIndex + 1)), status);
+                        continue;
+                    }
+                    ++listing.resources;
+                    QString label = context.identifier;
+                    if (context.type == QStringLiteral("PE_HEADERS"))
+                        label = QStringLiteral("PE headers");
+                    QStringList hierarchyPath = folderType.split(QChar(0x1f), Qt::SkipEmptyParts);
+                    const bool resourceAtPathLeaf = !hierarchyPath.isEmpty() &&
+                        hierarchyPath.last() == context.language &&
+                        !(context.containerFormat == PEARE_CONTAINER_PE &&
+                          hierarchyPath.first() == QStringLiteral(".rsrc"));
+                    if (!resourceAtPathLeaf && hasVisibleLanguage(context.language))
+                        label += QStringLiteral(" [%1]").arg(context.language);
+                    auto* typeItem = ensurePath(hierarchyPath);
+                    const bool directoryLike = isDirectoryEntryType(context.type);
+                    QTreeWidgetItem* child = nullptr;
+                    if (resourceAtPathLeaf && !typeItem->data(0, TypeRole).isValid())
+                        child = typeItem;
+                    else if (directoryLike) {
+                        QTreeWidgetItem* directoryParent = typeItem ? typeItem : parentBase;
+                        const int siblingCount = childCount(directoryParent);
+                        for (int i = 0; i < siblingCount; ++i) {
+                            QTreeWidgetItem* candidate = childAt(directoryParent, i);
+                            if (!candidate->data(0, TypeRole).isValid() &&
+                                candidate->data(0, NameRole).toString() == context.identifier) {
+                                child = candidate;
+                                break;
+                            }
+                        }
+                        if (!child) {
+                            child = createItem(directoryParent, label);
+                        }
+                    }
+                    else if (typeItem)
+                        child = createItem(typeItem, label);
+                    else
+                        child = createItem(nullptr, label);
+                    const bool namedWithExtension = hasFileExtension(context.identifier);
+                    const bool fileLike = isFileEntryType(context.type);
+                    if (directoryLike || (context.isContainer && !fileLike && !namedWithExtension))
+                        child->setIcon(0, settingsIcons_.folderCloseIcon());
+                    else if (fileLike || namedWithExtension)
+                        child->setIcon(0, settingsIcons_.iconForFileName(context.identifier));
+                    else
+                        child->setIcon(0, settingsIcons_.resourceIcon(context.type));
+                    child->setData(0, TypeRole, context.type);
+                    child->setData(0, NameRole, context.identifier);
+                    child->setData(0, LanguageRole, context.language);
+                    child->setData(0, OffsetRole, QVariant::fromValue<qulonglong>(context.dataOffset));
+                    child->setData(0, SizeRole, QVariant::fromValue<qulonglong>(context.dataSize));
+                    child->setData(0, CodePageRole, context.codepage);
+                    child->setData(0, FolderIndexRole, QVariant::fromValue<qulonglong>(folderIndex));
+                    child->setData(0, ResourceIndexRole, QVariant::fromValue<qulonglong>(resourceIndex));
+                    child->setData(0, BaseIdRole, QVariant::fromValue<qlonglong>(context.baseId));
+                    child->setData(0, SessionRole, QVariant::fromValue<qulonglong>(sid));
+                    if (context.isContainer) {
+                        // Nested containers expand on demand; file-like entries keep file icons.
+                        child->setData(0, PendingRole, true);
+                        if (!fileLike && !namedWithExtension)
+                            child->setIcon(0, settingsIcons_.folderCloseIcon());
+                        auto* placeholder = new QTreeWidgetItem(child, QStringList(QStringLiteral("...")));
+                        placeholder->setData(0, PlaceholderRole, true);
+                    }
+                    if (!directoryLike && hasEmbeddedExecutableIcon(context.identifier) &&
+                        !child->data(0, EmbeddedIconQueuedRole).toBool()) {
+                        child->setData(0, EmbeddedIconQueuedRole, true);
+                        pendingEmbeddedIconItems_.push_back(child);
                     }
                 }
-                if (!child) {
-                    child = directoryParent
-                        ? new QTreeWidgetItem(directoryParent, QStringList(label))
-                        : new QTreeWidgetItem(treeView_, QStringList(label));
-                }
+                if (parentBase) parentBase->addChildren(pendingRoots);
+                else treeView_->addTopLevelItems(pendingRoots);
+                pendingRoots.clear();
             }
-            else if (typeItem)
-                child = new QTreeWidgetItem(typeItem, QStringList(label));
-            else
-                child = new QTreeWidgetItem(treeView_, QStringList(label));
-            const bool namedWithExtension = hasFileExtension(context.identifier);
-            const bool fileLike = isFileEntryType(context.type);
-            if (directoryLike || (context.isContainer && !fileLike && !namedWithExtension))
-                child->setIcon(0, settingsIcons_.folderCloseIcon());
-            else if (fileLike || namedWithExtension)
-                child->setIcon(0, settingsIcons_.iconForFileName(context.identifier));
-            else
-                child->setIcon(0, settingsIcons_.resourceIcon(context.type));
-            child->setData(0, TypeRole, context.type);
-            child->setData(0, NameRole, context.identifier);
-            child->setData(0, LanguageRole, context.language);
-            child->setData(0, OffsetRole, QVariant::fromValue<qulonglong>(context.dataOffset));
-            child->setData(0, SizeRole, QVariant::fromValue<qulonglong>(context.dataSize));
-            child->setData(0, CodePageRole, context.codepage);
-            child->setData(0, FolderIndexRole, QVariant::fromValue<qulonglong>(folderIndex));
-            child->setData(0, ResourceIndexRole, QVariant::fromValue<qulonglong>(resourceIndex));
-            child->setData(0, BaseIdRole, QVariant::fromValue<qlonglong>(context.baseId));
-            child->setData(0, SessionRole, QVariant::fromValue<qulonglong>(sid));
-            if (context.isContainer) {
-                // Nested containers expand on demand; file-like entries keep file icons.
-                child->setData(0, PendingRole, true);
-                if (!fileLike && !namedWithExtension)
-                    child->setIcon(0, settingsIcons_.folderCloseIcon());
-                auto* placeholder = new QTreeWidgetItem(child, QStringList(QStringLiteral("...")));
-                placeholder->setData(0, PlaceholderRole, true);
-            }
-            if (hasEmbeddedExecutableIcon(context.identifier) &&
-                !child->data(0, EmbeddedIconQueuedRole).toBool()) {
-                child->setData(0, EmbeddedIconQueuedRole, true);
-                pendingEmbeddedIconItems_.push_back(child);
-            }
-        }
+            const int maximum = int(qMin(resources, size_t(std::numeric_limits<int>::max())));
+            progress.setRange(0, qMax(1, maximum));
+            progress.setValue(folderIndex == folders ? qMax(1, maximum) : int(qMin(nextResource, size_t(maximum))));
+            return folderIndex < folders;
+        }, location, parentBase);
+    if (generation != browserGeneration_) return listing;
+    if (result == LocalTaskResult::Stopped) {
+        listing.stopped = true;
+        stoppedListingPaths_.insert(location);
     }
+    return finish();
 }
 
 void MainWindow::expandContainerItem(QTreeWidgetItem* item) {
+    const quint64 generation = browserGeneration_;
     if (!item || !item->data(0, PendingRole).toBool()) return;
+    stoppedListingPaths_.remove(listingLocation(item));
+    if (!item->data(0, ExpansionErrorRole).toString().isEmpty()) item->setToolTip(0, QString());
+    item->setData(0, ExpansionErrorRole, QVariant());
     if (itemIsDirectoryLike(item)) {
         for (int i = 0; i < item->childCount(); ++i) {
             if (item->child(i)->data(0, PlaceholderRole).toBool()) continue;
@@ -2875,14 +4652,12 @@ void MainWindow::expandContainerItem(QTreeWidgetItem* item) {
     qDeleteAll(item->takeChildren());     // drop the placeholder
 
     if (folderMode_ && item->data(0, LocalPathRole).isValid()) {
-        populateLocalDirectory(item->data(0, LocalPathRole).toString(), item);
+        if (!populateLocalDirectory(item->data(0, LocalPathRole).toString(), item)) return;
         if (detailsMode_ && currentDetailsLocation_ == item) refreshDetailsView();
         return;
     }
 
     pearegui::Session* parent = sessionOf(item);
-    const size_t folder = item->data(0, FolderIndexRole).toULongLong();
-    const size_t index = item->data(0, ResourceIndexRole).toULongLong();
     OpenCredentials credentials;
     if (parent) {
         credentials.password = parent->password();
@@ -2891,28 +4666,101 @@ void MainWindow::expandContainerItem(QTreeWidgetItem* item) {
     }
     std::unique_ptr<pearegui::Session> child;
     peare_status status = PEARE_STATUS_INVALID_HANDLE;
+    QString nestedError;
+    const auto captured = captureExtraction({item}, ExtractionOptions(), false, false);
+    pearegui::SessionPath path;
+    path.sourcePath = captured.sourcePath;
+    path.sourceSize = captured.sourceSize;
+    path.sourceModified = captured.sourceModified;
+    path.sources = captured.sources;
+    pearegui::SessionLocation target;
+    if (!captured.roots.empty()) {
+        const auto& root = captured.roots.front();
+        target.parent = root.source;
+        target.folder = root.folder;
+        target.index = root.index;
+        target.expected = root.expected;
+    }
+    path.target = int(path.sources.size());
+    path.sources.push_back(target);
+    const QString location = listingLocation(item);
+    auto restorePending = [&](const QString& message) {
+        item->setData(0, PendingRole, true);
+        item->setData(0, ExpansionErrorRole, message);
+        item->setToolTip(0, message);
+        if (!item->childCount()) {
+            auto* placeholder = new QTreeWidgetItem(item, QStringList(QStringLiteral("...")));
+            placeholder->setData(0, PlaceholderRole, true);
+        }
+        if (treeView_->currentItem() == item || currentDetailsLocation_ == item) showListingError(message);
+        updateStatusSummary();
+    };
     while (parent) {
-        child = parent->openNested(folder, index, credentials.password, credentials.tibxPrivateKey,
-                                   &status, credentials.tibxKeyPassphrase);
+        auto& destination = path.sources.back();
+        destination.password = credentials.password;
+        destination.privateKey = credentials.tibxPrivateKey;
+        destination.keyPassphrase = credentials.tibxKeyPassphrase;
+        struct NestedResult { std::unique_ptr<pearegui::Session> session; peare_status status = PEARE_STATUS_INTERNAL_ERROR; QString error; };
+        const auto opened = std::make_shared<NestedResult>();
+        const auto barrier = offscreenSourceTaskBarrier_;
+        QElapsedTimer openingTimer;
+        if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("nested-open-start"), 0, 0);
+        openingTimer.start();
+        auto* worker = QThread::create([opened, path, barrier] {
+            try {
+                opened->session = pearegui::openSessionPath(path, &opened->status, &opened->error,
+                    [] { return QThread::currentThread()->isInterruptionRequested(); });
+            } catch (const std::exception& exception) {
+                opened->error = QString::fromLocal8Bit(exception.what());
+            } catch (...) {
+                opened->error = QStringLiteral("Unexpected nested opening failure.");
+            }
+            if (barrier) barrier(QStringLiteral("nested-open"));
+        });
+        const auto result = runLocalTask(QStringLiteral("Opening %1").arg(item->text(0)), worker,
+            [&](QProgressDialog&) {
+                status = opened->status;
+                nestedError = opened->error;
+                if (path.unchanged()) child = std::move(opened->session);
+                else {
+                    status = PEARE_STATUS_INTEGRITY_FAILED;
+                    nestedError = QStringLiteral("The source changed. Reopen it before browsing.");
+                }
+                return false;
+            }, location, item, QStringLiteral("nested-open"));
+        if (result == LocalTaskResult::Obsolete) return;
+        if (offscreenBrowserStage_) offscreenBrowserStage_(QStringLiteral("nested-open"), openingTimer.elapsed(), 0);
+        if (result == LocalTaskResult::Stopped) {
+            stoppedListingPaths_.insert(location);
+            restorePending(QStringLiteral("Opening stopped: %1").arg(item->text(0)));
+            return;
+        }
         if (!child && status == PEARE_STATUS_PRIVATE_KEY_KDF_LIMIT_EXCEEDED) {
             showCredentialWarning(this, QStringLiteral("Private key"),
                                   QStringLiteral("The private key derivation work limit was exceeded."));
+            if (generation != browserGeneration_) return;
             item->setData(0, PendingRole, true);
             auto* placeholder = new QTreeWidgetItem(item, QStringList(QStringLiteral("...")));
             placeholder->setData(0, PlaceholderRole, true);
             return;
         }
         if (child || !isCredentialStatus(status)) break;
-        if (!promptCredentials(this, item->text(0), status, &credentials)) {
-            item->setData(0, PendingRole, true);
-            auto* placeholder = new QTreeWidgetItem(item, QStringList(QStringLiteral("...")));
-            placeholder->setData(0, PlaceholderRole, true);
+        const bool accepted = promptCredentials(this, item->text(0), status, &credentials);
+        if (generation != browserGeneration_) return;
+        if (!accepted) {
+            stoppedListingPaths_.insert(location);
+            restorePending(QStringLiteral("Opening stopped: %1").arg(item->text(0)));
             return;
         }
     }
     if (!child) {
-        // Not actually a navigable container after all: leave it as a leaf.
-        item->setData(0, SizeRole, item->data(0, SizeRole));
+        if (status != PEARE_STATUS_OK) {
+            const QString message = QStringLiteral("Cannot open %1: %2")
+                .arg(item->text(0), nestedError.isEmpty() ? pearegui::statusText(status) : nestedError);
+            restorePending(message);
+            messageLabel_->setText(message);
+            statusBar()->showMessage(message);
+        }
         return;
     }
     pearegui::Session* childPtr = child.get();
@@ -2921,8 +4769,8 @@ void MainWindow::expandContainerItem(QTreeWidgetItem* item) {
     childSessions_.push_back(std::move(child));
     // Building a large subtree (a WIM can hold tens of thousands of entries) with
     // live view updates is what made expansion take a minute; batch it.
-    treeView_->setUpdatesEnabled(false);
     populateFromSession(childPtr, item);
+    if (generation != browserGeneration_) return;
 
     // Reapply semantic folder icons to the lazily-expanded subtree.
     std::function<void(QTreeWidgetItem*)> normalize = [&](QTreeWidgetItem* node) {
@@ -2934,27 +4782,51 @@ void MainWindow::expandContainerItem(QTreeWidgetItem* item) {
     for (int i = 0; i < item->childCount(); ++i) normalize(item->child(i));
     if (itemIsDirectoryLike(item))
         item->setIcon(0, settingsIcons_.folderOpenIcon());
-    treeView_->setUpdatesEnabled(true);
+    if (treeView_->currentItem() == item) showSelectedResource();
     scheduleTreeIconLoading();
 }
 
 void MainWindow::refreshLocalDirectory(QTreeWidgetItem* parent) {
-    if (parent) {
-        qDeleteAll(parent->takeChildren());
-        parent->setData(0, PendingRole, false);
-        parent->setData(0, DirectoryLoadedRole, false);
-        populateLocalDirectory(parent->data(0, LocalPathRole).toString(), parent);
-    } else {
-        treeView_->clear();
-        populateLocalDirectory(currentDirectory_, nullptr);
+    cancelLocalTask();
+    ++browserGeneration_;
+    nativeDetailsPath_.clear();
+    if (treeIconTimer_) treeIconTimer_->stop();
+    if (detailsIconTimer_) detailsIconTimer_->stop();
+    pendingEmbeddedIconItems_.erase(std::remove_if(pendingEmbeddedIconItems_.begin(),
+        pendingEmbeddedIconItems_.end(), [parent](QTreeWidgetItem* item) {
+            if (!parent) return true;
+            for (auto* ancestor = item->parent(); ancestor; ancestor = ancestor->parent())
+                if (ancestor == parent) return true;
+            return false;
+        }), pendingEmbeddedIconItems_.end());
+    treeIconIndex_ = 0;
+    detailsIconIndex_ = 0;
+    {
+        QSignalBlocker treeSignals(treeView_);
+        QSignalBlocker detailsSignals(detailsView_);
+        detailsView_->clear();
+        if (parent) {
+            for (auto* location = currentDetailsLocation_; location; location = location->parent()) {
+                if (location == parent) { currentDetailsLocation_ = parent; break; }
+            }
+            qDeleteAll(parent->takeChildren());
+            parent->setData(0, PendingRole, false);
+            parent->setData(0, DirectoryLoadedRole, false);
+        } else {
+            currentDetailsLocation_ = nullptr;
+            treeView_->clear();
+        }
     }
+    if (!populateLocalDirectory(parent ? parent->data(0, LocalPathRole).toString() : currentDirectory_, parent)) return;
+    scheduleTreeIconLoading();
     if (detailsMode_) refreshDetailsView();
+    updateSelection();
 }
 
 QString MainWindow::localMutationDirectory(QTreeWidgetItem* selected) const {
     if (folderMode_ && selected && selected->data(0, LocalPathRole).isValid()) {
         const QString path = selected->data(0, LocalPathRole).toString();
-        return QFileInfo(path).isDir() ? path : QFileInfo(path).absolutePath();
+        return localDirectory(selected) ? path : QFileInfo(path).absolutePath();
     }
     if (detailsMode_ && currentDetailsLocation_ &&
         currentDetailsLocation_->data(0, LocalPathRole).isValid())
@@ -3161,6 +5033,7 @@ QString MainWindow::writerEntryPath(QTreeWidgetItem* item) const {
 }
 
 QString MainWindow::writerDestinationPath(QTreeWidgetItem* item) const {
+    if (!item && detailsMode_) item = currentDetailsLocation_;
     if (!item) return {};
     const QString path = writerEntryPath(item);
     if (path.isEmpty()) return {};
@@ -3169,6 +5042,24 @@ QString MainWindow::writerDestinationPath(QTreeWidgetItem* item) const {
         type.endsWith(QStringLiteral("_DIR"), Qt::CaseInsensitive)) return path;
     const int separator = path.lastIndexOf(QLatin1Char('/'));
     return separator < 0 ? QString() : path.left(separator);
+}
+
+bool MainWindow::writerDestinationAvailable(QTreeWidgetItem* item) const {
+    if (folderMode_ || !currentSession_.isOpen()) return false;
+    QTreeWidgetItem* destination = item ? item : treeView_->currentItem();
+    const auto selection = treeView_->selectedItems();
+    if (!destination && selection.size() == 1) destination = selection.first();
+    if (!destination && detailsMode_) destination = currentDetailsLocation_;
+    return !destination || destination->data(0, TypeRole).toString() == QStringLiteral("DISK_PARTITION") ||
+        !writerEntryPath(destination).isEmpty();
+}
+
+void MainWindow::updateWriterDestinationActions() {
+    if (folderMode_ || !currentSession_.isOpen()) return;
+    const bool available = writerDestinationAvailable();
+    addFilesAction_->setEnabled(available && sourceCanAddFiles_);
+    newFolderAction_->setEnabled(available && (sourceWriterCapabilities_ & PEARE_WRITER_CAP_CREATE_DIRECTORY));
+    newFileAction_->setEnabled(available && (sourceWriterCapabilities_ & PEARE_WRITER_CAP_CREATE_EMPTY_FILE));
 }
 
 MainWindow::WriterViewState MainWindow::captureWriterViewState() const {
@@ -3217,8 +5108,7 @@ void MainWindow::refreshWriterView(const WriterViewState& state,
     reportOffscreenWriterStage(QStringLiteral("view-refreshed"));
 }
 
-bool MainWindow::beginWriterUpdate(peare_writer_handle writer,
-                                   const QString& password) {
+bool MainWindow::selectWriterUpdateTarget(size_t& targetIndex) {
     const QByteArray container = currentFilePath_.toUtf8();
     const size_t count = peare_writer_update_target_count(container.constData());
     if (!count) {
@@ -3226,7 +5116,7 @@ bool MainWindow::beginWriterUpdate(peare_writer_handle writer,
                         QStringLiteral("No writable target is available."));
         return false;
     }
-    size_t targetIndex = 0;
+    targetIndex = 0;
     if (count > 1) {
         if (offscreenWriterScenario_) {
             if (offscreenWriterTargetIndex_ < 0 ||
@@ -3255,26 +5145,109 @@ bool MainWindow::beginWriterUpdate(peare_writer_handle writer,
         targetIndex = size_t(names.indexOf(selected));
         }
     }
-    const QByteArray passwordUtf8 = password.toUtf8();
-    const peare_writer_status passwordStatus = peare_writer_set_password(
-        writer, password.isNull() ? nullptr : passwordUtf8.constData());
-    if (passwordStatus != PEARE_WRITER_OK) {
-        showWriterError(QStringLiteral("Archive update"),
-                        QString::fromUtf8(peare_writer_last_error(writer)));
-        return false;
-    }
-    const peare_writer_status status = peare_writer_update_begin_target(
-        writer, container.constData(), targetIndex);
-    if (status != PEARE_WRITER_OK) {
-        showWriterError(QStringLiteral("Archive update"),
-                        QString::fromUtf8(peare_writer_last_error(writer)));
-        return false;
-    }
-    reportOffscreenWriterStage(QStringLiteral("writer-update-begun"));
     return true;
 }
 
+bool MainWindow::runWriterUpdate(const QString& title, const QString& stage,
+    const std::function<peare_writer_status(peare_writer_handle)>& operation) {
+    if (extractionActive_ || archiveTestActive_ || activeLocalLoop_) return false;
+    size_t target = 0;
+    if (!selectWriterUpdateTarget(target)) return false;
+    const QByteArray container = currentFilePath_.toUtf8();
+    const QString password = currentSession_.password();
+    const QScopedValueRollback<bool> active(extractionActive_, true);
+    if (treeIconTimer_) treeIconTimer_->stop();
+    if (detailsIconTimer_) detailsIconTimer_->stop();
+    pendingEmbeddedIconItems_.clear();
+    treeIconIndex_ = 0;
+    detailsIconIndex_ = 0;
+    setProperty("archiveUpdateIconsPaused", (!treeIconTimer_ || !treeIconTimer_->isActive()) &&
+        (!detailsIconTimer_ || !detailsIconTimer_->isActive()));
+    currentSession_.close();
+    childSessions_.clear();
+    directResourcePayloads_.clear();
+    directResourceType_.clear();
+
+    CreationProgressDialog progress(this);
+    progress.setObjectName(QStringLiteral("archiveUpdateProgress"));
+    progress.setWindowTitle(title);
+    progress.setLabelText(QStringLiteral("Updating archive..."));
+    progress.setRange(0, 0);
+    progress.setCancelButton(nullptr);
+    progress.setWindowFlags(progress.windowFlags() & ~Qt::WindowCloseButtonHint);
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setAutoClose(false);
+    progress.setAutoReset(false);
+    ArchiveBatchResult result;
+    QEventLoop loop;
+    int heartbeats = 0;
+    QTimer heartbeat;
+    connect(&heartbeat, &QTimer::timeout, this, [&] { ++heartbeats; });
+    auto* worker = QThread::create([&] {
+        result.usesWorker = QThread::currentThread() != qApp->thread();
+        result.interactivePriority = QThread::currentThread()->priority() == QThread::NormalPriority;
+        peare_writer_handle writer = nullptr;
+        const auto cleanup = qScopeGuard([&] {
+            if (!writer) return;
+            if (result.status != PEARE_WRITER_OK) peare_writer_abort(writer);
+            peare_writer_destroy(writer);
+        });
+        auto reportStage = [&](const QString& value) {
+            QMetaObject::invokeMethod(this, [this, value] { reportOffscreenWriterStage(value); },
+                                      Qt::BlockingQueuedConnection);
+        };
+        try {
+            result.status = peare_writer_create(&writer);
+            if (result.status == PEARE_WRITER_OK) {
+                QByteArray bytes = password.toUtf8();
+                result.status = peare_writer_set_password(writer, password.isNull() ? nullptr : bytes.constData());
+                bytes.fill(0);
+            }
+            if (result.status == PEARE_WRITER_OK)
+                result.status = peare_writer_update_begin_target(writer, container.constData(), target);
+            if (result.status == PEARE_WRITER_OK) {
+                reportStage(QStringLiteral("writer-update-begun"));
+                result.status = operation(writer);
+            }
+            if (result.status == PEARE_WRITER_OK) {
+                reportStage(stage);
+                result.status = peare_writer_update_finish(writer);
+            }
+            if (result.status == PEARE_WRITER_OK) reportStage(QStringLiteral("writer-update-finished"));
+            else {
+                const char* detail = writer ? peare_writer_last_error(writer) : nullptr;
+                result.error = QString::fromUtf8(detail && *detail ? detail : peare_writer_status_message(result.status));
+            }
+        } catch (const std::exception& failure) {
+            result.status = PEARE_WRITER_INTERNAL_ERROR;
+            result.error = QString::fromLocal8Bit(failure.what());
+        } catch (...) {
+            result.status = PEARE_WRITER_INTERNAL_ERROR;
+            result.error = QStringLiteral("Unexpected archive update failure.");
+        }
+    });
+    connect(worker, &QThread::finished, &loop, &QEventLoop::quit);
+    heartbeat.start(0);
+    progress.show();
+    worker->start(QThread::NormalPriority);
+    loop.exec();
+    worker->wait();
+    heartbeat.stop();
+    progress.close();
+    delete worker;
+    setProperty("archiveUpdateUsesWorker", result.usesWorker);
+    setProperty("archiveUpdatePriority", result.interactivePriority);
+    setProperty("archiveUpdateHeartbeats", heartbeats);
+    if (result.status != PEARE_WRITER_OK) showWriterError(title, result.error);
+    return result.status == PEARE_WRITER_OK;
+}
+
 void MainWindow::createWriterEntry(bool directory) {
+    if (!writerDestinationAvailable()) {
+        showWriterError(QStringLiteral("Create archive entry"), QStringLiteral("Navigate to a writable folder in the source archive."));
+        return;
+    }
     QTreeWidgetItem* selected = treeView_->currentItem();
     QString parent = writerDestinationPath(selected);
     bool accepted = false;
@@ -3289,34 +5262,12 @@ void MainWindow::createWriterEntry(bool directory) {
         name.contains(QLatin1Char('\\'))) return;
     const QString entry = parent.isEmpty() ? name : parent + QLatin1Char('/') + name;
     const WriterViewState viewState = captureWriterViewState();
-    const QString password = currentSession_.password();
-    currentSession_.close();
-    childSessions_.clear();
-    peare_writer_handle writer = nullptr;
-    peare_writer_status status = peare_writer_create(&writer);
-    if (status == PEARE_WRITER_OK && !beginWriterUpdate(writer, password)) {
-        peare_writer_destroy(writer);
-        refreshWriterView(viewState);
-        return;
-    }
-    if (status == PEARE_WRITER_OK)
-        status = directory ? peare_writer_create_directory(writer, entry.toUtf8().constData())
-                           : peare_writer_create_empty_file(writer, entry.toUtf8().constData());
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("entry-created"));
-    if (status == PEARE_WRITER_OK) status = peare_writer_update_finish(writer);
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("writer-update-finished"));
-    const QString error = writer ? QString::fromUtf8(peare_writer_last_error(writer))
-                                 : QString::fromUtf8(peare_writer_status_message(status));
-    if (status != PEARE_WRITER_OK && writer) peare_writer_abort(writer);
-    if (writer) peare_writer_destroy(writer);
-    if (status != PEARE_WRITER_OK) {
-        refreshWriterView(viewState);
-        showWriterError(QStringLiteral("Archive update"), error);
-        return;
-    }
-    refreshWriterView(viewState, entry);
+    const bool updated = runWriterUpdate(QStringLiteral("Create archive entry"), QStringLiteral("entry-created"),
+        [entry, directory](peare_writer_handle writer) {
+            return directory ? peare_writer_create_directory(writer, entry.toUtf8().constData())
+                             : peare_writer_create_empty_file(writer, entry.toUtf8().constData());
+        });
+    refreshWriterView(viewState, updated ? entry : QString());
 }
 
 void MainWindow::renameWriterEntry(QTreeWidgetItem* item) {
@@ -3339,74 +5290,50 @@ void MainWindow::renameWriterEntry(QTreeWidgetItem* item) {
     const QByteArray pathUtf8 = path.toUtf8();
     const QByteArray targetUtf8 = target.toUtf8();
     const WriterViewState viewState = captureWriterViewState();
-    const QString password = currentSession_.password();
-    currentSession_.close();
-    childSessions_.clear();
-    peare_writer_handle writer = nullptr;
-    peare_writer_status status = peare_writer_create(&writer);
-    if (status == PEARE_WRITER_OK && !beginWriterUpdate(writer, password)) {
-        peare_writer_destroy(writer);
-        refreshWriterView(viewState);
-        return;
-    }
-    if (status == PEARE_WRITER_OK)
-        status = peare_writer_rename_entry_by_id(
-            writer, pathUtf8.constData(), targetUtf8.constData(), entryId);
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("entry-renamed"));
-    if (status == PEARE_WRITER_OK) status = peare_writer_update_finish(writer);
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("writer-update-finished"));
-    const QString error = writer ? QString::fromUtf8(peare_writer_last_error(writer))
-                                 : QString::fromUtf8(peare_writer_status_message(status));
-    if (status != PEARE_WRITER_OK && writer) peare_writer_abort(writer);
-    if (writer) peare_writer_destroy(writer);
-    if (status != PEARE_WRITER_OK) {
-        refreshWriterView(viewState);
-        showWriterError(QStringLiteral("Rename archive entry"), error);
-        return;
-    }
-    refreshWriterView(viewState, target);
+    const bool updated = runWriterUpdate(QStringLiteral("Rename archive entry"), QStringLiteral("entry-renamed"),
+        [pathUtf8, targetUtf8, entryId](peare_writer_handle writer) {
+            return peare_writer_rename_entry_by_id(writer, pathUtf8.constData(), targetUtf8.constData(), entryId);
+        });
+    refreshWriterView(viewState, updated ? target : QString());
 }
 
 void MainWindow::deleteWriterEntry(QTreeWidgetItem* item) {
-    const QString path = writerEntryPath(item);
-    if (path.isEmpty()) return;
-    const qint64 entryId = item->data(0, BaseIdRole).toLongLong();
-    const QByteArray pathUtf8 = path.toUtf8();
+    struct Entry { QString path; qint64 id; };
+    std::vector<Entry> entries;
+    auto items = treeView_->selectedItems();
+    if (!items.contains(item)) items = {item};
+    QSet<QTreeWidgetItem*> selected;
+    for (auto* node : items) selected.insert(node);
+    for (auto* node : items) {
+        bool covered = false;
+        for (auto* parent = node->parent(); parent; parent = parent->parent())
+            covered = covered || selected.contains(parent);
+        if (covered) continue;
+        const QString path = writerEntryPath(node);
+        if (path.isEmpty() || sessionOf(node) != sessionOf(item)) return;
+        entries.push_back({path, node->data(0, BaseIdRole).toLongLong()});
+    }
+    if (entries.empty()) return;
+    // Remove higher ordinal IDs first so deletions cannot shift remaining IDs.
+    std::sort(entries.begin(), entries.end(), [](const Entry& left, const Entry& right) {
+        return left.id > right.id;
+    });
     if (!offscreenWriterScenario_ && QMessageBox::question(
             this, QStringLiteral("Delete archive entry"),
-            QStringLiteral("Delete %1 and its contents?").arg(path),
+            entries.size() == 1 ? QStringLiteral("Delete %1 and its contents?").arg(entries.front().path)
+                : QStringLiteral("Delete %1 selected entries and their contents?").arg(qulonglong(entries.size())),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
     const WriterViewState viewState = captureWriterViewState();
-    const QString password = currentSession_.password();
-    currentSession_.close();
-    childSessions_.clear();
-    peare_writer_handle writer = nullptr;
-    peare_writer_status status = peare_writer_create(&writer);
-    if (status == PEARE_WRITER_OK && !beginWriterUpdate(writer, password)) {
-        peare_writer_destroy(writer);
-        refreshWriterView(viewState);
-        return;
-    }
-    if (status == PEARE_WRITER_OK) {
-        status = peare_writer_delete_entry_by_id(
-            writer, pathUtf8.constData(), 1, entryId);
-    }
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("entry-deleted"));
-    if (status == PEARE_WRITER_OK) status = peare_writer_update_finish(writer);
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("writer-update-finished"));
-    const QString error = writer ? QString::fromUtf8(peare_writer_last_error(writer))
-                                 : QString::fromUtf8(peare_writer_status_message(status));
-    if (status != PEARE_WRITER_OK && writer) peare_writer_abort(writer);
-    if (writer) peare_writer_destroy(writer);
-    if (status != PEARE_WRITER_OK) {
-        refreshWriterView(viewState);
-        showWriterError(QStringLiteral("Delete archive entry"), error);
-        return;
-    }
+    runWriterUpdate(QStringLiteral("Delete archive entry"), QStringLiteral("entry-deleted"),
+        [entries](peare_writer_handle writer) {
+            peare_writer_status status = PEARE_WRITER_OK;
+            for (const auto& entry : entries) {
+                const QByteArray encoded = entry.path.toUtf8();
+                status = peare_writer_delete_entry_by_id(writer, encoded.constData(), 1, entry.id);
+                if (status != PEARE_WRITER_OK) break;
+            }
+            return status;
+        });
     refreshWriterView(viewState);
 }
 
@@ -3422,52 +5349,43 @@ void MainWindow::replaceWriterEntry(QTreeWidgetItem* item) {
     if (source.isEmpty()) return;
     const QByteArray sourceUtf8 = source.toUtf8();
     const WriterViewState viewState = captureWriterViewState();
-    const QString password = currentSession_.password();
-    currentSession_.close();
-    childSessions_.clear();
-    peare_writer_handle writer = nullptr;
-    peare_writer_status status = peare_writer_create(&writer);
-    if (status == PEARE_WRITER_OK && !beginWriterUpdate(writer, password)) {
-        peare_writer_destroy(writer);
-        refreshWriterView(viewState);
-        return;
-    }
-    if (status == PEARE_WRITER_OK)
-        status = peare_writer_replace_entry_by_id(
-            writer, sourceUtf8.constData(), pathUtf8.constData(), entryId);
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("entry-replaced"));
-    if (status == PEARE_WRITER_OK) status = peare_writer_update_finish(writer);
-    if (status == PEARE_WRITER_OK)
-        reportOffscreenWriterStage(QStringLiteral("writer-update-finished"));
-    const QString error = writer ? QString::fromUtf8(peare_writer_last_error(writer))
-                                 : QString::fromUtf8(peare_writer_status_message(status));
-    if (status != PEARE_WRITER_OK && writer) peare_writer_abort(writer);
-    if (writer) peare_writer_destroy(writer);
-    if (status != PEARE_WRITER_OK) {
-        refreshWriterView(viewState);
-        showWriterError(QStringLiteral("Replace archive entry"), error);
-        return;
-    }
+    runWriterUpdate(QStringLiteral("Replace archive entry"), QStringLiteral("entry-replaced"),
+        [sourceUtf8, pathUtf8, entryId](peare_writer_handle writer) {
+            return peare_writer_replace_entry_by_id(writer, sourceUtf8.constData(), pathUtf8.constData(), entryId);
+        });
     refreshWriterView(viewState);
 }
 
 void MainWindow::showItemContextMenu(QWidget* view, const QPoint& position,
                                      QTreeWidgetItem* item) {
-    if (view == detailsView_) {
-        item = item ? detailsSourceItem(item) : nullptr;
-        treeView_->setCurrentItem(item ? item : currentDetailsLocation_);
-    }
-    if (!item && view == treeView_) {
+    auto* tree = qobject_cast<QTreeWidget*>(view);
+    if (!tree) return;
+    QScopedValueRollback<bool> metadataOnly(metadataSelection_, true);
+    if (view == detailsView_) item = item ? detailsSourceItem(item) : nullptr;
+    if (!item) {
+        QSignalBlocker treeSignals(treeView_);
+        QSignalBlocker detailsSignals(detailsView_);
         treeView_->clearSelection();
         treeView_->setCurrentItem(nullptr);
+        detailsView_->clearSelection();
+        detailsView_->setCurrentItem(nullptr);
+        updateSelection();
     }
-    if (item && view == treeView_) treeView_->setCurrentItem(item);
+    if (item && !item->isSelected()) treeView_->setCurrentItem(item);
     QMenu menu(this);
-    if (folderMode_) {
+    menu.setObjectName(QStringLiteral("itemContextMenu"));
+    auto addEnabled = [&menu](QAction* action) {
+        if (action && action->isEnabled()) menu.addAction(action);
+    };
+    if (treeView_->selectedItems().size() > 1) {
+        addEnabled(extractToolbarAction_);
+        addEnabled(deleteAction_);
+    } else if (folderMode_) {
         if (item && item->data(0, LocalPathRole).isValid()) {
             QAction* openAction = menu.addAction(localDirectory(item)
                 ? QStringLiteral("Open folder") : QStringLiteral("Open file"));
+            openAction->setObjectName(QStringLiteral("openContextEntryAction"));
+            openAction->setIcon(guiIcon(localDirectory(item) ? GuiIcon::OpenFolder : GuiIcon::OpenFile));
             connect(openAction, &QAction::triggered, this, [this, item] {
                 const QString path = item->data(0, LocalPathRole).toString();
                 if (localDirectory(item)) {
@@ -3475,115 +5393,171 @@ void MainWindow::showItemContextMenu(QWidget* view, const QPoint& position,
                     else if (item->data(0, PendingRole).toBool()) expandContainerItem(item);
                 } else openFilePath(path);
             });
+            addEnabled(previewResourceAction_);
             menu.addSeparator();
         }
-        menu.addAction(newFolderAction_);
-        menu.addAction(newFileAction_);
+        addEnabled(newFolderAction_);
+        addEnabled(newFileAction_);
         QMenu* links = menu.addMenu(QStringLiteral("New link"));
         links->addAction(newSymbolicLinkAction_);
         links->addAction(newJunctionAction_);
         if (item && item->data(0, LocalPathRole).isValid()) {
             menu.addSeparator();
-            menu.addAction(renameAction_);
-            menu.addAction(deleteAction_);
+            addEnabled(renameAction_);
+            addEnabled(deleteAction_);
         }
-    } else if (item && item->data(0, TypeRole).isValid()) {
-        const QString name = item->data(0, NameRole).toString();
-        pearegui::Session* owner = sessionOf(item);
-        pearegui::Resource resource = owner->openResource(
-            item->data(0, FolderIndexRole).toULongLong(),
-            item->data(0, ResourceIndexRole).toULongLong());
-        const auto context = resource.context();
-        const QByteArray payload = context.dataSize > kMaxDecodePreviewBytes
-            ? QByteArray() : resource.payload();
-        const QString ext = pearegui::originalExtension(context.type, payload,
-                                                         context.identifier.isEmpty() ? name
-                                                                                      : context.identifier);
-        QAction* original = menu.addAction(QStringLiteral("Export original (%1)").arg(ext));
-        connect(original, &QAction::triggered, this, [this] { exportSelectedOriginal(); });
-        const QStringList extensions = context.dataSize <= kMaxDecodePreviewBytes
-            ? resource.convertedExtensions(owner) : QStringList();
-        if (!extensions.isEmpty()) {
-            QMenu* converted = menu.addMenu(QStringLiteral("Export converted"));
-            for (const QString& extension : extensions) {
-                QAction* action = converted->addAction(extension);
-                connect(action, &QAction::triggered, this,
-                        [this, extension] { exportSelectedConverted(extension); });
+    } else {
+        addEnabled(extractToolbarAction_);
+        if (item) {
+            addEnabled(previewResourceAction_);
+            addEnabled(exportConvertedAction_);
+        }
+        addEnabled(exportAllAction_);
+        if (currentSession_.isOpen()) {
+            bool separatorNeeded = !menu.isEmpty();
+            for (auto* action : {addFilesAction_, newFolderAction_, newFileAction_, renameAction_, deleteAction_, replaceAction_}) {
+                if (!action->isEnabled()) continue;
+                if (separatorNeeded) { menu.addSeparator(); separatorNeeded = false; }
+                menu.addAction(action);
             }
         }
-        menu.addSeparator();
-        QAction* allLeaves = menu.addAction(QStringLiteral("Export all leaves..."));
-        connect(allLeaves, &QAction::triggered, this, [this] { exportAllResources(); });
     }
-    const bool rootDestination = !item ||
-        item->data(0, TypeRole).toString() == QStringLiteral("DISK_PARTITION");
-    const bool entryDestination = item && !writerEntryPath(item).isEmpty();
-    if (!folderMode_ && (rootDestination || entryDestination)) {
-        peare_writer_update_capabilities capabilities = 0;
-        const QByteArray encoded = currentFilePath_.toUtf8();
-        if (writerProbeApplicable(currentSession_.containerFormat()))
-            peare_writer_get_update_capabilities(encoded.constData(), 0, &capabilities);
-        menu.addSeparator();
-        if (addFilesAction_->isEnabled())
-            menu.addAction(addFilesAction_);
-        if (capabilities & PEARE_WRITER_CAP_CREATE_DIRECTORY)
-            menu.addAction(newFolderAction_);
-        if (capabilities & PEARE_WRITER_CAP_CREATE_EMPTY_FILE)
-            menu.addAction(newFileAction_);
-        if (entryDestination && (capabilities & PEARE_WRITER_CAP_RENAME_ENTRY))
-            menu.addAction(renameAction_);
-        if (entryDestination && (capabilities & PEARE_WRITER_CAP_DELETE_ENTRY))
-            menu.addAction(deleteAction_);
-        if (entryDestination && (capabilities & PEARE_WRITER_CAP_UPDATE_FILE) &&
-            item->data(0, TypeRole).isValid() &&
-            !item->data(0, TypeRole).toString().endsWith(QStringLiteral("_DIR")))
-            menu.addAction(replaceAction_);
-    }
-    if (!menu.isEmpty()) {
-        QTreeWidget* tree = qobject_cast<QTreeWidget*>(view);
-        if (tree) menu.exec(tree->viewport()->mapToGlobal(position));
-    }
+    if (!menu.isEmpty()) menu.exec(tree->viewport()->mapToGlobal(position));
 }
 
-void MainWindow::showSelectedResource() {
+void MainWindow::showListingError(const QString& error) {
+    clearContent();
+    currentPreview_ = {};
+    auto* details = new QLabel(error, contentWidget_);
+    details->setObjectName(QStringLiteral("listingErrorDetails"));
+    details->setTextFormat(Qt::PlainText);
+    details->setWordWrap(true);
+    details->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    details->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    details->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    auto* layout = qobject_cast<QVBoxLayout*>(contentWidget_->layout());
+    layout->addWidget(details);
+    auto* retry = new QPushButton(guiIcon(GuiIcon::Refresh), QStringLiteral("Retry"), contentWidget_);
+    retry->setObjectName(QStringLiteral("retryListingAction"));
+    retry->setToolTip(QStringLiteral("Reload the current source"));
+    connect(retry, &QPushButton::clicked, this, &MainWindow::refreshBrowserSource);
+    layout->addWidget(retry, 0, Qt::AlignLeft);
+    messageLabel_->setText(error.section(QLatin1Char('\n'), 0, 0));
+}
+
+void MainWindow::showSelectedResource(bool forcePreview) {
+    const auto destinationState = qScopeGuard([this] { updateWriterDestinationActions(); });
     const auto items = treeView_->selectedItems();
     if (items.isEmpty()) {
+        clearContent();
+        currentPreview_ = {};
+        messageLabel_->setText(QStringLiteral("No item selected"));
+        renameAction_->setEnabled(false);
+        deleteAction_->setEnabled(false);
+        replaceAction_->setEnabled(false);
+        previewResourceAction_->setEnabled(false);
         exportOriginalAction_->setEnabled(false);
         exportConvertedAction_->setEnabled(false);
+        const QString listingError = detailsMode_ && currentDetailsLocation_
+            ? currentDetailsLocation_->data(0, ExpansionErrorRole).toString() : sourceListingError_;
+        if (folderMode_) {
+            const bool available = listingError.isEmpty();
+            newFolderAction_->setEnabled(available);
+            newFileAction_->setEnabled(available);
+            newSymbolicLinkAction_->setEnabled(available);
+            newJunctionAction_->setEnabled(available);
+        }
+        if (!listingError.isEmpty()) showListingError(listingError);
         return;
     }
+    if (items.size() > 1) {
+        clearContent();
+        currentPreview_ = {};
+        messageLabel_->setText(QStringLiteral("%1 items selected").arg(items.size()));
+        renameAction_->setEnabled(false);
+        deleteAction_->setEnabled(false);
+        replaceAction_->setEnabled(false);
+        exportConvertedAction_->setEnabled(false);
+        bool canExtract = !folderMode_ && currentSession_.isOpen();
+        for (const auto* selected : items)
+            canExtract = canExtract && !selected->data(0, DirectResourceRole).toBool();
+        exportOriginalAction_->setEnabled(canExtract);
+        exportOriginalAction_->setText(QStringLiteral("Extract selected items..."));
+        if (!folderMode_ && currentSession_.isOpen()) {
+            auto* owner = sessionOf(items.first());
+            bool sameTarget = owner == &currentSession_;
+            for (auto* selected : items)
+                sameTarget = sameTarget && sessionOf(selected) == owner && !writerEntryPath(selected).isEmpty();
+            deleteAction_->setEnabled(sameTarget && (sourceWriterCapabilities_ & PEARE_WRITER_CAP_DELETE_ENTRY));
+        }
+        QMap<QString, int> types;
+        for (auto* selected : items) ++types[itemDisplayType(selected)];
+        QStringList counts;
+        for (auto type = types.cbegin(); type != types.cend(); ++type)
+            counts.append(QStringLiteral("%1: %2").arg(type.key().toHtmlEscaped(), QString::number(type.value())));
+        auto* summary = new QLabel(counts.join(QStringLiteral("<br>")), contentWidget_);
+        summary->setObjectName(QStringLiteral("resourceSelectionDetails"));
+        summary->setTextFormat(Qt::RichText);
+        summary->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+        summary->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        qobject_cast<QVBoxLayout*>(contentWidget_->layout())->addWidget(summary);
+        return;
+    }
+    if (forcePreview) showPreviewAction_->setChecked(true);
     QTreeWidgetItem* item = items.first();
+    previewResourceAction_->setEnabled(false);
     clearContent();
     messageLabel_->clear();
     renameAction_->setEnabled(false);
     deleteAction_->setEnabled(false);
     replaceAction_->setEnabled(false);
-    if (folderMode_ && item->data(0, LocalPathRole).isValid()) {
+    const bool localResource = folderMode_ && item->data(0, LocalPathRole).isValid();
+    QByteArray localPayload;
+    if (localResource) {
+        currentPreview_ = {};
         const QString path = item->data(0, LocalPathRole).toString();
         const QFileInfo info(path);
-        if (info.isDir()) {
+        const QString listingError = item->data(0, ExpansionErrorRole).toString();
+        const bool available = info.exists() && listingError.isEmpty() &&
+            (!localDirectory(item) || info.isDir());
+        if (!listingError.isEmpty()) showListingError(listingError);
+        else if (localDirectory(item)) {
             auto* label = new QLabel(
-                QStringLiteral("<b>%1</b><br><br>Folder: %2")
-                    .arg(info.fileName().toHtmlEscaped(), path.toHtmlEscaped()), contentWidget_);
+                QStringLiteral("Type: Folder<br>Path: %1").arg(path.toHtmlEscaped()), contentWidget_);
+            label->setObjectName(QStringLiteral("resourceSelectionDetails"));
             label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            label->setAlignment(Qt::AlignTop | Qt::AlignLeft);
             qobject_cast<QVBoxLayout*>(contentWidget_->layout())->addWidget(label);
+            messageLabel_->setText(QStringLiteral("Folder / %1").arg(info.fileName()));
         } else {
-            showLocalFile(path);
+            showLocalFileMetadata(path);
         }
-        const bool selected = !info.fileName().isEmpty();
-        newFolderAction_->setEnabled(true);
-        newFileAction_->setEnabled(true);
-        newSymbolicLinkAction_->setEnabled(true);
-        newJunctionAction_->setEnabled(true);
+        const bool selected = available && !info.fileName().isEmpty();
+        newFolderAction_->setEnabled(available);
+        newFileAction_->setEnabled(available);
+        newSymbolicLinkAction_->setEnabled(available);
+        newJunctionAction_->setEnabled(available);
         renameAction_->setEnabled(selected);
         deleteAction_->setEnabled(selected);
         exportOriginalAction_->setEnabled(false);
         exportConvertedAction_->setEnabled(false);
-        exportAllAction_->setEnabled(info.isDir());
-        return;
+        exportAllAction_->setEnabled(available && localDirectory(item));
+        if (localDirectory(item) || !available || !forcePreview || !previewResourceAction_->isEnabled()) return;
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            messageLabel_->setText(QStringLiteral("Cannot preview %1: %2").arg(info.fileName(), file.errorString()));
+            return;
+        }
+        localPayload = file.read(qint64(kMaxDecodePreviewBytes) + 1);
+        if (file.error() != QFile::NoError || quint64(localPayload.size()) > kMaxDecodePreviewBytes) {
+            messageLabel_->setText(QStringLiteral("Cannot read preview within the 16 MiB limit: %1").arg(info.fileName()));
+            return;
+        }
+        clearContent();
     }
     if (!item->data(0, TypeRole).isValid()) {
-        exportOriginalAction_->setEnabled(false);
+        exportOriginalAction_->setEnabled(!folderMode_ && currentSession_.isOpen());
+        exportOriginalAction_->setText(QStringLiteral("Extract selected items..."));
         exportConvertedAction_->setEnabled(false);
         if (folderMode_) {
             newFolderAction_->setEnabled(true);
@@ -3594,10 +5568,7 @@ void MainWindow::showSelectedResource() {
             deleteAction_->setEnabled(false);
         } else {
             const QString path = writerEntryPath(item);
-            peare_writer_update_capabilities capabilities = 0;
-            const QByteArray encoded = currentFilePath_.toUtf8();
-            if (writerProbeApplicable(currentSession_.containerFormat()))
-                peare_writer_get_update_capabilities(encoded.constData(), 0, &capabilities);
+            const auto capabilities = sourceWriterCapabilities_;
             newFolderAction_->setEnabled(capabilities & PEARE_WRITER_CAP_CREATE_DIRECTORY);
             newFileAction_->setEnabled(capabilities & PEARE_WRITER_CAP_CREATE_EMPTY_FILE);
             const bool canMutatePath = !path.isEmpty();
@@ -3606,6 +5577,17 @@ void MainWindow::showSelectedResource() {
             deleteAction_->setEnabled(canMutatePath &&
                 (capabilities & PEARE_WRITER_CAP_DELETE_ENTRY));
         }
+        const QString listingError = item->data(0, ExpansionErrorRole).toString();
+        if (!listingError.isEmpty()) showListingError(listingError);
+        else {
+            auto* details = new QLabel(QStringLiteral("Type: Folder<br>Path: %1")
+                .arg(detailsPath(item).toHtmlEscaped()), contentWidget_);
+            details->setObjectName(QStringLiteral("resourceSelectionDetails"));
+            details->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+            details->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            qobject_cast<QVBoxLayout*>(contentWidget_->layout())->addWidget(details);
+            messageLabel_->setText(QStringLiteral("Folder / %1").arg(item->text(0)));
+        }
         return;
     }
     const QString type = item->data(0, TypeRole).toString(),
@@ -3613,10 +5595,7 @@ void MainWindow::showSelectedResource() {
     const bool directResource = item->data(0, DirectResourceRole).toBool();
     const bool directCollection = item->data(0, DirectCollectionRole).toBool();
     if (!folderMode_ && !directResource) {
-        const QByteArray encoded = currentFilePath_.toUtf8();
-        peare_writer_update_capabilities capabilities = 0;
-        if (writerProbeApplicable(currentSession_.containerFormat()))
-            peare_writer_get_update_capabilities(encoded.constData(), 0, &capabilities);
+        const auto capabilities = sourceWriterCapabilities_;
         newFolderAction_->setEnabled(capabilities & PEARE_WRITER_CAP_CREATE_DIRECTORY);
         newFileAction_->setEnabled(capabilities & PEARE_WRITER_CAP_CREATE_EMPTY_FILE);
         const bool canMutatePath = !writerEntryPath(item).isEmpty();
@@ -3628,12 +5607,47 @@ void MainWindow::showSelectedResource() {
             (capabilities & PEARE_WRITER_CAP_UPDATE_FILE) &&
             !type.endsWith(QStringLiteral("_DIR")));
     }
+    if (!folderMode_ && (item->data(0, PendingRole).toBool() ||
+                        !item->data(0, ExpansionErrorRole).toString().isEmpty())) {
+        const QString type = item->data(0, TypeRole).toString();
+        const QString name = item->data(0, NameRole).toString();
+        const QString extension = pearegui::originalExtension(type, {}, name);
+        const QString expansionError = item->data(0, ExpansionErrorRole).toString();
+        if (!expansionError.isEmpty()) showListingError(expansionError);
+        else {
+            auto* details = new QLabel(
+                QStringLiteral("Type: Nested container<br>Size: %1 bytes")
+                    .arg(QString::number(item->data(0, SizeRole).toULongLong())), contentWidget_);
+            details->setObjectName(QStringLiteral("resourceSelectionDetails"));
+            details->setProperty("previewDeferred", true);
+            details->setProperty("expansionError", expansionError);
+            details->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            details->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+            qobject_cast<QVBoxLayout*>(contentWidget_->layout())->addWidget(details);
+            contentArea_->setWidget(contentWidget_);
+        }
+        messageLabel_->setText(expansionError.isEmpty() ? QStringLiteral("Nested container / %1").arg(name)
+            : expansionError.section(QLatin1Char('\n'), 0, 0));
+        previewResourceAction_->setEnabled(false);
+        exportOriginalAction_->setText(QStringLiteral("Extract original (%1)").arg(extension));
+        exportOriginalAction_->setEnabled(true);
+        exportConvertedMenu_->clear();
+        directConvertedExtension_.clear();
+        exportConvertedAction_->setMenu(nullptr);
+        exportConvertedAction_->setText(QStringLiteral("Export converted"));
+        exportConvertedAction_->setEnabled(false);
+        return;
+    }
     const size_t folder = item->data(0, FolderIndexRole).toULongLong(),
                  index = item->data(0, ResourceIndexRole).toULongLong();
     auto* layout = qobject_cast<QVBoxLayout*>(contentWidget_->layout());
-    pearegui::Session* itemSession = sessionOf(item);
+    pearegui::Session* itemSession = localResource ? nullptr : sessionOf(item);
     const int directPayloadIndex = item->data(0, DirectPayloadIndexRole).toInt();
-    pearegui::Resource resource = directResource && directPayloadIndex >= 0 &&
+    pearegui::Resource resource = localResource
+        ? pearegui::Resource(localPayload, pearegui::ResourceContext{
+              PEARE_CONTAINER_UNKNOWN, PEARE_PLATFORM_UNKNOWN, item->data(0, LocalPathRole).toString(),
+              {}, name, {}, 0, 0, quint64(localPayload.size()), false})
+        : directResource && directPayloadIndex >= 0 &&
                                          directPayloadIndex < directResourcePayloads_.size()
         ? pearegui::Resource(directResourcePayloads_.at(directPayloadIndex), pearegui::ResourceContext{
               PEARE_CONTAINER_UNKNOWN, PEARE_PLATFORM_UNKNOWN, currentFilePath_, directResourceType_,
@@ -3643,7 +5657,19 @@ void MainWindow::showSelectedResource() {
     const bool valid = resource.isValid();
     const pearegui::ResourceContext selectedContext =
         valid ? resource.context() : pearegui::ResourceContext{};
-    if (valid && !directResource && !directCollection && item->childCount() == 0) {
+    const bool tooLargeToDecode = valid && selectedContext.dataSize > kMaxDecodePreviewBytes;
+    const bool fileEntry = localResource || isFileEntryType(type);
+    const bool directoryEntry = isDirectoryEntryType(type);
+    const bool metadataOnly = directoryEntry || ((fileEntry || metadataSelection_) && !forcePreview);
+    const bool navigationContainer = directCollection ||
+        (valid && (selectedContext.isContainer || item->data(0, PendingRole).toBool()));
+    const QString selectedExtension = QFileInfo(name).suffix().toLower();
+    const bool fontCollectionCandidate = selectedContext.type == QStringLiteral("RT_FONT") ||
+        selectedExtension == QStringLiteral("ttc") ||
+        selectedExtension == QStringLiteral("otc");
+    if (valid && !navigationContainer && !metadataOnly && !tooLargeToDecode &&
+        fontCollectionCandidate && !directResource &&
+        !directCollection && item->childCount() == 0) {
         const QVector<QByteArray> faces = pearegui::fontCollectionFaces(resource);
         if (faces.size() > 1) {
             const int start = directResourcePayloads_.size();
@@ -3661,31 +5687,50 @@ void MainWindow::showSelectedResource() {
             item->setExpanded(true);
         }
     }
-    const QString displayedType = valid && item->childCount() > 0 &&
-                                          selectedContext.containerFormat != PEARE_CONTAINER_UNKNOWN
-                                      ? pearegui::containerName(selectedContext.containerFormat)
-                                      : type;
-    const bool navigationContainer = directCollection ||
-        (valid && (selectedContext.isContainer || item->data(0, PendingRole).toBool()));
-    // Do not decode lazy container payloads on selection.
-    // Some optical tracks map to the full image and would block the GUI thread.
-    const bool tooLargeToDecode = valid && selectedContext.dataSize > kMaxDecodePreviewBytes;
+    const QString displayedType = itemDisplayType(item);
+    previewResourceAction_->setEnabled((fileEntry || metadataSelection_) && !directoryEntry &&
+        !navigationContainer && !tooLargeToDecode);
+    // File entries stay metadata-only until Preview is explicitly requested.
     pearegui::Preview preview;
     if (navigationContainer) {
         preview = {};
     } else if (tooLargeToDecode) {
         preview.text = QStringLiteral("Preview disabled for resources larger than 16 MiB.");
+    } else if (metadataOnly) {
+        preview = {};
     } else {
         preview = pearegui::decode(resource, itemSession);
+    }
+    if (localResource && preview.error.isEmpty() && preview.images.isEmpty()) {
+        QBuffer input(&localPayload);
+        input.open(QIODevice::ReadOnly);
+        QImageReader reader(&input);
+        reader.setAutoTransform(true);
+        if (reader.canRead()) {
+            const QImage image = reader.read();
+            if (image.isNull()) preview.error = reader.errorString();
+            else {
+                preview.images.push_back(image);
+                QByteArray png;
+                QBuffer output(&png);
+                output.open(QIODevice::WriteOnly);
+                if (image.save(&output, "PNG")) preview.pngs.push_back(png);
+            }
+        }
+    }
+    if (localResource && preview.error.isEmpty() && preview.images.isEmpty() && preview.text.isEmpty() &&
+        quint64(localPayload.size()) <= kMaxHexPreviewBytes && !localPayload.contains('\0')) {
+        const QString text = QString::fromUtf8(localPayload);
+        if (text.toUtf8() == localPayload) preview.text = text;
     }
     quint64 fontGlyphCount = 0;
     pearegui::FontCodepoints fontMappings;
     QString effectiveResourceType = type;
-    bool isFontResource = valid && !navigationContainer && !tooLargeToDecode &&
+    bool isFontResource = valid && !metadataOnly && !navigationContainer && !tooLargeToDecode &&
                           pearegui::getUnsigned(resource, PEARE_INFO_FONT_GLYPH_COUNT,
                                                 &fontGlyphCount, effectiveResourceType) &&
                           fontGlyphCount > 0;
-    if (!isFontResource && valid && !navigationContainer && !tooLargeToDecode &&
+    if (!isFontResource && valid && !metadataOnly && !navigationContainer && !tooLargeToDecode &&
         !effectiveResourceType.isEmpty()) {
         // Retry without a declared type so get_info() can classify raw payloads.
         isFontResource =
@@ -3782,7 +5827,7 @@ void MainWindow::showSelectedResource() {
             }
         }
     }
-    if (valid && type == QStringLiteral("PE_MODULE") && !tooLargeToDecode) {
+    if (valid && !metadataOnly && type == QStringLiteral("PE_MODULE") && !tooLargeToDecode) {
         const auto context = resource.context();
         preview.error.clear();
         preview.rawDump = false;
@@ -3795,7 +5840,7 @@ void MainWindow::showSelectedResource() {
                 "layout.\nExport converted rebuilds a standard PE file layout.")
                 .arg(context.identifier)
                 .arg(resource.payload().size());
-    } else if (valid &&
+    } else if (valid && !metadataOnly &&
                (!preview.error.isEmpty() || (preview.images.isEmpty() && preview.text.isEmpty()))) {
         preview.images.clear();
         preview.pngs.clear();
@@ -3816,56 +5861,160 @@ void MainWindow::showSelectedResource() {
         }
     }
     currentPreview_ = preview;
-    if (!preview.images.isEmpty()) contentArea_->setWidgetResizable(false);
     const bool isFontPreview = isFontResource && preview.images.size() >= 4;
-    for (int i = 0; i < preview.images.size(); ++i) {
-        if (isFontPreview && i < 4) {
-            auto* scaleLabel = new QLabel(QStringLiteral("%1x").arg(i + 1), contentWidget_);
-            scaleLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-            QFont labelFont = scaleLabel->font();
-            labelFont.setBold(true);
-            scaleLabel->setFont(labelFont);
-            layout->addWidget(scaleLabel, 0, Qt::AlignLeft);
+    const bool isIconGroup = type == QStringLiteral("RT_GROUP_ICON");
+    const bool interactiveImage = !isIconGroup && !isFontResource && !preview.images.isEmpty();
+    QTabWidget* imageTabs = nullptr;
+    QWidget* glyphMapHost = contentWidget_;
+    QVBoxLayout* glyphMapLayout = layout;
+    if (!preview.images.isEmpty())
+        contentArea_->setWidgetResizable(isIconGroup || interactiveImage);
+    if (isIconGroup && !preview.images.isEmpty()) {
+        auto* heading = new QLabel(QStringLiteral("Icon images (%1)").arg(preview.images.size()),
+                                   contentWidget_);
+        QFont headingFont = heading->font();
+        headingFont.setBold(true);
+        heading->setFont(headingFont);
+        layout->addWidget(heading);
+
+        auto* gridHost = new QWidget(contentWidget_);
+        auto* grid = new QGridLayout(gridHost);
+        grid->setContentsMargins(0, 0, 0, 0);
+        grid->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+        grid->setHorizontalSpacing(10);
+        grid->setVerticalSpacing(10);
+        const int columns = qMax(1, (contentArea_->viewport()->width() - 24) / 184);
+        for (int i = 0; i < preview.images.size(); ++i) {
+            const QImage& source = preview.images.at(i);
+            const Qt::TransformationMode mode = source.width() <= 64 && source.height() <= 64
+                ? Qt::FastTransformation : Qt::SmoothTransformation;
+            const QImage displayImage = source.scaled(144, 144, Qt::KeepAspectRatio, mode);
+            auto* tile = new QWidget(gridHost);
+            tile->setObjectName(QStringLiteral("iconImageTile"));
+            tile->setStyleSheet(QStringLiteral(
+                "QWidget#iconImageTile { background: #f7f9f9; border: 1px solid #dfe6e7; "
+                "border-radius: 4px; }"));
+            tile->setFixedSize(174, 194);
+            auto* tileLayout = new QVBoxLayout(tile);
+            tileLayout->setContentsMargins(8, 8, 8, 8);
+            tileLayout->setSpacing(6);
+            auto* picture = new QToolButton(tile);
+            picture->setObjectName(QStringLiteral("previewImageButton"));
+            picture->setAutoRaise(true);
+            picture->setProperty("previewImageSize", source.size());
+            picture->setToolTip(QStringLiteral("Inspect image"));
+            picture->setFixedSize(156, 144);
+            picture->setIcon(QIcon(QPixmap::fromImage(displayImage)));
+            picture->setIconSize(displayImage.size());
+            connect(picture, &QToolButton::clicked, this, [this, source] {
+                QDialog dialog(this);
+                dialog.setObjectName(QStringLiteral("imageInspectorDialog"));
+                dialog.setWindowTitle(QStringLiteral("Image - %1 x %2 px").arg(source.width()).arg(source.height()));
+                dialog.resize(760, 560);
+                auto* body = new QVBoxLayout(&dialog);
+                body->addWidget(new ImagePreviewWidget(source, &dialog), 1);
+                auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+                connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+                body->addWidget(buttons);
+                dialog.exec();
+            });
+            tileLayout->addWidget(picture, 1);
+            auto* caption = new QLabel(
+                QStringLiteral("%1 x %2 px").arg(source.width()).arg(source.height()), tile);
+            caption->setAlignment(Qt::AlignCenter);
+            caption->setMinimumHeight(24);
+            caption->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            tileLayout->addWidget(caption);
+            grid->addWidget(tile, i / columns, i % columns, Qt::AlignTop | Qt::AlignLeft);
         }
-        auto* picture = new QLabel(contentWidget_);
-        picture->setAlignment(Qt::AlignTop | Qt::AlignLeft);
-        picture->setPixmap(QPixmap::fromImage(preview.images[i]));
-        picture->setFixedSize(preview.images[i].size());
-        picture->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        layout->addWidget(picture, 0, Qt::AlignTop | Qt::AlignLeft);
+        layout->addWidget(gridHost);
+    } else if (interactiveImage) {
+        layout->setAlignment(Qt::Alignment());
+        auto* imageView = new ImagePreviewWidget(preview.images, contentWidget_);
+        if (!preview.text.isEmpty()) {
+            imageTabs = new QTabWidget(contentWidget_);
+            imageTabs->setObjectName(QStringLiteral("imagePreviewTabs"));
+            imageTabs->setDocumentMode(true);
+            imageTabs->addTab(imageView, QStringLiteral("Image"));
+            layout->addWidget(imageTabs, 1);
+        } else layout->addWidget(imageView, 1);
+        contentArea_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        contentArea_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    } else if (isFontPreview) {
+        layout->setAlignment(Qt::Alignment());
+        imageTabs = new QTabWidget(contentWidget_);
+        imageTabs->setObjectName(QStringLiteral("fontPreviewTabs"));
+        imageTabs->setDocumentMode(true);
+        imageTabs->addTab(new ImagePreviewWidget(preview.images, imageTabs, true), QStringLiteral("Text sample"));
+        auto* glyphArea = new QScrollArea(imageTabs);
+        glyphArea->setFrameShape(QFrame::NoFrame);
+        glyphArea->setWidgetResizable(true);
+        glyphMapHost = new QWidget(glyphArea);
+        glyphMapLayout = new QVBoxLayout(glyphMapHost);
+        glyphMapLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+        glyphArea->setWidget(glyphMapHost);
+        imageTabs->addTab(glyphArea, QStringLiteral("Glyph map"));
+        connect(imageTabs, &QTabWidget::currentChanged, this, [this](int index) {
+            if (index == 1) QTimer::singleShot(0, this, [this] { showFontGlyphMapPage(); });
+        });
+        layout->addWidget(imageTabs, 1);
+        contentArea_->setWidgetResizable(true);
+        contentArea_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        contentArea_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    } else {
+        for (int i = 0; i < preview.images.size(); ++i) {
+            if (isFontPreview && i < 4) {
+                auto* scaleLabel = new QLabel(QStringLiteral("%1x").arg(i + 1), contentWidget_);
+                scaleLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+                QFont labelFont = scaleLabel->font();
+                labelFont.setBold(true);
+                scaleLabel->setFont(labelFont);
+                layout->addWidget(scaleLabel, 0, Qt::AlignLeft);
+            }
+            auto* picture = new QLabel(contentWidget_);
+            picture->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+            picture->setPixmap(QPixmap::fromImage(preview.images[i]));
+            picture->setFixedSize(preview.images[i].size());
+            picture->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            layout->addWidget(picture, 0, Qt::AlignTop | Qt::AlignLeft);
+        }
     }
     if (isFontResource && !fontGlyphMapValues_.isEmpty()) {
-        fontGlyphMapLabel_ = new QLabel(contentWidget_);
+        fontGlyphMapLabel_ = new QLabel(glyphMapHost);
         fontGlyphMapLabel_->setObjectName(QStringLiteral("fontGlyphMapLabel"));
         fontGlyphMapLabel_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         QFont labelFont = fontGlyphMapLabel_->font();
         labelFont.setBold(true);
         fontGlyphMapLabel_->setFont(labelFont);
-        layout->addWidget(fontGlyphMapLabel_, 0, Qt::AlignLeft);
+        glyphMapLayout->addWidget(fontGlyphMapLabel_, 0, Qt::AlignLeft);
 
-        auto* pageControls = new QWidget(contentWidget_);
+        auto* pageControls = new QWidget(glyphMapHost);
         auto* pageLayout = new QHBoxLayout(pageControls);
         pageLayout->setContentsMargins(0, 0, 0, 0);
         pageLayout->setSpacing(6);
         fontGlyphMapPreviousButton_ = new QToolButton(pageControls);
         fontGlyphMapPreviousButton_->setObjectName(QStringLiteral("fontGlyphMapPreviousButton"));
-        fontGlyphMapPreviousButton_->setText(QStringLiteral("Previous"));
+        fontGlyphMapPreviousButton_->setIcon(pearegui::guiIcon(pearegui::GuiIcon::Back));
+        fontGlyphMapPreviousButton_->setIconSize(QSize(22, 22));
+        fontGlyphMapPreviousButton_->setFixedSize(28, 28);
         fontGlyphMapPreviousButton_->setToolTip(QStringLiteral("Show the previous glyph page"));
         fontGlyphMapPreviousButton_->setEnabled(false);
         fontGlyphMapNextButton_ = new QToolButton(pageControls);
         fontGlyphMapNextButton_->setObjectName(QStringLiteral("fontGlyphMapNextButton"));
-        fontGlyphMapNextButton_->setText(QStringLiteral("Next"));
+        fontGlyphMapNextButton_->setIcon(pearegui::guiIcon(pearegui::GuiIcon::Forward));
+        fontGlyphMapNextButton_->setIconSize(QSize(22, 22));
+        fontGlyphMapNextButton_->setFixedSize(28, 28);
         fontGlyphMapNextButton_->setToolTip(QStringLiteral("Show the next glyph page"));
         pageLayout->addWidget(fontGlyphMapPreviousButton_);
         pageLayout->addWidget(fontGlyphMapNextButton_);
         pageLayout->addStretch(1);
-        layout->addWidget(pageControls);
+        glyphMapLayout->addWidget(pageControls);
 
-        fontGlyphMapImageLabel_ = new QLabel(contentWidget_);
+        fontGlyphMapImageLabel_ = new QLabel(glyphMapHost);
         fontGlyphMapImageLabel_->setObjectName(QStringLiteral("fontGlyphMapImage"));
         fontGlyphMapImageLabel_->setAlignment(Qt::AlignTop | Qt::AlignLeft);
         fontGlyphMapImageLabel_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        layout->addWidget(fontGlyphMapImageLabel_, 0, Qt::AlignTop | Qt::AlignLeft);
+        glyphMapLayout->addWidget(fontGlyphMapImageLabel_, 0, Qt::AlignTop | Qt::AlignLeft);
         connect(fontGlyphMapPreviousButton_, &QToolButton::clicked, this, [this] {
             if (fontGlyphMapPage_ <= 0) return;
             --fontGlyphMapPage_;
@@ -3887,14 +6036,18 @@ void MainWindow::showSelectedResource() {
         text->setFrameShape(QFrame::NoFrame);
         if (preview.rawDump) text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
         text->setPlainText(preview.text);
-        if (preview.images.isEmpty()) {
+        if (imageTabs) {
+            text->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+            imageTabs->addTab(text, QStringLiteral("Metadata"));
+        } else if (preview.images.isEmpty()) {
             contentArea_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
             contentArea_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
             text->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
             layout->addWidget(text, 1);
         } else {
-            text->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            text->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
             text->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            text->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             text->setFixedHeight(qMax(1, preview.text.count(QLatin1Char('\n')) + 1) *
                                      text->fontMetrics().lineSpacing() +
                                  16);
@@ -3903,33 +6056,39 @@ void MainWindow::showSelectedResource() {
     }
     if (preview.images.isEmpty() && preview.text.isEmpty()) {
         auto* label = new QLabel(contentWidget_);
+        label->setObjectName(QStringLiteral("resourceSelectionDetails"));
+        label->setProperty("previewDeferred", metadataOnly);
         label->setTextInteractionFlags(Qt::TextSelectableByMouse);
         label->setAlignment(Qt::AlignTop | Qt::AlignLeft);
         const QString language = item->data(0, LanguageRole).toString();
-        QString details = QStringLiteral("<b>%1 / %2</b><br><br>")
-                              .arg(displayedType.toHtmlEscaped(), name.toHtmlEscaped());
+        QString details = QStringLiteral("Type: %1").arg(displayedType.toHtmlEscaped());
+        if (directoryEntry) details += QStringLiteral("<br>Path: %1").arg(detailsPath(item).toHtmlEscaped());
+        else details += QStringLiteral("<br>Size: %1 bytes").arg(QString::number(item->data(0, SizeRole).toULongLong()));
         if (hasVisibleLanguage(language))
-            details += QStringLiteral("Language: %1<br>").arg(language.toHtmlEscaped());
-        details += QStringLiteral("Data address: 0x%1<br>Size: %2 bytes<br>Code page: %3")
-                       .arg(QString::number(item->data(0, OffsetRole).toULongLong(), 16).toUpper(),
-                            QString::number(item->data(0, SizeRole).toULongLong()),
-                            QString::number(item->data(0, CodePageRole).toUInt()));
+            details += QStringLiteral("<br>Language: %1").arg(language.toHtmlEscaped());
+        if (!fileEntry && !directoryEntry && !navigationContainer)
+            details += QStringLiteral("<br>Data address: 0x%1<br>Code page: %2")
+                .arg(QString::number(item->data(0, OffsetRole).toULongLong(), 16).toUpper(),
+                     QString::number(item->data(0, CodePageRole).toUInt()));
         label->setText(details);
         layout->addWidget(label);
     }
     if (!preview.images.isEmpty()) {
-        contentWidget_->adjustSize();
+        if (isIconGroup || interactiveImage || isFontPreview)
+            contentWidget_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        else
+            contentWidget_->adjustSize();
         contentArea_->setWidget(contentWidget_);
     }
     if (valid) {
-        const QString ext = pearegui::originalExtension(
-            type, navigationContainer || tooLargeToDecode ? QByteArray{} : resource.payload(), name);
-        exportOriginalAction_->setText(QStringLiteral("Export original (%1)").arg(ext));
+        const QString ext = pearegui::originalExtension(type, {}, name);
+        exportOriginalAction_->setText(QStringLiteral("Extract original (%1)").arg(ext));
         exportOriginalAction_->setEnabled(true);
     }
     exportConvertedMenu_->clear();
     directConvertedExtension_.clear();
-    QStringList extensions = valid ? resource.convertedExtensions(itemSession) : QStringList();
+    QStringList extensions = valid && !navigationContainer && !metadataOnly && !tooLargeToDecode
+        ? resource.convertedExtensions(itemSession) : QStringList();
     if (!preview.pngs.isEmpty()) extensions << QStringLiteral(".png");
     if (!preview.texts.isEmpty()) extensions << QStringLiteral(".txt");
     extensions.removeDuplicates();
@@ -3960,51 +6119,1876 @@ void MainWindow::showSelectedResource() {
         deleteAction_->setEnabled(false);
         replaceAction_->setEnabled(false);
         exportOriginalAction_->setEnabled(false);
-        exportConvertedAction_->setEnabled(false);
+        exportConvertedAction_->setEnabled(!extensions.isEmpty());
         exportAllAction_->setEnabled(false);
-        resourceMenu_->setEnabled(false);
+        resourceMenu_->setEnabled(!extensions.isEmpty());
+    }
+    if (localResource) {
+        exportOriginalAction_->setEnabled(false);
+        exportAllAction_->setEnabled(false);
+        resourceMenu_->setEnabled(previewResourceAction_->isEnabled() || !extensions.isEmpty());
     }
 }
 
-void MainWindow::exportSelectedOriginal() {
-    const auto items = treeView_->selectedItems();
-    if (items.isEmpty() || !items.first()->data(0, TypeRole).isValid()) return;
-    const size_t folder = items.first()->data(0, FolderIndexRole).toULongLong(),
-                 index = items.first()->data(0, ResourceIndexRole).toULongLong();
-    pearegui::Resource resource = sessionOf(items.first())->openResource(folder, index);
-    if (!resource.isValid()) return;
-    const pearegui::ResourceContext context = resource.context();
-    const QByteArray payload = resource.payload();
-    const QString ext = pearegui::originalExtension(context.type, payload, context.identifier);
-    QString base = pearegui::sanitizeFileName(QFileInfo(currentFilePath_).completeBaseName() +
-                                              QStringLiteral("_") + context.type +
-                                              QStringLiteral("_") + context.identifier);
-    if (QFileInfo(context.identifier).suffix().isEmpty()) base += ext;
-    const QString path = QFileDialog::getSaveFileName(
-        this, QStringLiteral("Export original resource"), QDir::home().filePath(base),
-        QStringLiteral("Resource (*%1);;All files (*.*)").arg(ext));
-    if (path.isEmpty()) return;
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(payload) != payload.size()) {
-        QMessageBox::warning(this, QStringLiteral("Export resource"),
-                             QStringLiteral("Cannot write resource to %1").arg(path));
+void MainWindow::testCurrentArchive() {
+    if (!currentSession_.isOpen() || archiveTestActive_ || extractionActive_) return;
+    QScopedValueRollback<bool> active(archiveTestActive_, true);
+    const QString sourcePath = currentFilePath_;
+    OpenCredentials credentials;
+    credentials.password = currentSession_.password();
+    credentials.tibxPrivateKey = currentSession_.tibxPrivateKey();
+    credentials.tibxKeyPassphrase = currentSession_.tibxKeyPassphrase();
+    QProgressDialog progress(QStringLiteral("Testing archive contents"),
+                             QStringLiteral("Cancel"), 0, 0, this);
+    progress.setObjectName(QStringLiteral("archiveTestProgress"));
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setAutoClose(false);
+    progress.setAutoReset(false);
+    QEventLoop loop;
+    size_t completed = 0;
+    quint64 testedBytes = 0;
+    bool cancelled = false;
+    QString testError;
+    setProperty("archiveTestUsesWorker", false);
+    setProperty("archiveTestInteractivePriority", false);
+    auto* worker = QThread::create([&] {
+        auto interrupted = [&] {
+            if (QThread::currentThread()->isInterruptionRequested()) cancelled = true;
+            return cancelled;
+        };
+        auto require = [&](peare_status status, const QString& operation) {
+            if (status == PEARE_STATUS_OK) return true;
+            testError = operation + QStringLiteral(": ") + pearegui::statusText(status);
+            return false;
+        };
+        try {
+            const bool separateThread = QThread::currentThread() != qApp->thread();
+            const bool interactivePriority = QThread::currentThread()->priority() == QThread::NormalPriority;
+            QMetaObject::invokeMethod(this, [this, separateThread, interactivePriority] {
+                setProperty("archiveTestUsesWorker", separateThread);
+                setProperty("archiveTestInteractivePriority", interactivePriority);
+            }, Qt::QueuedConnection);
+            peare_opener_handle opener = nullptr;
+            const auto cleanup = qScopeGuard([&] { if (opener) peare_opener_destroy(opener); });
+            if (interrupted() || !require(peare_opener_create(&opener), QStringLiteral("Create test session"))) return;
+            QByteArray password = credentials.password.toUtf8();
+            const peare_status passwordStatus = peare_opener_set_password(opener,
+                credentials.password.isNull() ? nullptr : password.constData());
+            password.fill(0);
+            if (!require(passwordStatus, QStringLiteral("Set password")) ||
+                !require(peare_opener_set_tibx_private_key(opener,
+                    reinterpret_cast<const uint8_t*>(credentials.tibxPrivateKey.constData()),
+                    size_t(credentials.tibxPrivateKey.size())), QStringLiteral("Set private key")) ||
+                !require(peare_opener_set_tibx_key_passphrase(opener,
+                    credentials.tibxKeyPassphrase.toUtf8().constData()), QStringLiteral("Set key passphrase")) ||
+                interrupted() || !require(peare_opener_open_file(opener, sourcePath.toUtf8().constData()), sourcePath)) return;
+            size_t folders = 0, total = 0;
+            if (!require(peare_opener_get_folder_count(opener, &folders), QStringLiteral("List folders"))) return;
+            for (size_t folder = 0; folder < folders; ++folder) {
+                size_t count = 0;
+                if (interrupted() || !require(peare_opener_get_resource_count(opener, folder, &count), QStringLiteral("List resources"))) return;
+                if (count > std::numeric_limits<size_t>::max() - total) {
+                    testError = QStringLiteral("Resource count exceeds the supported range");
+                    return;
+                }
+                total += count;
+            }
+            QElapsedTimer updates;
+            updates.start();
+            auto publish = [&](const QString& text) {
+                const int maximum = int(std::min(total, size_t(std::numeric_limits<int>::max())));
+                const int value = int(std::min(completed, size_t(maximum)));
+                QMetaObject::invokeMethod(&progress, [&progress, text, maximum, value] {
+                    if (progress.wasCanceled()) return;
+                    progress.setLabelText(text);
+                    progress.setRange(0, qMax(1, maximum));
+                    progress.setValue(value);
+                }, Qt::QueuedConnection);
+                updates.restart();
+            };
+            publish(QStringLiteral("Testing archive contents"));
+            QByteArray buffer(1024 * 1024, '\0');
+            for (size_t folder = 0; folder < folders; ++folder) {
+                size_t count = 0;
+                if (interrupted() || !require(peare_opener_get_resource_count(opener, folder, &count), QStringLiteral("List resources"))) return;
+                for (size_t index = 0; index < count; ++index) {
+                    if (interrupted()) return;
+                    peare_resource_handle handle = nullptr;
+                    if (!require(peare_opener_open_resource_at(opener, folder, index, &handle),
+                                 QStringLiteral("Open resource %1").arg(index + 1))) return;
+                    pearegui::Resource resource(handle);
+                    peare_status status = PEARE_STATUS_OK;
+                    const auto context = resource.context(&status);
+                    const QString name = context.identifier.isEmpty()
+                        ? QStringLiteral("resource %1").arg(index + 1) : context.identifier;
+                    if (!require(status, name)) return;
+                    quint64 offset = 0;
+                    if (!isDirectoryEntryType(context.type)) {
+                        size_t read = 0;
+                        if (!require(resource.read(0, nullptr, 0, &read), name)) return;
+                        while (offset < context.dataSize) {
+                            if (interrupted()) return;
+                            const size_t capacity = size_t(qMin<quint64>(quint64(buffer.size()), context.dataSize - offset));
+                            status = resource.read(offset, buffer.data(), capacity, &read);
+                            if (!require(status, QStringLiteral("%1 at byte %2").arg(name, QString::number(offset)))) return;
+                            if (!read || read > capacity) {
+                                testError = QStringLiteral("%1 at byte %2: invalid read length").arg(name, QString::number(offset));
+                                return;
+                            }
+                            offset += read;
+                            testedBytes += read;
+                            if (updates.elapsed() >= 100)
+                                publish(QStringLiteral("Testing %1 (%2 bytes read)").arg(name, QString::number(offset)));
+                        }
+                    }
+                    ++completed;
+                    if (updates.elapsed() >= 100) publish(QStringLiteral("Tested %1").arg(name));
+                }
+            }
+            interrupted();
+        } catch (const std::exception& failure) {
+            testError = QString::fromLocal8Bit(failure.what());
+        } catch (...) {
+            testError = QStringLiteral("Unexpected archive test failure");
+        }
+    });
+    connect(worker, &QThread::finished, &loop, &QEventLoop::quit);
+    const auto cancellation = connect(&progress, &QProgressDialog::canceled, this, [&] {
+        worker->requestInterruption();
+        progress.setLabelText(QStringLiteral("Stopping after the current read or container operation..."));
+        progress.setCancelButton(nullptr);
+        progress.show();
+    });
+    progress.show();
+    worker->start(QThread::NormalPriority);
+    loop.exec();
+    worker->wait();
+    disconnect(cancellation);
+    progress.close();
+    delete worker;
+    setProperty("archiveTestResources", double(completed));
+    setProperty("archiveTestBytes", double(testedBytes));
+    if (cancelled) {
+        messageLabel_->setText(QStringLiteral("Archive test canceled: %1 resources checked").arg(completed));
+        statusBar()->showMessage(QStringLiteral("Archive test canceled"), 5000);
         return;
     }
-    messageLabel_->setText(QStringLiteral("Exported original resource: %1").arg(path));
+    if (!testError.isEmpty()) {
+        messageLabel_->setText(QStringLiteral("Archive test failed: %1").arg(testError));
+        QMessageBox::warning(this, QStringLiteral("Archive test failed"), testError);
+        return;
+    }
+    messageLabel_->setText(QStringLiteral("Archive test passed: %1 resources")
+                                .arg(QString::number(completed)));
+    statusBar()->showMessage(QStringLiteral("Archive test passed"), 8000);
+}
+
+QStringList MainWindow::sourceFilesForOutput(QString* error) const {
+    error->clear();
+    QStringList paths;
+    if (!folderMode_ && !currentFilePath_.isEmpty()) paths.append(currentFilePath_);
+    if (folderMode_) {
+        for (auto* item : treeView_->selectedItems()) {
+            const QString path = item->data(0, LocalPathRole).toString();
+            if (!path.isEmpty() && !localDirectory(item)) paths.append(path);
+        }
+    }
+    const auto append = [&](const pearegui::Session& session) {
+        if (!session.isOpen()) return;
+        peare_status status = PEARE_STATUS_OK;
+        paths.append(session.sourceFiles(&status));
+        if (status != PEARE_STATUS_OK) *error = pearegui::statusText(status);
+    };
+    append(currentSession_);
+    for (const auto& child : childSessions_) append(*child);
+    paths.removeDuplicates();
+    return paths;
+}
+
+bool MainWindow::canWriteExportPath(const QString& path, QString* error) const {
+    const auto sources = sourceFilesForOutput(error);
+    if (!error->isEmpty()) return false;
+    if (path.isEmpty() || path.contains(QChar(0)) || QString::fromUtf8(path.toUtf8()) != path) {
+        *error = QStringLiteral("The export path is empty or contains an unsupported character.");
+        return false;
+    }
+    const QString key = pearegui::fileIdentityKey(path);
+    for (const QString& source : sources) {
+        if (key == pearegui::fileIdentityKey(source)) {
+            *error = QStringLiteral("Output would replace a source file.");
+            return false;
+        }
+    }
+    QFileInfo parent(path);
+    if (parent.isDir()) { *error = QStringLiteral("The export path is a folder."); return false; }
+    for (;;) {
+        if (parent.isSymLink() || parent.isJunction()) { *error = QStringLiteral("The export path contains a link."); return false; }
+        const QString next = parent.absolutePath();
+        if (next == parent.absoluteFilePath()) break;
+        parent.setFile(next);
+    }
+    return true;
+}
+
+bool MainWindow::writeConvertedToPath(const QByteArray& bytes, const QString& path, QString* error) const {
+    if (!canWriteExportPath(path, error)) return false;
+    QSaveFile output(path);
+    if (!output.open(QIODevice::WriteOnly) || output.write(bytes) != bytes.size()) {
+        *error = output.errorString();
+        return false;
+    }
+    if (!canWriteExportPath(path, error)) { output.cancelWriting(); return false; }
+    if (!output.commit()) { *error = output.errorString(); return false; }
+    return true;
+}
+
+bool MainWindow::writeResourceToPath(const pearegui::Resource& resource,
+                                     const QString& path,
+                                     QProgressDialog* progress,
+                                     QString* error) {
+    if (!canWriteExportPath(path, error)) return false;
+    return writeResourceFile(resource, path, [progress](const QString& name, quint64 offset, quint64 total) {
+        if (!progress) return true;
+        if (progress->wasCanceled()) return false;
+        progress->setLabelText(QStringLiteral("Extracting %1 (%2 of %3 bytes)")
+            .arg(name, QString::number(offset), QString::number(total)));
+        if (progress->maximum() > progress->minimum())
+            progress->setValue(total ? int(static_cast<long double>(offset) * 100.0L / total) : 100);
+        qApp->processEvents();
+        return !progress->wasCanceled();
+    }, error, [this, path](QString* reason) { return canWriteExportPath(path, reason); });
+}
+
+QList<QTreeWidgetItem*> MainWindow::extractionItems() const {
+    auto items = treeView_->selectedItems();
+    if (items.isEmpty()) {
+        if (detailsMode_) {
+            for (int i = 0; i < detailsView_->topLevelItemCount(); ++i) {
+                auto* row = detailsView_->topLevelItem(i);
+                if (!row->isHidden()) items.append(detailsSourceItem(row));
+            }
+        } else {
+            for (int i = 0; i < treeView_->topLevelItemCount(); ++i)
+                items.append(treeView_->topLevelItem(i));
+        }
+    }
+    return items;
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    if (activeLocalLoop_) { cancelLocalTask(); event->ignore(); }
+    else if (extractionActive_ || archiveTestActive_) event->ignore();
+    else { saveWorkspace(); QMainWindow::closeEvent(event); }
+}
+
+void MainWindow::exportSelectedOriginal() {
+    if (extractionActive_) return;
+    const auto items = extractionItems();
+    if (items.isEmpty() || folderMode_ || !currentSession_.isOpen()) return;
+    const QFileInfo source(currentFilePath_);
+    QStringList recentDestinations;
+    if (!workspaceSettingsPath_.isEmpty()) {
+        QSettings settings(workspaceSettingsPath_, QSettings::IniFormat);
+        recentDestinations = settings.value(QStringLiteral("GUI/extractionDestinations")).toStringList();
+    }
+    ExtractionDialog dialog(source.absoluteFilePath(), items.size(),
+        source.absoluteDir().filePath(source.completeBaseName()), this, recentDestinations);
+    if (dialog.exec() != QDialog::Accepted) return;
+    const ExtractionOptions options = dialog.options();
+    if (!workspaceSettingsPath_.isEmpty()) {
+        recentDestinations.removeAll(QDir::toNativeSeparators(options.destination));
+        recentDestinations.prepend(QDir::toNativeSeparators(options.destination));
+        while (recentDestinations.size() > 10) recentDestinations.removeLast();
+        QSettings settings(workspaceSettingsPath_, QSettings::IniFormat);
+        settings.setValue(QStringLiteral("GUI/extractionDestinations"), recentDestinations);
+    }
+    QElapsedTimer elapsed;
+    elapsed.start();
+    lastExtractionReport_ = extractSelection(options);
+    lastExtractionReport_.insert(QStringLiteral("elapsed_ms"), double(elapsed.elapsed()));
+    showExtractionReport(lastExtractionReport_);
+}
+
+void MainWindow::showExtractionReport(const QJsonObject& report) {
+    if (extractionResultsDialog_) {
+        extractionResultsDialog_->setObjectName(QStringLiteral("closedExtractionResultsDialog"));
+        extractionResultsDialog_->close();
+    }
+    auto* dialog = new QDialog(this);
+    extractionResultsDialog_ = dialog;
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setObjectName(QStringLiteral("extractionResultsDialog"));
+    dialog->setWindowTitle(QStringLiteral("Extraction results"));
+    dialog->resize(900, 430);
+    auto* layout = new QVBoxLayout(dialog);
+    const QString summary = QStringLiteral("%1 extracted, %2 skipped, %3 failed%4")
+        .arg(report.value(QStringLiteral("extracted")).toInt())
+        .arg(report.value(QStringLiteral("skipped")).toInt())
+        .arg(report.value(QStringLiteral("failed")).toInt())
+        .arg(report.value(QStringLiteral("cancelled")).toBool()
+             ? QStringLiteral(" (cancelled)") : QString());
+    auto* summaryLabel = new QLabel(summary, dialog);
+    summaryLabel->setObjectName(QStringLiteral("extractionResultSummary"));
+    summaryLabel->setWordWrap(true);
+    layout->addWidget(summaryLabel);
+    const QString destination = report.value(QStringLiteral("destination")).toString();
+    auto* destinationEdit = new QLineEdit(QDir::toNativeSeparators(destination), dialog);
+    destinationEdit->setReadOnly(true);
+    destinationEdit->setObjectName(QStringLiteral("extractionResultDestination"));
+    layout->addWidget(destinationEdit);
+    auto* filter = new QComboBox(dialog);
+    filter->setObjectName(QStringLiteral("extractionResultFilter"));
+    filter->addItems({QStringLiteral("All results"), QStringLiteral("Failed"), QStringLiteral("Skipped"),
+                     QStringLiteral("Extracted"), QStringLiteral("Cancelled")});
+    layout->addWidget(filter, 0, Qt::AlignLeft);
+    auto* results = new QTreeWidget(dialog);
+    results->setObjectName(QStringLiteral("extractionResultList"));
+    results->setRootIsDecorated(false);
+    results->setUniformRowHeights(true);
+    results->setAlternatingRowColors(true);
+    results->setHeaderLabels({QStringLiteral("Status"), QStringLiteral("Output path"), QStringLiteral("Error")});
+    results->header()->setStretchLastSection(false);
+    results->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    results->header()->setSectionResizeMode(1, QHeaderView::Stretch);
+    results->header()->setSectionResizeMode(2, QHeaderView::Interactive);
+    results->setColumnWidth(2, 250);
+    QStringList lines;
+    for (const auto& entry : report.value(QStringLiteral("files")).toArray()) {
+        const auto record = entry.toObject();
+        const QString status = record.value(QStringLiteral("status")).toString();
+        const QString path = record.value(QStringLiteral("path")).toString();
+        const QString error = record.value(QStringLiteral("error")).toString();
+        QString displayPath = QFileInfo(path).isAbsolute() ? QDir(destination).relativeFilePath(path) : path;
+        if (displayPath.startsWith(QStringLiteral("../"))) displayPath = path;
+        auto* row = new QTreeWidgetItem(results, {status, QDir::toNativeSeparators(displayPath), error});
+        row->setToolTip(1, QDir::toNativeSeparators(path));
+        row->setToolTip(2, error);
+        row->setIcon(1, pearegui::fileTypeIcon(path));
+        lines << status + QLatin1Char('\t') + path + QLatin1Char('\t') + error;
+    }
+    layout->addWidget(results, 1);
+    connect(filter, QOverload<int>::of(&QComboBox::currentIndexChanged), dialog, [filter, results](int index) {
+        for (int i = 0; i < results->topLevelItemCount(); ++i) {
+            auto* row = results->topLevelItem(i);
+            row->setHidden(index != 0 && row->text(0) != filter->currentText());
+        }
+    });
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
+    auto* openDestination = buttons->addButton(QStringLiteral("Open destination"), QDialogButtonBox::ActionRole);
+    openDestination->setIcon(guiIcon(GuiIcon::OpenFolder));
+    openDestination->setEnabled(QFileInfo(destination).isDir());
+    connect(openDestination, &QPushButton::clicked, dialog, [destination] {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(destination));
+    });
+    auto* copyReport = buttons->addButton(QStringLiteral("Copy report"), QDialogButtonBox::ActionRole);
+    copyReport->setObjectName(QStringLiteral("copyExtractionReport"));
+    connect(copyReport, &QPushButton::clicked, dialog, [summary, destination, lines] {
+        QApplication::clipboard()->setText(summary + QLatin1Char('\n') + destination + QLatin1Char('\n') + lines.join(QLatin1Char('\n')));
+    });
+    connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
+    layout->addWidget(buttons);
+    dialog->show();
+    statusBar()->showMessage(summary, 10000);
+}
+
+bool MainWindow::runOffscreenSelectionScenario(const QString& archivePath,
+                                               const QJsonObject& scenario,
+                                               const QString& reportPath,
+                                               const QString& screenshotPath, QString* error) {
+    auto fail = [&](const QString& message) { if (error) *error = message; return false; };
+    const QString operation = scenario.value(QStringLiteral("operation")).toString();
+    if (operation == QStringLiteral("listing_error") || operation == QStringLiteral("open_error") ||
+        operation == QStringLiteral("local_listing_error") || operation == QStringLiteral("refresh") ||
+        operation == QStringLiteral("local_loading") || operation == QStringLiteral("archive_loading") ||
+        operation == QStringLiteral("metadata_open") || operation == QStringLiteral("source_loading") ||
+        operation == QStringLiteral("selection_summary") || operation == QStringLiteral("create_dialog")) {
+        resize(qMax(900, scenario.value(QStringLiteral("width")).toInt(1280)),
+            qMax(560, scenario.value(QStringLiteral("height")).toInt(800)));
+        show();
+        qApp->processEvents();
+    }
+    if (operation == QStringLiteral("callback_write")) {
+        struct FaultSource {
+            QFile file;
+            std::mutex mutex;
+            qint64 failAfter = -1;
+            quint64 delivered = 0;
+            bool armed = false;
+            bool failed = false;
+            static peare_status read(void* context, uint64_t offset, uint8_t* buffer,
+                                     size_t capacity, size_t* count) {
+                auto* source = static_cast<FaultSource*>(context);
+                const std::lock_guard<std::mutex> lock(source->mutex);
+                *count = 0;
+                if (source->armed && source->failAfter >= 0 &&
+                    source->delivered >= quint64(source->failAfter)) {
+                    source->failed = true;
+                    return PEARE_STATUS_INTEGRITY_FAILED;
+                }
+                if (!source->file.seek(qint64(offset))) return PEARE_STATUS_OPEN_FAILED;
+                const qint64 got = source->file.read(reinterpret_cast<char*>(buffer), qint64(capacity));
+                if (got < 0) return PEARE_STATUS_OPEN_FAILED;
+                *count = size_t(got);
+                if (source->armed) source->delivered += quint64(got);
+                return PEARE_STATUS_OK;
+            }
+        } input;
+        input.file.setFileName(archivePath);
+        if (!input.file.open(QIODevice::ReadOnly)) return fail(QStringLiteral("Cannot open callback input"));
+        peare_source_handle source = nullptr;
+        peare_opener_handle opener = nullptr;
+        const auto cleanup = qScopeGuard([&] {
+            if (opener) peare_opener_destroy(opener);
+            if (source) peare_source_destroy(source);
+        });
+        if (peare_source_create_callback(quint64(input.file.size()), QFileInfo(archivePath).fileName().toUtf8().constData(),
+                &input, &FaultSource::read, nullptr, &source) != PEARE_STATUS_OK ||
+            peare_opener_create(&opener) != PEARE_STATUS_OK ||
+            peare_opener_open(opener, source) != PEARE_STATUS_OK)
+            return fail(QStringLiteral("Cannot open callback source through the public ABI"));
+        pearegui::Resource resource;
+        pearegui::Resource probe;
+        size_t folders = 0;
+        if (peare_opener_get_folder_count(opener, &folders) != PEARE_STATUS_OK)
+            return fail(QStringLiteral("Cannot enumerate callback folders"));
+        for (size_t folder = 0; folder < folders; ++folder) {
+            size_t entries = 0;
+            if (peare_opener_get_resource_count(opener, folder, &entries) != PEARE_STATUS_OK)
+                return fail(QStringLiteral("Cannot enumerate callback resources"));
+            for (size_t index = 0; index < entries; ++index) {
+                peare_resource_handle handle = nullptr;
+                if (peare_opener_open_resource_at(opener, folder, index, &handle) != PEARE_STATUS_OK)
+                    return fail(QStringLiteral("Cannot open callback resource"));
+                pearegui::Resource candidate(handle);
+                peare_status status = PEARE_STATUS_OK;
+                const auto context = candidate.context(&status);
+                if (status != PEARE_STATUS_OK) return fail(pearegui::statusText(status));
+                if (context.identifier == scenario.value(QStringLiteral("resource")).toString())
+                    resource = std::move(candidate);
+                else if (context.dataSize && !probe.isValid()) probe = std::move(candidate);
+            }
+        }
+        if (!resource.isValid()) return fail(QStringLiteral("Callback resource was not found"));
+        input.armed = true;
+        input.failAfter = qint64(scenario.value(QStringLiteral("fail_after")).toDouble(-1));
+        if (scenario.value(QStringLiteral("invalidate_first")).toBool()) {
+            char byte = 0;
+            size_t count = 0;
+            if (!probe.isValid() || probe.read(0, &byte, 1, &count) != PEARE_STATUS_INTEGRITY_FAILED)
+                return fail(QStringLiteral("The callback fault did not invalidate the source"));
+        }
+        QString writeError;
+        const QString target = scenario.value(QStringLiteral("destination")).toString();
+        const bool written = scenario.value(QStringLiteral("reject_commit")).toBool()
+            ? writeResourceFile(resource, target, ExtractionProgress(), &writeError, [](QString* reason) {
+                *reason = QStringLiteral("Source validation failed");
+                return false;
+            }) : writeResourceToPath(resource, target, nullptr, &writeError);
+        const QJsonObject report{{QStringLiteral("written"), written}, {QStringLiteral("error"), writeError},
+            {QStringLiteral("fault_triggered"), input.failed}, {QStringLiteral("delivered"), double(input.delivered)}};
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0;
+    }
+    if (operation == QStringLiteral("source_loading")) {
+        const QString phase = scenario.value(QStringLiteral("phase")).toString(QStringLiteral("source-open"));
+        const QString inside = scenario.value(QStringLiteral("inside")).toString();
+        if (phase != QStringLiteral("source-open") && phase != QStringLiteral("writer-probe") && phase != QStringLiteral("nested-open"))
+            return fail(QStringLiteral("Unknown source task phase"));
+        if ((phase == QStringLiteral("nested-open")) != !inside.isEmpty())
+            return fail(QStringLiteral("Nested task tests require a container path"));
+        const QString action = scenario.value(QStringLiteral("action")).toString();
+        const auto resetBarrier = qScopeGuard([this] { offscreenSourceTaskBarrier_ = {}; });
+        QJsonArray cycles;
+        int passwordDialogs = 0;
+        int answerIndex = 0;
+        const auto answers = scenario.value(QStringLiteral("password_answers")).toArray();
+        QTimer credentialsTimer;
+        connect(&credentialsTimer, &QTimer::timeout, this, [&] {
+            if (auto* input = qobject_cast<QInputDialog*>(QApplication::activeModalWidget())) {
+                ++passwordDialogs;
+                if (answerIndex < answers.size()) {
+                    input->setTextValue(answers.at(answerIndex++).toString());
+                    input->accept();
+                } else input->reject();
+            }
+        });
+        credentialsTimer.start(1);
+        auto snapshot = [&] {
+            QStringList names;
+            for (int index = 0; index < treeView_->topLevelItemCount(); ++index)
+                names.append(treeView_->topLevelItem(index)->text(0));
+            names.sort();
+            QJsonObject result{{QStringLiteral("source"), currentFilePath_},
+                {QStringLiteral("names"), QJsonArray::fromStringList(names)},
+                {QStringLiteral("open"), currentSession_.isOpen()}, {QStringLiteral("local"), folderMode_},
+                {QStringLiteral("details"), detailsMode_}, {QStringLiteral("can_add"), addFilesAction_->isEnabled()},
+                {QStringLiteral("capabilities"), double(sourceWriterCapabilities_)},
+                {QStringLiteral("error"), sourceListingError_}, {QStringLiteral("summary"), statusSummaryLabel_->text()},
+                {QStringLiteral("error_panels"), contentWidget_->findChildren<QLabel*>(QStringLiteral("listingErrorDetails")).size()}};
+            if (!inside.isEmpty() && currentFilePath_ == QFileInfo(archivePath).absoluteFilePath()) {
+                auto* item = findDetailsPath(inside);
+                if (item) {
+                    QStringList names;
+                    for (int index = 0; index < item->childCount(); ++index)
+                        if (!item->child(index)->data(0, PlaceholderRole).toBool()) names.append(item->child(index)->text(0));
+                    names.sort();
+                    result.insert(QStringLiteral("scope_names"), QJsonArray::fromStringList(names));
+                    result.insert(QStringLiteral("scope_open"), item->data(0, ChildSessionRole).isValid());
+                    result.insert(QStringLiteral("scope_pending"), item->data(0, PendingRole).toBool());
+                    result.insert(QStringLiteral("scope_error"), item->data(0, ExpansionErrorRole).toString());
+                }
+            }
+            return result;
+        };
+        for (int cycle = 0; cycle < qBound(1, scenario.value(QStringLiteral("cycles")).toInt(1), 4); ++cycle) {
+            setDetailsMode(scenario.value(QStringLiteral("view")).toString() != QStringLiteral("tree"));
+            const auto gate = std::make_shared<QSemaphore>();
+            const auto ready = std::make_shared<QSemaphore>();
+            // Hold only the result publication boundary, after the real ABI operation.
+            const std::function<void(const QString&)> barrier = [gate, ready, phase](const QString& stage) {
+                if (stage == phase) { ready->release(); gate->acquire(); }
+            };
+            offscreenSourceTaskBarrier_ = inside.isEmpty() ? barrier : std::function<void(const QString&)>();
+            const auto release = qScopeGuard([gate] { gate->release(); });
+            bool acted = false;
+            bool usedWorker = false;
+            bool loadingStatus = false;
+            bool metadataChanged = false;
+            bool interactivePriority = false;
+            int beats = 0;
+            int readyTicks = 0;
+            QJsonObject beforeAction;
+            QTimer observer;
+            connect(&observer, &QTimer::timeout, this, [&] {
+                ++beats;
+                if (!ready->available() || !activeLocalProgress_ ||
+                    activeLocalProgress_->property("listingPhase").toString() != phase || ++readyTicks < 3) return;
+                observer.stop();
+                acted = true;
+                usedWorker = activeLocalThread_ && activeLocalThread_->isRunning() &&
+                    activeLocalThread_ != QThread::currentThread();
+                interactivePriority = activeLocalThread_ && activeLocalThread_->priority() == QThread::NormalPriority;
+                loadingStatus = statusSummaryLabel_->text() == (phase == QStringLiteral("source-open")
+                    ? QStringLiteral("Opening source...") : phase == QStringLiteral("nested-open")
+                    ? QStringLiteral("Opening nested container...") : QStringLiteral("Checking operations..."));
+                beforeAction = snapshot();
+                offscreenSourceTaskBarrier_ = {};
+                if (action == QStringLiteral("change")) {
+                    const QString temporary = QFileInfo(QDir::current().filePath(QStringLiteral("tmp"))).canonicalFilePath();
+                    const QString source = QFileInfo(archivePath).canonicalFilePath();
+                    QFile file(archivePath);
+                    metadataChanged = !temporary.isEmpty() && source.startsWith(temporary + QLatin1Char('/'), Qt::CaseInsensitive) &&
+                        file.open(QIODevice::ReadWrite) && file.setFileTime(sourceModifiedAtOpen_.addSecs(2), QFileDevice::FileModificationTime);
+                }
+                if (action == QStringLiteral("mode")) setDetailsMode(!detailsMode_);
+                else if (action == QStringLiteral("cancel")) {
+                    if (auto* button = activeLocalProgress_->findChild<QPushButton*>()) button->click();
+                }
+                gate->release();
+                if (action == QStringLiteral("switch"))
+                    openFilePath(scenario.value(QStringLiteral("replacement")).toString());
+            });
+            if (inside.isEmpty()) observer.start(1);
+            if (qEnvironmentVariableIsSet("PEARE_GUI_TEST_PASSWORD"))
+                openFilePath(archivePath, QString::fromUtf8(qgetenv("PEARE_GUI_TEST_PASSWORD")));
+            else openFilePath(archivePath);
+            if (!inside.isEmpty()) {
+                auto* item = findDetailsPath(inside);
+                if (!item || !item->data(0, PendingRole).toBool()) return fail(QStringLiteral("An unopened nested container is required"));
+                selectResourceItem(item);
+                offscreenSourceTaskBarrier_ = barrier;
+                observer.start(1);
+                if (detailsMode_) navigateDetailsTo(item);
+                else item->setExpanded(true);
+            }
+            observer.stop();
+            offscreenSourceTaskBarrier_ = {};
+            gate->release();
+            const auto after = snapshot();
+            for (const auto& worker : localThreads_) if (worker) worker->wait();
+            qApp->processEvents();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            const bool stable = after == snapshot();
+            QJsonObject row{{QStringLiteral("acted"), acted}, {QStringLiteral("used_worker"), usedWorker},
+                {QStringLiteral("interactive_priority"), interactivePriority},
+                {QStringLiteral("metadata_changed"), metadataChanged},
+                {QStringLiteral("gate_controlled"), true}, {QStringLiteral("loading_status"), loadingStatus},
+                {QStringLiteral("gui_heartbeats"), beats}, {QStringLiteral("before_action"), beforeAction},
+                {QStringLiteral("after"), after}, {QStringLiteral("stable_after_workers"), stable},
+                {QStringLiteral("live_workers"), int(std::count_if(localThreads_.begin(), localThreads_.end(),
+                    [](const QPointer<QThread>& worker) { return !worker.isNull(); }))},
+                {QStringLiteral("progress_dialogs"), findChildren<QProgressDialog*>().size()}};
+            const QString previewPath = scenario.value(QStringLiteral("preview_path")).toString();
+            if (!previewPath.isEmpty() && action.isEmpty()) {
+                auto* item = findDetailsPath(previewPath);
+                if (!item) return fail(QStringLiteral("The nested preview entry was not found"));
+                selectResourceItem(item);
+                row.insert(QStringLiteral("preview_deferred"), selectedFileEntryPreviewDeferred());
+                previewResourceAction_->trigger();
+                row.insert(QStringLiteral("preview_text"), currentPreview_.text);
+            }
+            if (scenario.value(QStringLiteral("retry")).toBool()) {
+                refreshSourceAction_->trigger();
+                row.insert(QStringLiteral("retry"), snapshot());
+            }
+            cycles.append(row);
+        }
+        credentialsTimer.stop();
+        QFile output(reportPath);
+        const QJsonObject report{{QStringLiteral("cycles"), cycles}, {QStringLiteral("password_dialogs"), passwordDialogs},
+            {QStringLiteral("modal"), QApplication::activeModalWidget() != nullptr}};
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    if (operation == QStringLiteral("local_loading") || operation == QStringLiteral("archive_loading")) {
+        const bool archiveLoading = operation == QStringLiteral("archive_loading");
+        if (!archiveLoading && !QFileInfo(archivePath).isDir()) return fail(QStringLiteral("A local folder is required"));
+        const QString inside = scenario.value(QStringLiteral("inside")).toString();
+        setDetailsMode(scenario.value(QStringLiteral("view")).toString() != QStringLiteral("tree"));
+        const QString preload = scenario.value(QStringLiteral("preload_directory")).toString();
+        if (!preload.isEmpty()) {
+            setDetailsMode(false);
+            openFolderPath(archivePath);
+            auto* directory = findDetailsPath(preload);
+            if (!directory) return fail(QStringLiteral("The preloaded folder was not found"));
+            expandContainerItem(directory);
+            treeView_->setCurrentItem(directory);
+        }
+        const QString action = scenario.value(QStringLiteral("action")).toString();
+        const QString phase = scenario.value(QStringLiteral("phase")).toString();
+        const QString destination = scenario.value(QStringLiteral("destination")).toString();
+        bool acted = false;
+        bool usedWorker = false;
+        bool loadingStatus = false;
+        bool switched = false;
+        bool deferredIcons = false;
+        bool armed = inside.isEmpty();
+        quint64 taskAtAction = 0;
+        int heartbeats = 0;
+        int largestBatch = 0;
+        int batches = 0;
+        qint64 lastBeat = 0;
+        qint64 maximumGap = 0;
+        int stageHeartbeats = 0;
+        QJsonArray stages;
+        offscreenBrowserStage_ = [&](const QString& stage, qint64 duration, int rows) {
+            stages.append(QJsonObject{{QStringLiteral("stage"), stage}, {QStringLiteral("elapsed_ms"), double(duration)},
+                {QStringLiteral("rows"), rows}, {QStringLiteral("gui_heartbeats"), heartbeats - stageHeartbeats}});
+            stageHeartbeats = heartbeats;
+        };
+        const auto resetStages = qScopeGuard([this] { offscreenBrowserStage_ = {}; });
+        QElapsedTimer elapsed;
+        elapsed.start();
+        QTimer monitor;
+        const auto inserted = connect(treeView_->model(), &QAbstractItemModel::rowsInserted, this,
+            [&](const QModelIndex& parent, int first, int last) {
+                if (archiveLoading || !parent.isValid()) { ++batches; largestBatch = qMax(largestBatch, last - first + 1); }
+            });
+        connect(&monitor, &QTimer::timeout, this, [&] {
+            const qint64 now = elapsed.elapsed();
+            maximumGap = qMax(maximumGap, now - lastBeat);
+            lastBeat = now;
+            ++heartbeats;
+            usedWorker = usedWorker || (activeLocalThread_ && activeLocalThread_->isRunning());
+            loadingStatus = loadingStatus || statusSummaryLabel_->text().startsWith(QStringLiteral("Loading "));
+            const int rows = phase == QStringLiteral("details") ? detailsView_->topLevelItemCount()
+                : activeLocalParent_ ? activeLocalParent_->childCount() : treeView_->topLevelItemCount();
+            const bool archiveReady = activeLocalProgress_ && activeLocalProgress_->property("listingPhase").toString() == phase &&
+                rows >= scenario.value(QStringLiteral("after_rows")).toInt() &&
+                (inside.isEmpty() || activeLocalParent_ != nullptr);
+            const bool ready = armed && activeLocalLoop_ && (archiveLoading ? archiveReady : phase == QStringLiteral("worker")
+                ? activeLocalThread_ && activeLocalThread_->isRunning()
+                : preload.isEmpty() ? treeView_->topLevelItemCount() > 0 : detailsView_->topLevelItemCount() > 0);
+            if (acted || !ready || action.isEmpty()) return;
+            acted = true;
+            taskAtAction = property("listingTaskCount").toULongLong();
+            if (scenario.value(QStringLiteral("defer_icons")).toBool()) {
+                refreshConfiguredIcons();
+                deferredIcons = deferredIcons || pendingIconRefresh_;
+            }
+            const QString progressImage = scenario.value(QStringLiteral("progress_screenshot")).toString();
+            if (activeLocalProgress_ && !progressImage.isEmpty()) activeLocalProgress_->grab().save(progressImage, "PNG");
+            if (action == QStringLiteral("switch")) {
+                openFilePath(destination);
+                switched = currentFilePath_ == QFileInfo(destination).absoluteFilePath();
+            } else if (action == QStringLiteral("mode")) {
+                setDetailsMode(!detailsMode_);
+            } else if (activeLocalProgress_) {
+                if (auto* cancel = activeLocalProgress_->findChild<QPushButton*>()) cancel->click();
+            }
+        });
+        monitor.start(1);
+        const int cycles = qBound(1, scenario.value(QStringLiteral("cycles")).toInt(1), 16);
+        for (int cycle = 0; cycle < cycles; ++cycle) {
+            if (archiveLoading) {
+                armed = false;
+                setDetailsMode(scenario.value(QStringLiteral("view")).toString() != QStringLiteral("tree"));
+            }
+            acted = false;
+            if (archiveLoading) {
+                const bool refreshing = scenario.value(QStringLiteral("refreshing")).toBool();
+                armed = !refreshing && inside.isEmpty();
+                openFilePath(archivePath);
+                if (!inside.isEmpty()) {
+                    auto* item = findDetailsPath(inside);
+                    if (!item) return fail(QStringLiteral("The nested test container was not found"));
+                    treeView_->setCurrentItem(item);
+                    armed = !refreshing;
+                    navigateDetailsTo(item, false);
+                }
+                if (refreshing) { armed = true; refreshSourceAction_->trigger(); }
+            } else if (preload.isEmpty()) openFolderPath(archivePath);
+            else setDetailsMode(true);
+        }
+        monitor.stop();
+        const quint64 tasksAfterAction = acted ? property("listingTaskCount").toULongLong() - taskAtAction : 0;
+        disconnect(inserted);
+        maximumGap = qMax(maximumGap, elapsed.elapsed() - lastBeat);
+        const qint64 readyMs = elapsed.elapsed();
+        qApp->processEvents();
+        QJsonArray names;
+        for (int index = 0; index < treeView_->topLevelItemCount(); ++index)
+            names.append(treeView_->topLevelItem(index)->text(0));
+        const QString summary = statusSummaryLabel_->text();
+        const QString summaryError = statusSummaryLabel_->toolTip();
+        const int errorPanels = contentWidget_->findChildren<QLabel*>(QStringLiteral("listingErrorDetails")).size();
+        const QString source = currentFilePath_;
+        const QString address = addressEdit_->text();
+        const int detailCount = detailsView_->topLevelItemCount();
+        const int scopeCount = currentDetailsLocation_ ? currentDetailsLocation_->childCount() : treeView_->topLevelItemCount();
+        const auto captureScopeNames = [this] {
+            QJsonArray entries;
+            const int count = currentDetailsLocation_ ? currentDetailsLocation_->childCount() : treeView_->topLevelItemCount();
+            for (int index = 0; index < count; ++index)
+                entries.append((currentDetailsLocation_ ? currentDetailsLocation_->child(index) : treeView_->topLevelItem(index))->text(0));
+            return entries;
+        };
+        const QJsonArray scopeNames = captureScopeNames();
+        QJsonArray recoveredNames;
+        QJsonObject completeExport;
+        const QString exportPath = scenario.value(QStringLiteral("export_after_stop")).toString();
+        if (!exportPath.isEmpty()) {
+            exportAllResourcesToDirectory(exportPath);
+            completeExport = lastExtractionReport_;
+        }
+        int recovered = -1;
+        int recoveredDetails = -1;
+        if (scenario.value(QStringLiteral("retry")).toBool()) {
+            refreshSourceAction_->trigger();
+            if (archiveLoading) {
+                setDetailsMode(true);
+                if (!inside.isEmpty()) {
+                    auto* item = findDetailsPath(inside);
+                    if (!item) return fail(QStringLiteral("The refreshed container was not found"));
+                    if (currentDetailsLocation_ != item) navigateDetailsTo(item, false);
+                }
+            }
+            recovered = treeView_->topLevelItemCount();
+            recoveredDetails = detailsView_->topLevelItemCount();
+            recoveredNames = captureScopeNames();
+        }
+        // Drain finished worker ownership before counting retained UI objects.
+        for (const auto& thread : localThreads_) if (thread) thread->wait();
+        qApp->processEvents();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QJsonArray finalNames;
+        for (int index = 0; index < treeView_->topLevelItemCount(); ++index)
+            finalNames.append(treeView_->topLevelItem(index)->text(0));
+        const QJsonObject report{{QStringLiteral("acted"), acted}, {QStringLiteral("used_worker"), usedWorker},
+            {QStringLiteral("stages"), stages},
+            {QStringLiteral("loading_status"), loadingStatus}, {QStringLiteral("switched"), switched},
+            {QStringLiteral("gui_heartbeats"), heartbeats}, {QStringLiteral("maximum_gap_ms"), double(maximumGap)},
+            {QStringLiteral("ready_ms"), double(readyMs)}, {QStringLiteral("largest_batch"), largestBatch},
+            {QStringLiteral("insert_batches"), batches}, {QStringLiteral("names"), names},
+            {QStringLiteral("summary"), summary}, {QStringLiteral("summary_error"), summaryError},
+            {QStringLiteral("error_panels"), errorPanels},
+            {QStringLiteral("complete_export"), completeExport},
+            {QStringLiteral("source"), source}, {QStringLiteral("address"), address},
+            {QStringLiteral("details_count"), detailCount}, {QStringLiteral("recovered_count"), recovered},
+            {QStringLiteral("scope_count"), scopeCount},
+            {QStringLiteral("scope_names"), scopeNames}, {QStringLiteral("recovered_scope_names"), recoveredNames},
+            {QStringLiteral("recovered_details_count"), recoveredDetails},
+            {QStringLiteral("recovered_error"), statusSummaryLabel_->toolTip()},
+            {QStringLiteral("stable_after_workers"), source == currentFilePath_ &&
+                (recovered < 0 ? finalNames == names : finalNames.size() == recovered)},
+            {QStringLiteral("icons_deferred"), deferredIcons},
+            {QStringLiteral("icons_still_pending"), pendingIconRefresh_},
+            {QStringLiteral("tasks_after_action"), double(tasksAfterAction)},
+            {QStringLiteral("live_workers"), int(std::count_if(localThreads_.begin(), localThreads_.end(),
+                [](const QPointer<QThread>& thread) { return !thread.isNull(); }))},
+            {QStringLiteral("progress_dialogs"), findChildren<QProgressDialog*>().size()},
+            {QStringLiteral("local_loop_active"), !activeLocalLoop_.isNull()}};
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    const bool contextOnly = operation == QStringLiteral("context_menu") || operation == QStringLiteral("local_listing_error") ||
+        operation == QStringLiteral("refresh") || operation == QStringLiteral("selection_summary") ||
+        operation == QStringLiteral("create_dialog") || operation == QStringLiteral("converted_target");
+    const quint64 payloadRequestsBeforeOpen = pearegui::fullPayloadRequestCount();
+    if (qEnvironmentVariableIsSet("PEARE_GUI_TEST_PASSWORD"))
+        openFilePath(archivePath, QString::fromUtf8(qgetenv("PEARE_GUI_TEST_PASSWORD")));
+    else openFilePath(archivePath);
+    if (operation == QStringLiteral("open_error")) {
+        updateStatusSummary();
+        qApp->processEvents();
+        const auto* details = contentWidget_->findChild<QLabel*>(QStringLiteral("listingErrorDetails"));
+        const QJsonObject report{{QStringLiteral("open"), currentSession_.isOpen()},
+            {QStringLiteral("summary"), statusSummaryLabel_->text()},
+            {QStringLiteral("summary_error"), statusSummaryLabel_->toolTip()},
+            {QStringLiteral("preview_error"), details ? details->text() : QString()},
+            {QStringLiteral("modal"), QApplication::activeModalWidget() != nullptr}};
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    if (!contextOnly && sourceFormatLabel_->text() == QStringLiteral("Unknown"))
+        return fail(QStringLiteral("The source format label is missing"));
+    setDetailsMode(scenario.value(QStringLiteral("view")).toString() != QStringLiteral("tree"));
+    if (operation == QStringLiteral("local_icon_refresh")) {
+        if (!folderMode_) return fail(QStringLiteral("Local icon refresh requires a folder"));
+        const QString relative = scenario.value(QStringLiteral("inside")).toString();
+        auto* target = relative.isEmpty() ? nullptr : findDetailsPath(relative);
+        if (!relative.isEmpty() && !target) return fail(QStringLiteral("The icon test folder was not found"));
+        if (target) expandContainerItem(target);
+        const int pendingBefore = int(pendingEmbeddedIconItems_.size());
+        if (!pendingBefore) return fail(QStringLiteral("The icon refresh test requires pending icons"));
+        for (int pass = 0; pass < 3; ++pass) {
+            refreshLocalDirectory(target);
+            QSet<QTreeWidgetItem*> live;
+            QTreeWidgetItemIterator iterator(treeView_);
+            while (*iterator) { live.insert(*iterator); ++iterator; }
+            QSet<QTreeWidgetItem*> queued;
+            for (auto* item : pendingEmbeddedIconItems_) {
+                if (!live.contains(item) || queued.contains(item))
+                    return fail(QStringLiteral("The icon queue contains a deleted or duplicate row"));
+                queued.insert(item);
+            }
+        }
+        const QJsonObject report{{QStringLiteral("pending_before"), pendingBefore},
+            {QStringLiteral("pending_after"), int(pendingEmbeddedIconItems_.size())},
+            {QStringLiteral("queue_valid"), true}};
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0;
+    }
+    if (operation == QStringLiteral("create_dialog")) {
+        QJsonObject report;
+        QString probeError;
+        const QString sourceBefore = currentFilePath_;
+        {
+            const QSignalBlocker blocker(treeView_);
+            treeView_->clearSelection();
+            for (const auto& path : scenario.value(QStringLiteral("prefill")).toArray()) {
+                auto* item = findDetailsPath(path.toString());
+                if (!item) return fail(QStringLiteral("Creation input selection was not found"));
+                item->setSelected(true);
+            }
+        }
+        int heartbeats = 0;
+        QTimer heartbeat;
+        connect(&heartbeat, &QTimer::timeout, this, [&] {
+            if (auto* progress = findChild<QProgressDialog*>(QStringLiteral("archiveCreationProgress")))
+                if (progress->isVisible()) ++heartbeats;
+        });
+        heartbeat.start(0);
+        const bool previousOffscreen = offscreenWriterScenario_;
+        const auto restoreOffscreen = qScopeGuard([&] { offscreenWriterScenario_ = previousOffscreen; });
+        offscreenWriterError_.clear();
+        QTimer::singleShot(0, this, [&] {
+            auto* base = findChild<QDialog*>(QStringLiteral("archiveCreationDialog"));
+            if (!base) { probeError = QStringLiteral("The creation dialog did not open"); return; }
+            auto* dialog = static_cast<ArchiveCreationDialog*>(base);
+            dialog->resize(qMax(520, scenario.value(QStringLiteral("dialog_width")).toInt(740)), 480);
+            auto* formats = dialog->findChild<QComboBox*>(QStringLiteral("createFormatSelector"));
+            auto* variants = dialog->findChild<QComboBox*>(QStringLiteral("createVariantSelector"));
+            auto* filesystems = dialog->findChild<QComboBox*>(QStringLiteral("createFilesystemSelector"));
+            auto* path = dialog->findChild<QLineEdit*>(QStringLiteral("createDestinationPath"));
+            auto* files = dialog->findChild<QTreeWidget*>(QStringLiteral("createSourceFiles"));
+            auto* encryption = dialog->findChild<QCheckBox*>(QStringLiteral("createEncryption"));
+            auto* password = dialog->findChild<QLineEdit*>(QStringLiteral("createPassword"));
+            auto* confirmation = dialog->findChild<QLineEdit*>(QStringLiteral("createPasswordConfirmation"));
+            auto* showPassword = dialog->findChild<QCheckBox*>(QStringLiteral("showCreatePassword"));
+            auto* buttons = dialog->findChild<QDialogButtonBox*>(QStringLiteral("createArchiveButtons"));
+            auto* save = buttons->button(QDialogButtonBox::Save);
+            auto snapshot = [&] {
+                return QJsonObject{{QStringLiteral("destination"), dialog->options().destination},
+                    {QStringLiteral("valid"), save->isEnabled()},
+                    {QStringLiteral("status"), dialog->findChild<QLabel*>(QStringLiteral("createDestinationStatus"))->text()},
+                    {QStringLiteral("encrypt"), encryption->isChecked()},
+                    {QStringLiteral("encryption_enabled"), encryption->isEnabled()},
+                    {QStringLiteral("password_empty"), password->text().isEmpty()},
+                    {QStringLiteral("confirmation_empty"), confirmation->text().isEmpty()},
+                    {QStringLiteral("password_masked"), password->echoMode() == QLineEdit::Password},
+                    {QStringLiteral("confirmation_masked"), confirmation->echoMode() == QLineEdit::Password},
+                    {QStringLiteral("password_enabled"), password->isEnabled()},
+                    {QStringLiteral("password_visible"), password->isVisible()},
+                    {QStringLiteral("security_method"), dialog->findChild<QLabel*>(QStringLiteral("createEncryptionMethod"))->text()},
+                    {QStringLiteral("folder_input_enabled"), dialog->findChild<QToolButton*>(QStringLiteral("addCreateFolder"))->isEnabled()},
+                    {QStringLiteral("sources"), files->topLevelItemCount()}};
+            };
+            report.insert(QStringLiteral("initial"), snapshot());
+            QStringList inputs;
+            for (const auto& input : scenario.value(QStringLiteral("sources")).toArray()) inputs.append(input.toString());
+            dialog->addSources(inputs);
+            path->setText(scenario.value(QStringLiteral("destination")).toString());
+            if (scenario.value(QStringLiteral("catalogue")).toBool()) {
+                QJsonArray catalogue;
+                for (int i = 0; i < formats->count(); ++i) {
+                    formats->setCurrentIndex(i);
+                    QJsonArray variantIds, filesystemIds;
+                    for (int j = 0; j < variants->count(); ++j) variantIds.append(variants->itemData(j).toString());
+                    for (int j = 0; j < filesystems->count(); ++j) filesystemIds.append(filesystems->itemData(j).toString());
+                    catalogue.append(QJsonObject{{QStringLiteral("id"), formats->currentData().toString()},
+                        {QStringLiteral("extension"), formats->currentData(Qt::UserRole + 1).toString()},
+                        {QStringLiteral("variants"), variantIds}, {QStringLiteral("filesystems"), filesystemIds},
+                        {QStringLiteral("filesystem_visible"), filesystems->isVisible()},
+                        {QStringLiteral("destination"), dialog->options().destination}});
+                }
+                report.insert(QStringLiteral("catalogue"), catalogue);
+            }
+            const int formatIndex = formats->findData(scenario.value(QStringLiteral("format")).toString(QStringLiteral("zip")));
+            if (formatIndex < 0) { probeError = QStringLiteral("Creation format is missing"); dialog->reject(); return; }
+            formats->setCurrentIndex(formatIndex);
+            if (scenario.contains(QStringLiteral("variant"))) {
+                const int index = variants->findData(scenario.value(QStringLiteral("variant")).toString());
+                if (index < 0) { probeError = QStringLiteral("Creation variant is missing"); dialog->reject(); return; }
+                variants->setCurrentIndex(index);
+            }
+            QJsonArray checks;
+            for (const auto& target : scenario.value(QStringLiteral("targets")).toArray()) {
+                path->setText(target.toString());
+                QJsonObject check = snapshot();
+                if (!save->isEnabled()) { dialog->accept(); check.insert(QStringLiteral("invalid_kept_open"), dialog->isVisible()); }
+                checks.append(check);
+            }
+            report.insert(QStringLiteral("targets"), checks);
+            path->setText(scenario.value(QStringLiteral("destination")).toString());
+            if (scenario.contains(QStringLiteral("remove"))) {
+                const int index = scenario.value(QStringLiteral("remove")).toInt();
+                if (index >= 0 && index < files->topLevelItemCount()) {
+                    files->topLevelItem(index)->setSelected(true);
+                    dialog->findChild<QToolButton*>(QStringLiteral("removeCreateSources"))->click();
+                }
+            }
+            const auto names = scenario.value(QStringLiteral("names")).toArray();
+            for (int i = 0; i < names.size() && i < files->topLevelItemCount(); ++i) files->topLevelItem(i)->setText(0, names.at(i).toString());
+            auto applySecurity = [&](const QJsonObject& step) {
+                if (step.contains(QStringLiteral("format"))) {
+                    const int index = formats->findData(step.value(QStringLiteral("format")).toString());
+                    if (index >= 0) formats->setCurrentIndex(index);
+                    else probeError = QStringLiteral("Security test format is missing");
+                }
+                if (step.contains(QStringLiteral("encrypt"))) encryption->setChecked(step.value(QStringLiteral("encrypt")).toBool());
+                if (step.contains(QStringLiteral("password"))) password->setText(step.value(QStringLiteral("password")).toString());
+                if (step.contains(QStringLiteral("confirmation"))) confirmation->setText(step.value(QStringLiteral("confirmation")).toString());
+                if (step.contains(QStringLiteral("show_password"))) showPassword->setChecked(step.value(QStringLiteral("show_password")).toBool());
+            };
+            applySecurity(QJsonObject{{QStringLiteral("encrypt"), scenario.value(QStringLiteral("encrypt"))}});
+            applySecurity(QJsonObject{{QStringLiteral("password"), scenario.value(QStringLiteral("password"))},
+                {QStringLiteral("confirmation"), scenario.value(QStringLiteral("confirmation"))}});
+            QJsonArray securityChecks;
+            for (const auto& step : scenario.value(QStringLiteral("security_steps")).toArray()) {
+                applySecurity(step.toObject());
+                QJsonObject check = snapshot();
+                if (!save->isEnabled()) { dialog->accept(); check.insert(QStringLiteral("invalid_kept_open"), dialog->isVisible()); }
+                securityChecks.append(check);
+            }
+            report.insert(QStringLiteral("security_steps"), securityChecks);
+            showPassword->setChecked(false);
+            report.insert(QStringLiteral("final"), snapshot());
+            qApp->processEvents();
+            auto* status = dialog->findChild<QLabel*>(QStringLiteral("createDestinationStatus"));
+            report.insert(QStringLiteral("status_fits"), status->height() >= qMax(0, status->heightForWidth(status->width())));
+            if (!dialog->grab().save(screenshotPath, "PNG")) probeError = QStringLiteral("Cannot save creation screenshot");
+            if (scenario.value(QStringLiteral("create")).toBool() && save->isEnabled()) {
+                offscreenWriterCreateOptions_ = scenario;
+                offscreenWriterScenario_ = true;
+                save->click();
+            } else dialog->reject();
+        });
+        createArchiveAction_->trigger();
+        heartbeat.stop();
+        if (!probeError.isEmpty()) return fail(probeError);
+        report.insert(QStringLiteral("source_unchanged"), currentFilePath_ == sourceBefore);
+        report.insert(QStringLiteral("source"), currentFilePath_);
+        report.insert(QStringLiteral("error"), offscreenWriterError_);
+        report.insert(QStringLiteral("uses_worker"), property("archiveCreateUsesWorker").toBool());
+        report.insert(QStringLiteral("interactive_priority"), property("archiveCreateInteractivePriority").toBool());
+        report.insert(QStringLiteral("batch_phases"), property("archiveCreatePhases").toInt());
+        report.insert(QStringLiteral("cancelled"), property("archiveCreateCancelled").toBool());
+        report.insert(QStringLiteral("gui_heartbeats"), heartbeats);
+        report.insert(QStringLiteral("progress_dialogs"), findChildren<QProgressDialog*>(QStringLiteral("archiveCreationProgress")).size());
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0;
+    }
+    if (operation == QStringLiteral("metadata_open")) {
+        qApp->processEvents();
+        const quint64 afterOpen = pearegui::fullPayloadRequestCount();
+        QJsonObject report{{QStringLiteral("open_payload_requests"), double(afterOpen - payloadRequestsBeforeOpen)},
+            {QStringLiteral("automatic_font_preview"), fontGlyphMapImageLabel_ != nullptr},
+            {QStringLiteral("source_error"), statusSummaryLabel_->toolTip()}};
+        const QString path = scenario.value(QStringLiteral("path")).toString();
+        if (!path.isEmpty()) {
+            auto* item = findDetailsPath(path);
+            if (!item) return fail(QStringLiteral("The metadata test entry was not found"));
+            selectResourceItem(item);
+            qApp->processEvents();
+            const quint64 afterSelection = pearegui::fullPayloadRequestCount();
+            report.insert(QStringLiteral("selection_payload_requests"), double(afterSelection - afterOpen));
+            report.insert(QStringLiteral("selection_deferred"), selectedFileEntryPreviewDeferred());
+            report.insert(QStringLiteral("entry_type"), item->data(0, TypeRole).toString());
+            report.insert(QStringLiteral("preview_enabled"), previewResourceAction_->isEnabled());
+            report.insert(QStringLiteral("selection_font_preview"), fontGlyphMapImageLabel_ != nullptr);
+            if (scenario.value(QStringLiteral("preview")).toBool()) {
+                previewResourceAction_->trigger();
+                qApp->processEvents();
+                report.insert(QStringLiteral("preview_payload_requests"),
+                    double(pearegui::fullPayloadRequestCount() - afterSelection));
+                report.insert(QStringLiteral("preview_text"), currentPreview_.text);
+                report.insert(QStringLiteral("preview_images"), currentPreview_.images.size());
+                report.insert(QStringLiteral("font_preview"), fontGlyphMapImageLabel_ != nullptr);
+            }
+        }
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    if (operation == QStringLiteral("local_listing_error")) {
+        if (!folderMode_) return fail(QStringLiteral("A local source folder is required"));
+        const QString temporaryRoot = QFileInfo(QDir::current().filePath(QStringLiteral("tmp"))).canonicalFilePath();
+        const QString root = QFileInfo(archivePath).canonicalFilePath();
+        if (temporaryRoot.isEmpty() || root.isEmpty() ||
+            !root.startsWith(temporaryRoot + QLatin1Char('/'), Qt::CaseInsensitive))
+            return fail(QStringLiteral("Local listing probes require a disposable folder below tmp"));
+        const QString relative = scenario.value(QStringLiteral("directory")).toString();
+        QTreeWidgetItem* target = relative.isEmpty() ? nullptr : findDetailsPath(relative);
+        if (!relative.isEmpty() && !target) return fail(QStringLiteral("The test folder was not listed"));
+        const QString path = target ? target->data(0, LocalPathRole).toString() : root;
+        const QString canonical = QFileInfo(path).canonicalFilePath();
+        if (canonical != root && !canonical.startsWith(root + QLatin1Char('/'), Qt::CaseInsensitive))
+            return fail(QStringLiteral("The test folder is outside the disposable source"));
+        const QString movedPath = path + QStringLiteral(".peare-moved");
+        bool moved = false;
+        bool replacement = false;
+        auto restore = [&] {
+            if (replacement) {
+                if (!QFile::remove(path)) return false;
+                replacement = false;
+            }
+            if (moved) {
+                if (!QDir().rename(movedPath, path)) return false;
+                moved = false;
+            }
+            return true;
+        };
+        const auto cleanup = qScopeGuard([&] { restore(); });
+        const QString change = scenario.value(QStringLiteral("change")).toString(QStringLiteral("missing"));
+        if (change != QStringLiteral("none")) {
+            if (QFileInfo::exists(movedPath) || !QDir().rename(path, movedPath))
+                return fail(QStringLiteral("Cannot move the disposable test folder"));
+            moved = true;
+            if (change == QStringLiteral("file")) {
+                QFile file(path);
+                if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+                    return fail(QStringLiteral("Cannot create the temporary replacement file"));
+                replacement = true;
+                if (file.write("replaced directory\n") < 0) return fail(file.errorString());
+            }
+        }
+        QJsonObject report;
+        report.insert(QStringLiteral("directory_type_preserved"), !target || localDirectory(target));
+        if (target) {
+            if (detailsMode_) navigateDetailsTo(target, false);
+            else {
+                const QSignalBlocker blocker(treeView_);
+                treeView_->setCurrentItem(target);
+                expandContainerItem(target);
+            }
+        } else refreshSourceAction_->trigger();
+        showSelectedResource();
+        updateStatusSummary();
+        qApp->processEvents();
+        const auto* details = contentWidget_->findChild<QLabel*>(QStringLiteral("listingErrorDetails"));
+        report.insert(QStringLiteral("summary"), statusSummaryLabel_->text());
+        report.insert(QStringLiteral("summary_error"), statusSummaryLabel_->toolTip());
+        report.insert(QStringLiteral("preview_error"), details ? details->text() : QString());
+        report.insert(QStringLiteral("pending"), target && target->data(0, PendingRole).toBool());
+        report.insert(QStringLiteral("can_create"), newFolderAction_->isEnabled());
+        report.insert(QStringLiteral("modal"), QApplication::activeModalWidget() != nullptr);
+        QPointer<QPushButton> retry = contentWidget_->findChild<QPushButton*>(QStringLiteral("retryListingAction"));
+        report.insert(QStringLiteral("retry_visible"), retry && retry->isVisible());
+        if (!grab().save(screenshotPath, "PNG")) return fail(QStringLiteral("Cannot save local listing screenshot"));
+        if (!restore()) return fail(QStringLiteral("Cannot restore the disposable test folder"));
+        if (retry) retry->click();
+        else refreshSourceAction_->trigger();
+        target = relative.isEmpty() ? nullptr : findDetailsPath(relative);
+        if (!relative.isEmpty() && !target) return fail(QStringLiteral("The recovered test folder was not listed"));
+        if (target && target->data(0, PendingRole).toBool()) expandContainerItem(target);
+        showSelectedResource();
+        updateStatusSummary();
+        QJsonArray names;
+        const int count = target ? target->childCount() : treeView_->topLevelItemCount();
+        for (int index = 0; index < count; ++index) {
+            auto* item = target ? target->child(index) : treeView_->topLevelItem(index);
+            if (!item->data(0, PlaceholderRole).toBool()) names.append(item->text(0));
+        }
+        report.insert(QStringLiteral("recovered_names"), names);
+        report.insert(QStringLiteral("recovered_error"), statusSummaryLabel_->toolTip());
+        report.insert(QStringLiteral("recovered_summary"), statusSummaryLabel_->text());
+        report.insert(QStringLiteral("recovered_can_create"), newFolderAction_->isEnabled());
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0;
+    }
+    if (operation == QStringLiteral("listing_error")) {
+        if (!currentSession_.isOpen()) return fail(QStringLiteral("A real open source is required"));
+        if (treeIconTimer_) treeIconTimer_->stop();
+        if (detailsIconTimer_) detailsIconTimer_->stop();
+        pendingEmbeddedIconItems_.clear();
+        currentDetailsLocation_ = nullptr;
+        {
+            const QSignalBlocker blockTree(treeView_);
+            const QSignalBlocker blockDetails(detailsView_);
+            detailsView_->clear();
+            treeView_->clear();
+        }
+        childSessions_.clear();
+        if (scenario.value(QStringLiteral("invalidate")).toBool()) currentSession_.close();
+        bool faultTriggered = false;
+        int stageCalls = 0;
+        const QString failStage = scenario.value(QStringLiteral("fail_stage")).toString();
+        offscreenListingStage_ = [&](const QString& stage) {
+            if (!faultTriggered && stage == failStage && ++stageCalls == qMax(1, scenario.value(QStringLiteral("fail_at")).toInt(1))) {
+                currentSession_.close();
+                faultTriggered = true;
+            }
+        };
+        const auto resetListingStage = qScopeGuard([this] { offscreenListingStage_ = {}; });
+        const BrowserListing listing = populateFromSession(&currentSession_, nullptr);
+        offscreenListingStage_ = {};
+        if (detailsMode_) refreshDetailsView();
+        showSelectedResource();
+        updateStatusSummary();
+        QJsonObject report{{QStringLiteral("summary"), statusSummaryLabel_->text()},
+            {QStringLiteral("summary_error"), statusSummaryLabel_->toolTip()},
+            {QStringLiteral("message"), messageLabel_->text()},
+            {QStringLiteral("items"), treeView_->topLevelItemCount()},
+            {QStringLiteral("listed_resources"), double(listing.resources)},
+            {QStringLiteral("listing_failures"), double(listing.failures)},
+            {QStringLiteral("fault_triggered"), faultTriggered}};
+        const auto* details = contentWidget_->findChild<QLabel*>(QStringLiteral("listingErrorDetails"));
+        report.insert(QStringLiteral("preview_error"), details ? details->text() : QString());
+        qApp->processEvents();
+        report.insert(QStringLiteral("preview_width"), details ? details->width() : 0);
+        report.insert(QStringLiteral("viewport_width"), contentArea_->viewport()->width());
+        if (!grab().save(screenshotPath, "PNG")) return fail(QStringLiteral("Cannot save listing screenshot"));
+        if (auto* retry = contentWidget_->findChild<QPushButton*>(QStringLiteral("retryListingAction"))) retry->click();
+        else refreshSourceAction_->trigger();
+        updateStatusSummary();
+        report.insert(QStringLiteral("recovered_summary"), statusSummaryLabel_->text());
+        report.insert(QStringLiteral("recovered_error"), statusSummaryLabel_->toolTip());
+        report.insert(QStringLiteral("recovered_items"), treeView_->topLevelItemCount());
+        peare_status wrapperStatus = PEARE_STATUS_OK;
+        const size_t invalidFolder = currentSession_.folderCount(&wrapperStatus);
+        bool rangeErrors = wrapperStatus == PEARE_STATUS_OK;
+        rangeErrors = currentSession_.folderType(invalidFolder, &wrapperStatus).isEmpty() &&
+            wrapperStatus == PEARE_STATUS_OUT_OF_RANGE && rangeErrors;
+        rangeErrors = currentSession_.resourceCount(invalidFolder, &wrapperStatus) == 0 &&
+            wrapperStatus == PEARE_STATUS_OUT_OF_RANGE && rangeErrors;
+        auto invalidResource = currentSession_.openResource(invalidFolder, 0, &wrapperStatus);
+        rangeErrors = !invalidResource.isValid() && wrapperStatus == PEARE_STATUS_OUT_OF_RANGE && rangeErrors;
+        report.insert(QStringLiteral("wrapper_range_errors"), rangeErrors);
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0;
+    }
+    QList<QTreeWidgetItem*> selected;
+    for (const auto& path : scenario.value(QStringLiteral("paths")).toArray()) {
+        auto* item = findDetailsPath(path.toString());
+        if (!item) return fail(QStringLiteral("Selection test path not found: %1").arg(path.toString()));
+        selected.append(item);
+    }
+    if (detailsMode_) {
+        navigateDetailsTo(selected.isEmpty() ? nullptr : selected.first()->parent(), false);
+        QSignalBlocker blocker(detailsView_);
+        detailsView_->clearSelection();
+        for (int i = 0; i < detailsView_->topLevelItemCount(); ++i) {
+            auto* row = detailsView_->topLevelItem(i);
+            row->setSelected(selected.contains(detailsSourceItem(row)));
+        }
+    } else {
+        QSignalBlocker blocker(treeView_);
+        treeView_->clearSelection();
+        for (auto* item : selected) item->setSelected(true);
+    }
+    if (detailsMode_) syncSelectionFromDetails(); else updateSelection();
+    if (treeView_->selectedItems().size() != selected.size() || (!contextOnly && !extractToolbarAction_->isEnabled()))
+        return fail(QStringLiteral("Multiple selection was lost or extraction is disabled"));
+    if (operation == QStringLiteral("selection_summary")) {
+        qApp->processEvents();
+        const auto* details = contentWidget_->findChild<QLabel*>(QStringLiteral("resourceSelectionDetails"));
+        QJsonArray types;
+        for (auto* item : selected) types.append(itemDisplayType(item));
+        const QJsonObject report{{QStringLiteral("heading"), messageLabel_->text()},
+            {QStringLiteral("details"), details ? details->text() : QString()},
+            {QStringLiteral("selected_types"), types},
+            {QStringLiteral("selection_count"), selected.size()},
+            {QStringLiteral("payload_requests"), double(pearegui::fullPayloadRequestCount() - payloadRequestsBeforeOpen)},
+            {QStringLiteral("preview_enabled"), previewResourceAction_->isEnabled()},
+            {QStringLiteral("deferred"), details && details->property("previewDeferred").toBool()},
+            {QStringLiteral("preview_renderers"), contentWidget_->findChildren<QPlainTextEdit*>().size()},
+            {QStringLiteral("modal"), QApplication::activeModalWidget() != nullptr}};
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    if (operation == QStringLiteral("refresh")) {
+        if (selected.isEmpty()) return fail(QStringLiteral("A refresh selection is required"));
+        if (detailsMode_ && selected.size() > 1 && itemIsDirectoryLike(selected.last())) {
+            auto* original = currentDetailsLocation_;
+            navigateDetailsTo(selected.last());
+            navigateDetailsTo(original);
+            navigateDetailsTo(selected.last());
+            navigateDetailsBack();
+        }
+        for (auto* item : selected) {
+            for (auto* parent = item->parent(); parent; parent = parent->parent()) parent->setExpanded(true);
+        }
+        {
+            const QSignalBlocker blocker(treeView_);
+            treeView_->clearSelection();
+            for (auto* item : selected) item->setSelected(true);
+            treeView_->setCurrentItem(selected.first(), 0, QItemSelectionModel::NoUpdate);
+        }
+        if (detailsMode_) {
+            const QSignalBlocker blocker(detailsView_);
+            for (int index = 0; index < detailsView_->topLevelItemCount(); ++index) {
+                auto* row = detailsView_->topLevelItem(index);
+                row->setSelected(selected.contains(detailsSourceItem(row)));
+                if (detailsSourceItem(row) == selected.first())
+                    detailsView_->setCurrentItem(row, 0, QItemSelectionModel::NoUpdate);
+            }
+        }
+        filterEdit_->setText(scenario.value(QStringLiteral("filter")).toString());
+        auto* view = detailsMode_ ? detailsView_ : treeView_;
+        qApp->processEvents();
+        view->verticalScrollBar()->setValue(view->verticalScrollBar()->maximum());
+        auto snapshot = [&] {
+            QStringList selection;
+            for (auto* item : treeView_->selectedItems()) selection.append(detailsPath(item));
+            selection.sort();
+            QJsonArray expanded;
+            for (const QString& path : captureWriterViewState().expandedPaths) expanded.append(path);
+            return QJsonObject{{QStringLiteral("selected_paths"), QJsonArray::fromStringList(selection)},
+                {QStringLiteral("current_path"), treeView_->currentItem() ? detailsPath(treeView_->currentItem()) : QString()},
+                {QStringLiteral("location"), detailsPath(currentDetailsLocation_)},
+                {QStringLiteral("filter"), filterEdit_->text()},
+                {QStringLiteral("vertical_scroll"), view->verticalScrollBar()->value()},
+                {QStringLiteral("expanded"), expanded},
+                {QStringLiteral("back_count"), int(previousLocations_.size())},
+                {QStringLiteral("forward_count"), int(nextLocations_.size())}};
+        };
+        const QJsonObject before = snapshot();
+        const auto opens = browserSourceOpenCount_;
+        {
+            const QScopedValueRollback<bool> active(extractionActive_, true);
+            refreshSourceAction_->trigger();
+        }
+        const bool blocked = browserSourceOpenCount_ == opens && before == snapshot();
+        const QString added = scenario.value(QStringLiteral("add_file")).toString();
+        QString addedPath;
+        if (!added.isEmpty()) {
+            const QString root = QFileInfo(archivePath).canonicalFilePath();
+            const QString temporary = QFileInfo(QDir::current().filePath(QStringLiteral("tmp"))).canonicalFilePath();
+            if (!folderMode_ || temporary.isEmpty() ||
+                !root.startsWith(temporary + QLatin1Char('/'), Qt::CaseInsensitive) || QFileInfo(added).fileName() != added)
+                return fail(QStringLiteral("New refresh entries require a disposable tmp folder and a file name"));
+            addedPath = QDir(selected.first()->parent() ? selected.first()->parent()->data(0, LocalPathRole).toString() : root).filePath(added);
+            QFile file(addedPath);
+            if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly) || file.write("refresh entry\n") < 0)
+                return fail(QStringLiteral("Cannot create the disposable refresh entry"));
+        }
+        QElapsedTimer timer;
+        int heartbeats = 0;
+        int treeRootInsertBatches = 0;
+        int detailsInsertBatches = 0;
+        int largestTreeBatch = 0;
+        int largestDetailsBatch = 0;
+        qint64 lastHeartbeat = 0;
+        qint64 maximumGap = 0;
+        int stageHeartbeats = 0;
+        QJsonArray stages;
+        offscreenBrowserStage_ = [&](const QString& stage, qint64 elapsed, int rows) {
+            stages.append(QJsonObject{{QStringLiteral("stage"), stage},
+                {QStringLiteral("elapsed_ms"), double(elapsed)}, {QStringLiteral("rows"), rows},
+                {QStringLiteral("gui_heartbeats"), heartbeats - stageHeartbeats}});
+            stageHeartbeats = heartbeats;
+        };
+        const auto resetStages = qScopeGuard([this] { offscreenBrowserStage_ = {}; });
+        const auto treeInserts = connect(treeView_->model(), &QAbstractItemModel::rowsInserted, this,
+            [&](const QModelIndex& parent, int first, int last) {
+                if (!parent.isValid()) { ++treeRootInsertBatches; largestTreeBatch = qMax(largestTreeBatch, last - first + 1); }
+            });
+        const auto detailsInserts = connect(detailsView_->model(), &QAbstractItemModel::rowsInserted, this,
+            [&](const QModelIndex&, int first, int last) {
+                ++detailsInsertBatches; largestDetailsBatch = qMax(largestDetailsBatch, last - first + 1);
+            });
+        QTimer heartbeat;
+        connect(&heartbeat, &QTimer::timeout, this, [&] {
+            const qint64 now = timer.elapsed();
+            maximumGap = qMax(maximumGap, now - lastHeartbeat);
+            lastHeartbeat = now;
+            ++heartbeats;
+        });
+        heartbeat.start(1);
+        timer.start();
+        refreshSourceAction_->trigger();
+        const qint64 synchronousMs = timer.elapsed();
+        maximumGap = qMax(maximumGap, synchronousMs - lastHeartbeat);
+        heartbeat.stop();
+        offscreenBrowserStage_ = {};
+        disconnect(treeInserts);
+        disconnect(detailsInserts);
+        qApp->processEvents();
+        const QJsonObject after = snapshot();
+        QTreeWidgetItem* addedItem = addedPath.isEmpty() ? nullptr : findDetailsPath(
+            QDir(archivePath).relativeFilePath(addedPath));
+        QJsonObject report{{QStringLiteral("before"), before}, {QStringLiteral("after"), after},
+            {QStringLiteral("blocked_during_extraction"), blocked},
+            {QStringLiteral("added_visible"), addedPath.isEmpty() || addedItem != nullptr},
+            {QStringLiteral("shortcut"), refreshSourceAction_->shortcut().toString()},
+            {QStringLiteral("elapsed_ms"), double(timer.elapsed())},
+            {QStringLiteral("refresh_ready_ms"), double(synchronousMs)},
+            {QStringLiteral("refresh_heartbeats"), heartbeats},
+            {QStringLiteral("maximum_gap_ms"), double(maximumGap)},
+            {QStringLiteral("tree_root_insert_batches"), treeRootInsertBatches},
+            {QStringLiteral("details_insert_batches"), detailsInsertBatches},
+            {QStringLiteral("largest_tree_batch"), largestTreeBatch},
+            {QStringLiteral("largest_details_batch"), largestDetailsBatch},
+            {QStringLiteral("stages"), stages},
+            {QStringLiteral("summary_error"), statusSummaryLabel_->toolTip()},
+            {QStringLiteral("preview_renderers"), contentWidget_->findChildren<QWidget*>(QStringLiteral("imagePreviewWidget")).size() +
+                contentWidget_->findChildren<QPlainTextEdit*>().size()}};
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    if (operation == QStringLiteral("enumeration_error")) {
+        if (selected.size() != 1 || !selected.first()->data(0, PendingRole).toBool() ||
+            !isDirectoryEntryType(selected.first()->data(0, TypeRole).toString()))
+            return fail(QStringLiteral("The test requires an unopened native directory"));
+        auto* owner = sessionOf(selected.first());
+        if (!owner) return fail(QStringLiteral("The native directory has no owner"));
+        treeView_->setCurrentItem(selected.first(), 0, QItemSelectionModel::NoUpdate);
+        owner->close();
+        expandContainerItem(selected.first());
+        if (detailsMode_) navigateDetailsTo(selected.first(), false);
+        updateStatusSummary();
+        ExtractionOptions options;
+        options.destination = scenario.value(QStringLiteral("destination")).toString();
+        QJsonObject report = extractSelection(options);
+        report.insert(QStringLiteral("expansion_error"), selected.first()->data(0, ExpansionErrorRole).toString());
+        report.insert(QStringLiteral("pending"), selected.first()->data(0, PendingRole).toBool());
+        report.insert(QStringLiteral("summary"), statusSummaryLabel_->text());
+        report.insert(QStringLiteral("summary_error"), statusSummaryLabel_->toolTip());
+        const auto* listingDetails = contentWidget_->findChild<QLabel*>(QStringLiteral("listingErrorDetails"));
+        const auto* details = contentWidget_->findChild<QLabel*>(QStringLiteral("resourceSelectionDetails"));
+        report.insert(QStringLiteral("preview_error"), listingDetails ? listingDetails->text()
+            : details ? details->property("expansionError").toString() : QString());
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    if (scenario.contains(QStringLiteral("replacement_source"))) {
+        const QString disposableRoot = QFileInfo(QDir::current().filePath(QStringLiteral("tmp"))).canonicalFilePath() + QLatin1Char('/');
+        if (!QFileInfo(archivePath).canonicalFilePath().startsWith(disposableRoot, Qt::CaseInsensitive) ||
+            !QFileInfo(archivePath).fileName().startsWith(QStringLiteral("disposable")))
+            return fail(QStringLiteral("The replacement scenario requires a disposable tmp source"));
+        QFile replacement(scenario.value(QStringLiteral("replacement_source")).toString());
+        // Model an external overwrite of this disposable copy without delete sharing.
+        QFile target(archivePath);
+        if (!replacement.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly))
+            return fail(QStringLiteral("Cannot stage the independent replacement source"));
+        const QByteArray bytes = replacement.readAll();
+        if (target.write(bytes) != bytes.size() || !target.flush())
+            return fail(QStringLiteral("Cannot publish the independent replacement source"));
+        target.close();
+    }
+    qApp->processEvents();
+    const QDir screenshotDirectory = QFileInfo(screenshotPath).dir();
+    if (!grab().save(screenshotDirectory.filePath(QStringLiteral("selection-before.png")), "PNG"))
+        return fail(QStringLiteral("Cannot save the selection preview"));
+    if (operation == QStringLiteral("converted_target")) {
+        showSelectedResource(true);
+        if (currentPreview_.pngs.isEmpty()) return fail(QStringLiteral("No converted PNG preview is available"));
+        QString writeError;
+        const QString target = scenario.value(QStringLiteral("destination")).toString();
+        const bool written = writeConvertedToPath(currentPreview_.pngs.first(), target, &writeError);
+        const QJsonObject report{{QStringLiteral("written"), written}, {QStringLiteral("error"), writeError}};
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    if (operation == QStringLiteral("drop_file")) {
+        auto* target = findDetailsPath(scenario.value(QStringLiteral("drop_target")).toString());
+        if (!target) return fail(QStringLiteral("Drop target was not found"));
+        show();
+        treeView_->setVisible(true);
+        treeView_->scrollToItem(target);
+        qApp->processEvents();
+        const QPoint point = treeView_->viewport()->mapTo(this, treeView_->visualItemRect(target).center());
+        QMimeData mime;
+        mime.setUrls({QUrl::fromLocalFile(scenario.value(QStringLiteral("drop_source")).toString())});
+        QDropEvent drop(QPointF(point), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        offscreenWriterScenario_ = true;
+        offscreenWriterError_.clear();
+        dropEvent(&drop);
+        offscreenWriterScenario_ = false;
+        const bool expectedFailure = scenario.value(QStringLiteral("expect_drop_failure")).toBool();
+        if (offscreenWriterError_.isEmpty() == expectedFailure)
+            return fail(QStringLiteral("Drop outcome did not match destination capabilities: %1").arg(offscreenWriterError_));
+        QJsonObject report{{QStringLiteral("completed"), offscreenWriterError_.isEmpty()},
+            {QStringLiteral("error"), offscreenWriterError_}};
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0 && grab().save(screenshotPath, "PNG");
+    }
+    if (contextOnly) {
+        const size_t sessionsBefore = childSessions_.size();
+        const auto previewBefore = currentPreview_;
+        QJsonArray actions;
+        bool driven = false;
+        bool shared = true;
+        QTimer::singleShot(0, this, [&] {
+            auto* menu = findChild<QMenu*>(QStringLiteral("itemContextMenu"));
+            if (!menu) return;
+            const QHash<QAction*, QString> commands{
+                {extractToolbarAction_, QStringLiteral("extract")}, {previewResourceAction_, QStringLiteral("preview")},
+                {exportConvertedAction_, QStringLiteral("converted")}, {exportAllAction_, QStringLiteral("nested_export")},
+                {addFilesAction_, QStringLiteral("add")}, {newFolderAction_, QStringLiteral("new_folder")},
+                {newFileAction_, QStringLiteral("new_file")}, {renameAction_, QStringLiteral("rename")},
+                {deleteAction_, QStringLiteral("delete")}, {replaceAction_, QStringLiteral("replace")}};
+            for (auto* action : menu->actions()) {
+                if (action->isSeparator()) continue;
+                QString id = commands.value(action);
+                if (id.isEmpty()) {
+                    if (action->objectName() == QStringLiteral("openContextEntryAction")) id = QStringLiteral("open");
+                    else if (folderMode_ && action->menu()) id = QStringLiteral("new_link");
+                    else shared = false;
+                }
+                actions.push_back(QJsonObject{{QStringLiteral("id"), id}, {QStringLiteral("text"), action->text()},
+                    {QStringLiteral("enabled"), action->isEnabled()}});
+            }
+            driven = menu->grab().save(screenshotPath, "PNG");
+            menu->close();
+        });
+        QTimer watchdog;
+        watchdog.setSingleShot(true);
+        connect(&watchdog, &QTimer::timeout, this, [this] {
+            if (auto* menu = findChild<QMenu*>(QStringLiteral("itemContextMenu"))) menu->close();
+        });
+        watchdog.start(5000);
+        QTreeWidget* view = detailsMode_ ? detailsView_ : treeView_;
+        QTreeWidgetItem* target = selected.isEmpty() ? nullptr : selected.first();
+        if (detailsMode_) {
+            target = nullptr;
+            for (int i = 0; i < detailsView_->topLevelItemCount(); ++i)
+                if (!selected.isEmpty() && detailsSourceItem(detailsView_->topLevelItem(i)) == selected.first())
+                    target = detailsView_->topLevelItem(i);
+        }
+        showItemContextMenu(view, QPoint(10, 10), target);
+        watchdog.stop();
+        bool samePreview = previewBefore.images.size() == currentPreview_.images.size() &&
+            previewBefore.text == currentPreview_.text;
+        for (int i = 0; samePreview && i < previewBefore.images.size(); ++i)
+            samePreview = previewBefore.images.at(i).cacheKey() == currentPreview_.images.at(i).cacheKey();
+        if (!driven || !shared || sessionsBefore != childSessions_.size() ||
+            !samePreview)
+            return fail(QStringLiteral("Context menu did not reuse commands or changed the preview/session"));
+        QJsonObject report{{QStringLiteral("actions"), actions}, {QStringLiteral("shared"), shared},
+            {QStringLiteral("selection_count"), treeView_->selectedItems().size()},
+            {QStringLiteral("add_enabled"), addFilesAction_->isEnabled()},
+            {QStringLiteral("new_file_enabled"), newFileAction_->isEnabled()},
+            {QStringLiteral("new_folder_enabled"), newFolderAction_->isEnabled()}};
+        const QString returnTo = scenario.value(QStringLiteral("return_to")).toString();
+        if (!returnTo.isEmpty()) {
+            if (!navigateToResource(returnTo)) return fail(QStringLiteral("Could not restore context test location"));
+            report.insert(QStringLiteral("add_restored"), addFilesAction_->isEnabled());
+            report.insert(QStringLiteral("new_file_restored"), newFileAction_->isEnabled());
+            report.insert(QStringLiteral("new_folder_restored"), newFolderAction_->isEnabled());
+        }
+        QFile output(reportPath);
+        return output.open(QIODevice::WriteOnly) && output.write(QJsonDocument(report).toJson()) >= 0;
+    }
+    if (scenario.value(QStringLiteral("operation")).toString() == QStringLiteral("delete")) {
+        if (!deleteAction_->isEnabled()) return fail(QStringLiteral("Batch delete was not available"));
+        offscreenWriterScenario_ = true;
+        offscreenWriterError_.clear();
+        deleteAction_->trigger();
+        offscreenWriterScenario_ = false;
+        if (!offscreenWriterError_.isEmpty()) return fail(offscreenWriterError_);
+        QFile reportFile(reportPath);
+        if (!reportFile.open(QIODevice::WriteOnly)) return fail(QStringLiteral("Cannot save delete report"));
+        reportFile.write("{\"completed\":true}");
+        return grab().save(screenshotPath, "PNG");
+    }
+    if (selected.size() > 1 && (previewResourceAction_->isEnabled() || renameAction_->isEnabled() ||
+                                replaceAction_->isEnabled()))
+        return fail(QStringLiteral("Single-item commands remained active for a batch selection"));
+    for (auto* item : selected) {
+        if (!isDirectoryEntryType(item->data(0, TypeRole).toString()) && item->data(0, ChildSessionRole).isValid())
+            return fail(QStringLiteral("Selection opened a nested container eagerly"));
+    }
+    bool dialogDriven = false;
+    bool validationChecked = false;
+    bool historyChecked = scenario.value(QStringLiteral("expected_destination_history")).toString().isEmpty();
+    auto driveDialog = [&] {
+        auto* dialog = findChild<QDialog*>(QStringLiteral("extractionDialog"));
+        if (!dialog) return;
+        if (!historyChecked) {
+            auto* history = dialog->findChild<QComboBox*>(QStringLiteral("extractionDestinationHistory"));
+            historyChecked = history && history->findText(QDir::toNativeSeparators(
+                scenario.value(QStringLiteral("expected_destination_history")).toString())) >= 0;
+        }
+        dialog->findChild<QLineEdit*>(QStringLiteral("extractionDestination"))->setText(
+            scenario.value(QStringLiteral("destination")).toString());
+        dialog->findChild<QComboBox*>(QStringLiteral("extractionConflict"))->setCurrentIndex(
+            scenario.value(QStringLiteral("conflict")).toInt());
+        dialog->findChild<QCheckBox*>(QStringLiteral("extractionPreservePaths"))->setChecked(
+            scenario.value(QStringLiteral("preserve_paths")).toBool(true));
+        dialogDriven = true;
+        dialog->grab().save(screenshotDirectory.filePath(QStringLiteral("extraction-dialog.png")), "PNG");
+        if (scenario.value(QStringLiteral("invalid_destination")).toBool()) {
+            auto* buttons = dialog->findChild<QDialogButtonBox*>(QStringLiteral("extractionButtons"));
+            validationChecked = !buttons->button(QDialogButtonBox::Ok)->isEnabled();
+            dialog->accept();
+            validationChecked = validationChecked && dialog->isVisible();
+            dialog->reject();
+        } else if (scenario.value(QStringLiteral("cancel_dialog")).toBool()) dialog->reject();
+        else {
+            dialog->accept();
+            if (scenario.value(QStringLiteral("cancel_during_write")).toBool()) {
+                QTimer::singleShot(0, this, [this] {
+                    for (auto* progress : findChildren<QProgressDialog*>())
+                        if (auto* button = progress->findChild<QPushButton*>()) button->click();
+                });
+            }
+        }
+    };
+    lastExtractionReport_ = {};
+    QWidget* previewWidgetBefore = contentWidget_;
+    const bool previewEnabledBefore = previewResourceAction_->isEnabled();
+    const size_t sessionsBeforeExtraction = childSessions_.size();
+    QList<QVariant> pendingBefore, childrenBefore;
+    for (auto* item : selected) {
+        pendingBefore.append(item->data(0, PendingRole));
+        childrenBefore.append(item->data(0, ChildSessionRole));
+    }
+    int extractionHeartbeats = 0;
+    QTimer heartbeat;
+    connect(&heartbeat, &QTimer::timeout, this, [&] { if (extractionActive_) ++extractionHeartbeats; });
+    heartbeat.start(0);
+    const QJsonArray conflictAnswers = scenario.value(QStringLiteral("conflict_answers")).toArray();
+    QJsonArray conflictDialogs;
+    bool conflictDriverFailed = false;
+    QTimer conflictDriver;
+    QElapsedTimer conflictTimeout;
+    conflictTimeout.start();
+    connect(&conflictDriver, &QTimer::timeout, this, [&] {
+        auto* dialog = findChild<QDialog*>(QStringLiteral("extractionConflictDialog"));
+        if (!dialog || !dialog->isVisible() || dialog->property("testDriven").toBool()) return;
+        dialog->setProperty("testDriven", true);
+        const int index = conflictDialogs.size();
+        const auto* path = dialog->findChild<QLabel*>(QStringLiteral("conflictPath"));
+        const auto* existing = dialog->findChild<QLabel*>(QStringLiteral("conflictExistingDetails"));
+        const auto* incoming = dialog->findChild<QLabel*>(QStringLiteral("conflictIncomingDetails"));
+        if (!path || !existing || !incoming || index >= conflictAnswers.size() || conflictTimeout.elapsed() > 10000) {
+            conflictDriverFailed = true;
+            dialog->reject();
+            return;
+        }
+        const QJsonObject answer = conflictAnswers.at(index).toObject();
+        conflictDialogs.append(QJsonObject{{QStringLiteral("path"), path->text()},
+            {QStringLiteral("existing"), existing->text()}, {QStringLiteral("incoming"), incoming->text()},
+            {QStringLiteral("on_gui_thread"), QThread::currentThread() == qApp->thread()}});
+        dialog->grab().save(screenshotDirectory.filePath(QStringLiteral("conflict-%1.png").arg(index)));
+        dialog->findChild<QCheckBox*>(QStringLiteral("conflictApplyToAll"))->setChecked(
+            answer.value(QStringLiteral("all")).toBool());
+        if (answer.value(QStringLiteral("change_existing")).toBool()) {
+            QFile changed(path->text());
+            if (!changed.open(QIODevice::WriteOnly) || changed.write("changed while deciding") < 0)
+                conflictDriverFailed = true;
+        }
+        const QString action = answer.value(QStringLiteral("action")).toString();
+        if (action == QStringLiteral("enter") || action == QStringLiteral("escape")) {
+            const int code = action == QStringLiteral("enter") ? Qt::Key_Return : Qt::Key_Escape;
+            QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier);
+            QApplication::sendEvent(dialog, &press);
+            QKeyEvent release(QEvent::KeyRelease, code, Qt::NoModifier);
+            QApplication::sendEvent(dialog, &release);
+            return;
+        }
+        if (action == QStringLiteral("progress_cancel")) {
+            auto* progress = qobject_cast<QProgressDialog*>(dialog->parentWidget());
+            auto* cancel = progress ? progress->findChild<QPushButton*>() : nullptr;
+            if (cancel) cancel->click();
+            else { conflictDriverFailed = true; dialog->reject(); }
+            return;
+        }
+        const QString buttonName = action == QStringLiteral("keep") ? QStringLiteral("conflictKeepBoth")
+            : action == QStringLiteral("skip") ? QStringLiteral("conflictSkip")
+            : action == QStringLiteral("replace") ? QStringLiteral("conflictReplace")
+            : action == QStringLiteral("cancel") ? QStringLiteral("conflictCancel") : QString();
+        auto* button = dialog->findChild<QPushButton*>(buttonName);
+        if (!button || buttonName.isEmpty()) { conflictDriverFailed = true; dialog->reject(); }
+        else button->click();
+    });
+    if (scenario.value(QStringLiteral("conflict")).toInt() == ExtractionOptions::Ask) conflictDriver.start(5);
+    if (operation == QStringLiteral("context_extract")) {
+        QTimer::singleShot(0, this, [&] {
+            auto* menu = findChild<QMenu*>(QStringLiteral("itemContextMenu"));
+            if (!menu) return;
+            if (!menu->actions().contains(extractToolbarAction_)) { menu->close(); return; }
+            menu->close();
+            QTimer::singleShot(0, this, driveDialog);
+            extractToolbarAction_->trigger();
+        });
+        QTreeWidget* view = detailsMode_ ? detailsView_ : treeView_;
+        QTreeWidgetItem* target = selected.isEmpty() ? nullptr : selected.first();
+        if (detailsMode_) {
+            target = nullptr;
+            for (int i = 0; i < detailsView_->topLevelItemCount(); ++i)
+                if (!selected.isEmpty() && detailsSourceItem(detailsView_->topLevelItem(i)) == selected.first())
+                    target = detailsView_->topLevelItem(i);
+        }
+        showItemContextMenu(view, QPoint(10, 10), target);
+    } else {
+        QTimer::singleShot(0, this, driveDialog);
+        extractToolbarAction_->trigger();
+    }
+    heartbeat.stop();
+    conflictDriver.stop();
+    if (conflictDriverFailed) return fail(QStringLiteral("Conflict dialog could not be driven"));
+    if (!dialogDriven) return fail(QStringLiteral("The extraction dialog was not exercised"));
+    if (!historyChecked) return fail(QStringLiteral("The destination history was not restored"));
+    if (scenario.value(QStringLiteral("invalid_destination")).toBool() && !validationChecked)
+        return fail(QStringLiteral("Invalid destination could be accepted"));
+    if (!lastExtractionReport_.isEmpty()) {
+        lastExtractionReport_.insert(QStringLiteral("gui_heartbeats"), extractionHeartbeats);
+        lastExtractionReport_.insert(QStringLiteral("conflict_dialogs"), conflictDialogs);
+        if (!selected.isEmpty() && (contentWidget_ != previewWidgetBefore ||
+            previewResourceAction_->isEnabled() != previewEnabledBefore))
+            return fail(QStringLiteral("Extraction replaced the preview or changed its command state"));
+        if (sessionsBeforeExtraction != childSessions_.size())
+            return fail(QStringLiteral("Extraction created browser sessions instead of independent worker sessions"));
+        for (int i = 0; i < selected.size(); ++i)
+            if (selected[i]->data(0, PendingRole) != pendingBefore[i] || selected[i]->data(0, ChildSessionRole) != childrenBefore[i])
+                return fail(QStringLiteral("Extraction expanded or changed a selected browser item"));
+        auto* reportDialog = extractionResultsDialog_.data();
+        auto* rows = reportDialog ? reportDialog->findChild<QTreeWidget*>(QStringLiteral("extractionResultList")) : nullptr;
+        auto* filter = reportDialog ? reportDialog->findChild<QComboBox*>(QStringLiteral("extractionResultFilter")) : nullptr;
+        if (!rows || !filter || rows->topLevelItemCount() != lastExtractionReport_.value(QStringLiteral("files")).toArray().size())
+            return fail(QStringLiteral("The extraction result table is incomplete"));
+        filter->setCurrentIndex(1);
+        int visible = 0;
+        for (int i = 0; i < rows->topLevelItemCount(); ++i) if (!rows->topLevelItem(i)->isHidden()) ++visible;
+        if (visible != lastExtractionReport_.value(QStringLiteral("failed")).toInt())
+            return fail(QStringLiteral("Failed-only result filter is incorrect"));
+        filter->setCurrentIndex(0);
+        if (!reportDialog->grab().save(screenshotDirectory.filePath(QStringLiteral("extraction-results.png")), "PNG"))
+            return fail(QStringLiteral("Cannot save extraction results"));
+    }
+    for (auto* item : selected) {
+        if (item->data(0, TypeRole).isValid() && !isDirectoryEntryType(item->data(0, TypeRole).toString()) &&
+            item->data(0, ChildSessionRole).isValid())
+            return fail(QStringLiteral("Extracting an original file opened its contents"));
+    }
+    QFile reportFile(reportPath);
+    if (!reportFile.open(QIODevice::WriteOnly) ||
+        reportFile.write(QJsonDocument(lastExtractionReport_).toJson()) < 0)
+        return fail(QStringLiteral("Cannot save the extraction test report"));
+    if (!grab().save(screenshotPath, "PNG")) return fail(QStringLiteral("Cannot save selection screenshot"));
+    return true;
+}
+
+QJsonObject MainWindow::extractSelection(const ExtractionOptions& options) {
+    return executeExtraction(captureExtraction(extractionItems(), options, false, true));
+}
+
+ExtractionRequest MainWindow::captureExtraction(const QList<QTreeWidgetItem*>& items,
+                                                const ExtractionOptions& options,
+                                                bool recursiveResources, bool includeParents) {
+    ExtractionRequest request;
+    request.sourcePath = currentFilePath_;
+    request.sourceSize = sourceSizeAtOpen_;
+    request.sourceModified = sourceModifiedAtOpen_;
+    request.options = options;
+    request.recursiveResources = recursiveResources;
+    request.sourceFiles.append(currentFilePath_);
+    auto definition = [&request](pearegui::Session* session) {
+        ExtractionSource source;
+        if (session) {
+            source.password = session->password();
+            source.privateKey = session->tibxPrivateKey();
+            source.keyPassphrase = session->tibxKeyPassphrase();
+            if (!session->isOpen()) source.error = QStringLiteral("Source session is unavailable");
+            else {
+                peare_status status = PEARE_STATUS_OK;
+                request.sourceFiles.append(session->sourceFiles(&status));
+                if (status != PEARE_STATUS_OK) request.sourceError = pearegui::statusText(status);
+            }
+        } else source.error = QStringLiteral("Source session is unavailable");
+        return source;
+    };
+    auto identity = [](QTreeWidgetItem* item) {
+        pearegui::ResourceContext context;
+        context.identifier = item->data(0, NameRole).toString();
+        context.type = item->data(0, TypeRole).toString();
+        context.language = item->data(0, LanguageRole).toString();
+        context.dataSize = item->data(0, SizeRole).toULongLong();
+        return context;
+    };
+    request.sources.push_back(definition(&currentSession_));
+    QHash<pearegui::Session*, int> sourceIds;
+    sourceIds.insert(&currentSession_, 0);
+    std::function<int(pearegui::Session*, QTreeWidgetItem*)> sourceId;
+    sourceId = [&](pearegui::Session* owner, QTreeWidgetItem* item) {
+        if (sourceIds.contains(owner)) return sourceIds.value(owner);
+        ExtractionSource source = definition(owner);
+        bool found = false;
+        for (auto* ancestor = item; ancestor; ancestor = ancestor->parent()) {
+            if (ancestor->data(0, ChildSessionRole).toULongLong() != quint64(reinterpret_cast<quintptr>(owner))) continue;
+            source.parent = sourceId(sessionOf(ancestor), ancestor);
+            source.folder = ancestor->data(0, FolderIndexRole).toULongLong();
+            source.index = ancestor->data(0, ResourceIndexRole).toULongLong();
+            source.expected = identity(ancestor);
+            found = true;
+            break;
+        }
+        if (!found) source.error = QStringLiteral("Cannot locate the source container chain");
+        const int index = int(request.sources.size());
+        request.sources.push_back(source);
+        sourceIds.insert(owner, index);
+        return index;
+    };
+    std::function<ExtractionNode(QTreeWidgetItem*, int)> capture;
+    capture = [&](QTreeWidgetItem* item, int depth) {
+        ExtractionNode node;
+        node.name = pearegui::sanitizeFileName(iconNameForItem(item));
+        node.resource = item->data(0, TypeRole).isValid();
+        node.fileEntry = isFileEntryType(item->data(0, TypeRole).toString());
+        node.directory = !node.resource || isDirectoryEntryType(item->data(0, TypeRole).toString());
+        node.error = item->data(0, ExpansionErrorRole).toString();
+        if (depth > 128) { node.error = QStringLiteral("Directory depth limit exceeded"); return node; }
+        if (node.resource) {
+            node.source = sourceId(sessionOf(item), item);
+            node.folder = item->data(0, FolderIndexRole).toULongLong();
+            node.index = item->data(0, ResourceIndexRole).toULongLong();
+            node.expected = identity(item);
+            if (recursiveResources && item->data(0, ChildSessionRole).isValid())
+                sourceId(reinterpret_cast<pearegui::Session*>(quintptr(item->data(0, ChildSessionRole).toULongLong())), item);
+        }
+        if ((node.directory || recursiveResources) && node.error.isEmpty()) {
+            for (int i = 0; i < item->childCount(); ++i) {
+                auto* child = item->child(i);
+                if (!child->data(0, PlaceholderRole).toBool()) node.children.push_back(capture(child, depth + 1));
+            }
+        }
+        return node;
+    };
+    QSet<QTreeWidgetItem*> selection;
+    for (auto* item : items) selection.insert(item);
+    for (auto* item : items) {
+        if (!item || item->data(0, PlaceholderRole).toBool()) continue;
+        bool covered = false;
+        QStringList parents;
+        for (auto* parent = includeParents ? item->parent() : nullptr; parent; parent = parent->parent()) {
+            const bool directory = !parent->data(0, TypeRole).isValid() ||
+                isDirectoryEntryType(parent->data(0, TypeRole).toString());
+            covered = covered || (directory && selection.contains(parent));
+            if (!detailsMode_ || parent != currentDetailsLocation_)
+                parents.prepend(pearegui::sanitizeFileName(iconNameForItem(parent)));
+            if (detailsMode_ && parent == currentDetailsLocation_) break;
+        }
+        if (!covered) {
+            auto node = capture(item, 0);
+            node.parents = parents;
+            request.roots.push_back(std::move(node));
+        }
+    }
+    return request;
+}
+
+QJsonObject MainWindow::executeExtraction(const ExtractionRequest& request) {
+    QScopedValueRollback<bool> active(extractionActive_, true);
+    QProgressDialog progress(request.recursiveResources ? QStringLiteral("Exporting nested resources")
+        : QStringLiteral("Extracting selected items"), QStringLiteral("Cancel"), 0, 0, this);
+    progress.setObjectName(QStringLiteral("extractionProgress"));
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setAutoClose(false);
+    progress.setAutoReset(false);
+    if (auto* label = progress.findChild<QLabel*>()) label->setTextFormat(Qt::PlainText);
+    QEventLoop loop;
+    QJsonObject report;
+    bool stopping = false;
+    auto* worker = QThread::create([&] {
+        const bool separateThread = QThread::currentThread() != qApp->thread();
+        QElapsedTimer updates;
+        updates.start();
+        bool first = true;
+        report = runExtraction(request, [&](const QString& name, quint64 offset, quint64 total) {
+            if (QThread::currentThread()->isInterruptionRequested()) return false;
+            if (first || updates.elapsed() >= 50) {
+                QMetaObject::invokeMethod(&progress, [&progress, &stopping, name, offset, total] {
+                    if (stopping) return;
+                    progress.setLabelText(QStringLiteral("Extracting %1 (%2 of %3 bytes)")
+                        .arg(name, QString::number(offset), QString::number(total)));
+                    progress.setRange(0, total ? 100 : 0);
+                    if (total) progress.setValue(int(static_cast<long double>(offset) * 100.0L / total));
+                }, Qt::QueuedConnection);
+                updates.restart();
+                first = false;
+            }
+            return !QThread::currentThread()->isInterruptionRequested();
+        }, [&](const ExtractionConflictInfo& info) {
+            ExtractionDecision decision;
+            if (QThread::currentThread()->isInterruptionRequested()) return decision;
+            QMetaObject::invokeMethod(&progress, [&] {
+                if (stopping) return;
+                ExtractionConflictDialog dialog(info.path, info.incomingSize, info.existingSize,
+                                                info.existingModified, &progress);
+                connect(&progress, &QProgressDialog::canceled, &dialog, &QDialog::reject);
+                if (dialog.exec() == QDialog::Accepted) {
+                    decision.conflict = dialog.conflict();
+                    decision.applyToAll = dialog.applyToAll();
+                    decision.cancelled = false;
+                }
+            }, Qt::BlockingQueuedConnection);
+            return decision;
+        });
+        report.insert(QStringLiteral("uses_worker"), separateThread);
+        report.insert(QStringLiteral("interactive_priority"), QThread::currentThread()->priority() == QThread::NormalPriority);
+    });
+    connect(worker, &QThread::finished, &loop, &QEventLoop::quit);
+    const auto cancellation = connect(&progress, &QProgressDialog::canceled, this, [&] {
+        stopping = true;
+        worker->requestInterruption();
+        progress.setLabelText(QStringLiteral("Stopping after the current read or container operation..."));
+        progress.setCancelButton(nullptr);
+        progress.show();
+    });
+    progress.show();
+    worker->start(QThread::NormalPriority);
+    loop.exec();
+    worker->wait();
+    disconnect(cancellation);
+    progress.close();
+    delete worker;
+    return report;
 }
 
 void MainWindow::exportSelectedConverted(const QString& extension) {
     const auto items = treeView_->selectedItems();
-    if (items.isEmpty() || !items.first()->data(0, TypeRole).isValid()) return;
+    if (items.size() != 1 || !items.first()->data(0, TypeRole).isValid()) return;
     const QString base = pearegui::sanitizeFileName(
-        QFileInfo(currentFilePath_).completeBaseName() + QStringLiteral("_") +
-        items.first()->data(0, TypeRole).toString() + QStringLiteral("_") +
-        items.first()->data(0, NameRole).toString());
+        QFileInfo(items.first()->data(0, NameRole).toString()).completeBaseName());
     const size_t folder = items.first()->data(0, FolderIndexRole).toULongLong(),
                  index = items.first()->data(0, ResourceIndexRole).toULongLong();
-    pearegui::Resource resource = sessionOf(items.first())->openResource(folder, index);
+    auto* owner = sessionOf(items.first());
+    pearegui::Resource resource = owner ? owner->openResource(folder, index) : pearegui::Resource();
     QVector<QByteArray> files =
-        resource.isValid() ? resource.convert(extension, sessionOf(items.first()))
+        resource.isValid() ? resource.convert(extension, owner)
                            : QVector<QByteArray>();
     if (files.isEmpty())
         files = extension == QStringLiteral(".png") ? currentPreview_.pngs : currentPreview_.texts;
@@ -4016,10 +8000,10 @@ void MainWindow::exportSelectedConverted(const QString& extension) {
                                          QStringLiteral("%1 file (*%2);;All files (*.*)")
                                              .arg(extension.mid(1).toUpper(), extension));
         if (path.isEmpty()) return;
-        QFile f(path);
-        if (!f.open(QIODevice::WriteOnly) || f.write(files.first()) != files.first().size()) {
+        QString error;
+        if (!writeConvertedToPath(files.first(), path, &error)) {
             QMessageBox::warning(this, QStringLiteral("Export resource"),
-                                 QStringLiteral("Cannot write converted resource to %1").arg(path));
+                                 QStringLiteral("Cannot write converted resource to %1\n%2").arg(path, error));
             return;
         }
         messageLabel_->setText(QStringLiteral("Exported converted resource: %1").arg(path));
@@ -4029,107 +8013,68 @@ void MainWindow::exportSelectedConverted(const QString& extension) {
         this, QStringLiteral("Select the folder for the converted resource files"),
         QDir::homePath());
     if (destination.isEmpty()) return;
-    int exported = 0;
+    int exported = 0, failed = 0;
     for (int i = 0; i < files.size(); ++i) {
         const QString path = pearegui::uniquePath(
             QDir(destination)
                 .filePath(QStringLiteral("%1_%2%3").arg(base).arg(i + 1).arg(extension)));
-        QFile f(path);
-        if (f.open(QIODevice::WriteOnly) && f.write(files[i]) == files[i].size()) ++exported;
+        QString error;
+        if (writeConvertedToPath(files[i], path, &error)) ++exported;
+        else ++failed;
     }
-    messageLabel_->setText(QStringLiteral("Exported %1 converted resource files to %2")
-                               .arg(exported)
+    messageLabel_->setText(QStringLiteral("%1 exported, %2 failed: %3")
+                               .arg(exported).arg(failed)
                                .arg(destination));
 }
 
 void MainWindow::exportAllResources() {
-    if (!currentSession_.isOpen() || currentFilePath_.isEmpty() || folderMode_) return;
+    if (extractionActive_ || !currentSession_.isOpen() || currentFilePath_.isEmpty() || folderMode_) return;
     const QString destination = QFileDialog::getExistingDirectory(
         this, QStringLiteral("Select the destination folder for all original resources"),
         QDir::homePath());
     if (destination.isEmpty()) return;
+    const QString summary = exportAllResourcesToDirectory(destination);
+    if (summary.isEmpty()) return;
+    messageLabel_->setText(summary);
+    showExtractionReport(lastExtractionReport_);
+}
+
+QString MainWindow::exportAllResourcesToDirectory(const QString& destination) {
+    if (extractionActive_ || !currentSession_.isOpen() || currentFilePath_.isEmpty() || folderMode_)
+        return {};
     const QString root =
         QDir(destination)
             .filePath(pearegui::sanitizeFileName(QFileInfo(currentFilePath_).completeBaseName()) +
                       QStringLiteral("_resources"));
-    QDir().mkpath(root);
-    int exported = 0, failed = 0;
-    std::function<void(QTreeWidgetItem*, const QStringList&, int)> exportNode;
-    exportNode = [&](QTreeWidgetItem* item, const QStringList& parentPath, int depth) {
-        if (!item || depth > 32) return;
-        if (item->data(0, PendingRole).toBool()) expandContainerItem(item);
-        const bool resourceNode = item->data(0, TypeRole).isValid();
-        const QString name = item->data(0, NameRole).toString().isEmpty()
-            ? item->text(0) : item->data(0, NameRole).toString();
-        const bool nestedSession = item->data(0, ChildSessionRole).isValid();
-        if (nestedSession) {
-            QStringList nestedPath = parentPath;
-            nestedPath << pearegui::sanitizeFileName(name);
-            for (int i = 0; i < item->childCount(); ++i)
-                exportNode(item->child(i), nestedPath, depth + 1);
-            return;
-        }
-        if (resourceNode) {
-            pearegui::Session* owner = sessionOf(item);
-            const size_t folder = item->data(0, FolderIndexRole).toULongLong();
-            const size_t index = item->data(0, ResourceIndexRole).toULongLong();
-            pearegui::Resource resource = owner ? owner->openResource(folder, index)
-                                                 : pearegui::Resource();
-            if (!resource.isValid()) {
-                ++failed;
-                return;
-            }
-            const pearegui::ResourceContext context = resource.context();
-            const QByteArray payload = resource.payload();
-            QStringList relative = parentPath;
-            QString fileName = pearegui::sanitizeFileName(context.identifier);
-            if (QFileInfo(context.identifier).suffix().isEmpty())
-                fileName += pearegui::originalExtension(context.type, payload,
-                                                        context.identifier);
-            relative << fileName;
-            QString destinationPath = root;
-            for (const QString& part : relative)
-                destinationPath = QDir(destinationPath).filePath(pearegui::sanitizeFileName(part));
-            const QFileInfo targetInfo(destinationPath);
-            QDir().mkpath(targetInfo.absolutePath());
-            destinationPath = pearegui::uniquePath(destinationPath);
-            QFile file(destinationPath);
-            if (!file.open(QIODevice::WriteOnly) || file.write(payload) != payload.size()) {
-                ++failed;
-                return;
-            }
-            ++exported;
-            return;
-        }
-        QStringList nestedPath = parentPath;
-        nestedPath << pearegui::sanitizeFileName(item->text(0));
-        for (int i = 0; i < item->childCount(); ++i)
-            exportNode(item->child(i), nestedPath, depth + 1);
-    };
-
+    QList<QTreeWidgetItem*> items;
     QTreeWidgetItem* scope = detailsMode_ ? currentDetailsLocation_ : treeView_->currentItem();
     if (scope) {
-        if (scope->data(0, PendingRole).toBool()) expandContainerItem(scope);
-        if (scope->data(0, ChildSessionRole).isValid()) {
-            const QString scopeName = scope->data(0, NameRole).toString().isEmpty()
-                ? scope->text(0) : scope->data(0, NameRole).toString();
+        if (!scope->data(0, ChildSessionRole).isValid()) {
             for (int i = 0; i < scope->childCount(); ++i)
-                exportNode(scope->child(i), {pearegui::sanitizeFileName(scopeName)}, 0);
-        } else if (scope->childCount() > 0) {
-            for (int i = 0; i < scope->childCount(); ++i)
-                exportNode(scope->child(i), {}, 0);
-        } else {
-            exportNode(scope, {}, 0);
+                if (!scope->child(i)->data(0, PlaceholderRole).toBool()) items.append(scope->child(i));
         }
+        if (items.isEmpty()) items.append(scope);
     } else {
         for (int i = 0; i < treeView_->topLevelItemCount(); ++i)
-            exportNode(treeView_->topLevelItem(i), {}, 0);
+            items.append(treeView_->topLevelItem(i));
     }
+    ExtractionOptions options;
+    options.destination = root;
+    options.preservePaths = true;
+    options.conflict = ExtractionOptions::KeepBoth;
+    QElapsedTimer elapsed;
+    elapsed.start();
+    auto request = captureExtraction(items, options, true, false);
+    request.enumerateRoot = scope == nullptr;
+    lastExtractionReport_ = executeExtraction(request);
+    lastExtractionReport_.insert(QStringLiteral("elapsed_ms"), double(elapsed.elapsed()));
     QString summary =
-        QStringLiteral("Exported %1 original resources to %2").arg(exported).arg(root);
+        QStringLiteral("Exported %1 original resources to %2")
+            .arg(lastExtractionReport_.value(QStringLiteral("extracted")).toInt()).arg(root);
+    const int failed = lastExtractionReport_.value(QStringLiteral("failed")).toInt();
     if (failed) summary += QStringLiteral(". Failed: %1").arg(failed);
-    messageLabel_->setText(summary);
-    QMessageBox::information(this, QStringLiteral("Export all resources"), summary);
+    if (lastExtractionReport_.value(QStringLiteral("cancelled")).toBool()) summary += QStringLiteral(". Canceled");
+    return summary;
 }
 
 void MainWindow::showAbout() {

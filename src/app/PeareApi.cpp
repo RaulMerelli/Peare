@@ -4,11 +4,16 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QtEndian>
+#include <algorithm>
+#include <atomic>
+#include <cstring>
 #include <map>
 #include <utility>
 
 namespace pearegui {
 namespace {
+
+std::atomic<quint64> fullPayloadRequests{0};
 
 peare_status setTibxKeyPassphrase(peare_opener_handle handle, const QString& passphrase) {
     if (passphrase.contains(QChar(0))) return PEARE_STATUS_INVALID_ARGUMENT;
@@ -44,6 +49,11 @@ peare_status resolveResource(void* userData, const char* typeUtf8, size_t typeLe
 }
 
 } // namespace
+
+quint64 fullPayloadRequestCount()
+{
+    return fullPayloadRequests.load(std::memory_order_relaxed);
+}
 
 QString blobToString(const peare_blob& blob)
 {
@@ -148,6 +158,23 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_LHA: return QStringLiteral("LHA / LZH");
     case PEARE_CONTAINER_RAR4: return QStringLiteral("RAR4");
     case PEARE_CONTAINER_RAR5: return QStringLiteral("RAR5");
+    case PEARE_CONTAINER_SEVEN_ZIP: return QStringLiteral("7-Zip");
+    case PEARE_CONTAINER_GZIP: return QStringLiteral("GZIP");
+    case PEARE_CONTAINER_XZ: return QStringLiteral("XZ");
+    case PEARE_CONTAINER_INTEL_HEX: return QStringLiteral("Intel HEX");
+    case PEARE_CONTAINER_DEB: return QStringLiteral("Debian package");
+    case PEARE_CONTAINER_RPM: return QStringLiteral("RPM package");
+    case PEARE_CONTAINER_CHM: return QStringLiteral("CHM");
+    case PEARE_CONTAINER_KWAJ: return QStringLiteral("KWAJ");
+    case PEARE_CONTAINER_XBCOMPRESS: return QStringLiteral("XBCOMPRESS");
+    case PEARE_CONTAINER_NSIS: return QStringLiteral("NSIS");
+    case PEARE_CONTAINER_ANDROID_SPARSE: return QStringLiteral("Android sparse image");
+    case PEARE_CONTAINER_ANDROID_SUPER: return QStringLiteral("Android super image");
+    case PEARE_CONTAINER_XNB: return QStringLiteral("XNB");
+    case PEARE_CONTAINER_DXBC: return QStringLiteral("DXBC");
+    case PEARE_CONTAINER_NUP: return QStringLiteral("NUP");
+    case PEARE_CONTAINER_XDBF: return QStringLiteral("XDBF");
+    case PEARE_CONTAINER_ANDROID_APK: return QStringLiteral("Android APK");
     default: return QStringLiteral("Unknown");
     }
 }
@@ -169,6 +196,20 @@ QString sanitizeFileName(QString value)
     value = value.trimmed();
     while (value.endsWith(QLatin1Char('.'))) value.chop(1);
     return value.isEmpty() ? QStringLiteral("resource") : value;
+}
+
+QString fileIdentityKey(const QString& path)
+{
+    const QFileInfo info(path);
+    QString resolved = info.canonicalFilePath();
+    if (resolved.isEmpty()) {
+        const QString parent = QFileInfo(info.absolutePath()).canonicalFilePath();
+        resolved = parent.isEmpty() ? info.absoluteFilePath() : QDir(parent).filePath(info.fileName());
+    }
+#ifdef Q_OS_WIN
+    resolved = resolved.toCaseFolded();
+#endif
+    return resolved;
 }
 
 QString uniquePath(const QString& path)
@@ -232,6 +273,7 @@ Resource& Resource::operator=(Resource&& other) noexcept
 
 QByteArray Resource::payload() const
 {
+    fullPayloadRequests.fetch_add(1, std::memory_order_relaxed);
     if (rawValid_) return rawPayload_;
     peare_blob blob{};
     if (!handle_ || peare_resource_get_payload(handle_, &blob) != PEARE_STATUS_OK) return {};
@@ -240,11 +282,31 @@ QByteArray Resource::payload() const
     return result;
 }
 
+peare_status Resource::read(quint64 offset, char* buffer, size_t capacity,
+                            size_t* bytesRead) const
+{
+    if (!bytesRead || (capacity && !buffer)) return PEARE_STATUS_INVALID_ARGUMENT;
+    *bytesRead = 0;
+    if (rawValid_) {
+        const size_t size = size_t(rawPayload_.size());
+        if (offset > size) return PEARE_STATUS_OUT_OF_RANGE;
+        const size_t count = std::min(capacity, size - size_t(offset));
+        if (count) std::memcpy(buffer, rawPayload_.constData() + size_t(offset), count);
+        *bytesRead = count;
+        return PEARE_STATUS_OK;
+    }
+    if (!handle_) return PEARE_STATUS_INVALID_HANDLE;
+    return peare_resource_read(handle_, offset,
+                               reinterpret_cast<uint8_t*>(buffer), capacity, bytesRead);
+}
+
 QStringList Resource::convertedExtensions(const Session* session) const
 {
-    QStringList result;
-    const QByteArray bytes = payload();
     const ResourceContext resourceContext = context();
+    QStringList result;
+    if (resourceContext.isContainer)
+        return result;
+    const QByteArray bytes = payload();
     const QByteArray platform = platformContextUtf8(resourceContext.platform);
     const QByteArray type = resourceContext.type.toUtf8();
     ResourceResolverContext resolver(session);
@@ -293,12 +355,19 @@ QVector<QByteArray> Resource::convert(const QString& extension, const Session* s
     peare_resource_conversion_array_free(&array); return result;
 }
 
-ResourceContext Resource::context() const
+ResourceContext Resource::context(peare_status* status) const
 {
+    if (status) *status = PEARE_STATUS_OK;
     if (rawValid_) return rawContext_;
     ResourceContext result;
     peare_resource_context context{};
-    if (!handle_ || peare_resource_get_context(handle_, &context) != PEARE_STATUS_OK) return result;
+    const peare_status readStatus = handle_ ? peare_resource_get_context(handle_, &context)
+                                           : PEARE_STATUS_INVALID_HANDLE;
+    if (status) *status = readStatus;
+    if (readStatus != PEARE_STATUS_OK) {
+        peare_resource_context_free(&context);
+        return result;
+    }
     result.containerFormat = context.container_format;
     result.platform = context.platform;
     result.sourceName = blobToString(context.source_name_utf8);
@@ -356,10 +425,14 @@ std::unique_ptr<Session> Session::openNested(size_t folder, size_t resource,
     if (src)
         peare_source_destroy(src);
     peare_resource_destroy(rh);
-    if (status) *status = result;
-    // Only surface it if it actually opened as something navigable.
-    if (!child->open_ || child->folderCount() == 0)
+    if (child->open_) {
+        const size_t folders = child->folderCount(&result);
+        if (status) *status = result;
+        if (result != PEARE_STATUS_OK || folders == 0) return nullptr;
+    } else {
+        if (status) *status = result;
         return nullptr;
+    }
     return child;
 }
 
@@ -370,6 +443,83 @@ Session::~Session() {
     tibxPrivateKey_.fill(0);
     tibxKeyPassphrase_.fill(QChar(0));
 }
+void Session::swap(Session& other) noexcept
+{
+    std::swap(handle_, other.handle_);
+    std::swap(open_, other.open_);
+    std::swap(lastStatus_, other.lastStatus_);
+    password_.swap(other.password_);
+    tibxPrivateKey_.swap(other.tibxPrivateKey_);
+    tibxKeyPassphrase_.swap(other.tibxKeyPassphrase_);
+}
+SessionLocation::~SessionLocation()
+{
+    password.fill(QChar(0));
+    privateKey.fill(0);
+    keyPassphrase.fill(QChar(0));
+}
+
+bool SessionPath::unchanged() const
+{
+    const QFileInfo info(sourcePath);
+    return !info.isDir() && info.size() == sourceSize && info.lastModified() == sourceModified;
+}
+
+std::unique_ptr<Session> openSessionPath(const SessionPath& path, peare_status* status, QString* error,
+                                       const std::function<bool()>& interrupted)
+{
+    auto fail = [&](peare_status result, const QString& reason) -> std::unique_ptr<Session> {
+        if (status) *status = result;
+        if (error) *error = reason;
+        return {};
+    };
+    std::vector<int> chain;
+    for (int id = path.target; ; id = path.sources[size_t(id)].parent) {
+        if (id < 0 || size_t(id) >= path.sources.size())
+            return fail(PEARE_STATUS_INVALID_ARGUMENT, QStringLiteral("Invalid source ancestry"));
+        chain.push_back(id);
+        const int parent = path.sources[size_t(id)].parent;
+        if (parent == -1 && id == 0) break;
+        if (parent < 0 || parent >= id)
+            return fail(PEARE_STATUS_INVALID_ARGUMENT, QStringLiteral("Invalid source ancestry"));
+    }
+    if (!path.unchanged())
+        return fail(PEARE_STATUS_INTEGRITY_FAILED, QStringLiteral("The source changed. Reopen it before browsing."));
+    std::reverse(chain.begin(), chain.end());
+    std::unique_ptr<Session> session;
+    for (int id : chain) {
+        if (interrupted && interrupted())
+            return fail(PEARE_STATUS_NOT_OPEN, QStringLiteral("Opening stopped"));
+        const auto& location = path.sources[size_t(id)];
+        if (!location.error.isEmpty()) return fail(PEARE_STATUS_NOT_OPEN, location.error);
+        if (!session) {
+            session.reset(new Session());
+            QString reason;
+            if (!session->openFile(path.sourcePath, &reason, location.password, location.privateKey, location.keyPassphrase))
+                return fail(session->lastStatus(), reason);
+        } else {
+            peare_status result = PEARE_STATUS_OK;
+            auto resource = session->openResource(location.folder, location.index, &result);
+            if (result != PEARE_STATUS_OK) return fail(result, statusText(result));
+            const auto context = resource.context(&result);
+            if (result != PEARE_STATUS_OK) return fail(result, statusText(result));
+            const auto& expected = location.expected;
+            if (context.identifier != expected.identifier || context.type != expected.type ||
+                context.language != expected.language || context.dataSize != expected.dataSize)
+                return fail(PEARE_STATUS_INTEGRITY_FAILED, QStringLiteral("The resource changed after selection"));
+            auto child = session->openNested(location.folder, location.index, location.password,
+                location.privateKey, &result, location.keyPassphrase);
+            if (!child) return fail(result, result == PEARE_STATUS_OK ? QString() : statusText(result));
+            session = std::move(child);
+        }
+    }
+    if (!path.unchanged())
+        return fail(PEARE_STATUS_INTEGRITY_FAILED, QStringLiteral("The source changed. Reopen it before browsing."));
+    if (status) *status = PEARE_STATUS_OK;
+    if (error) error->clear();
+    return session;
+}
+
 bool Session::openFile(const QString& path, QString* error, const QString& password,
                        const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase)
 {
@@ -430,18 +580,52 @@ QString Session::description() const
     peare_blob_free(&b);
     return result;
 }
-size_t Session::folderCount() const { size_t n=0; return handle_ && peare_opener_get_folder_count(handle_,&n)==PEARE_STATUS_OK ? n : 0; }
-QString Session::folderType(size_t folder) const
+QStringList Session::sourceFiles(peare_status* status) const
 {
-    peare_blob b{}; if (!handle_ || peare_opener_get_folder_type(handle_,folder,&b)!=PEARE_STATUS_OK) return {};
-    const QString s=blobToString(b); peare_blob_free(&b); return s;
+    QStringList paths;
+    size_t count = 0;
+    peare_status result = peare_opener_get_source_file_count(handle_, &count);
+    for (size_t index = 0; result == PEARE_STATUS_OK && index < count; ++index) {
+        peare_blob path{};
+        result = peare_opener_get_source_file_path(handle_, index, &path);
+        if (result == PEARE_STATUS_OK) paths.append(blobToString(path));
+        peare_blob_free(&path);
+    }
+    if (status) *status = result;
+    return result == PEARE_STATUS_OK ? paths : QStringList();
 }
-size_t Session::resourceCount(size_t folder) const { size_t n=0; return handle_ && peare_opener_get_resource_count(handle_,folder,&n)==PEARE_STATUS_OK ? n : 0; }
-Resource Session::openResource(size_t folder, size_t resource) const
+
+size_t Session::folderCount(peare_status* status) const
 {
-    peare_resource_handle h=nullptr;
-    if (!handle_ || peare_opener_open_resource_at(handle_,folder,resource,&h)!=PEARE_STATUS_OK) return {};
-    return Resource(h);
+    size_t count = 0;
+    const peare_status result = handle_ ? peare_opener_get_folder_count(handle_, &count) : PEARE_STATUS_INVALID_HANDLE;
+    if (status) *status = result;
+    return result == PEARE_STATUS_OK ? count : 0;
+}
+QString Session::folderType(size_t folder, peare_status* status) const
+{
+    peare_blob name{};
+    const peare_status result = handle_ ? peare_opener_get_folder_type(handle_, folder, &name) : PEARE_STATUS_INVALID_HANDLE;
+    if (status) *status = result;
+    const QString text = result == PEARE_STATUS_OK ? blobToString(name) : QString();
+    peare_blob_free(&name);
+    return text;
+}
+size_t Session::resourceCount(size_t folder, peare_status* status) const
+{
+    size_t count = 0;
+    const peare_status result = handle_ ? peare_opener_get_resource_count(handle_, folder, &count) : PEARE_STATUS_INVALID_HANDLE;
+    if (status) *status = result;
+    return result == PEARE_STATUS_OK ? count : 0;
+}
+Resource Session::openResource(size_t folder, size_t resource, peare_status* status) const
+{
+    peare_resource_handle handle = nullptr;
+    const peare_status result = handle_ ? peare_opener_open_resource_at(handle_, folder, resource, &handle) : PEARE_STATUS_INVALID_HANDLE;
+    if (status) *status = result;
+    Resource opened(handle);
+    if (result != PEARE_STATUS_OK) return {};
+    return opened;
 }
 
 Resource Session::findResource(const QString& type, const QString& identifier, const QString& language) const

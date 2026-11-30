@@ -155,7 +155,7 @@ ModulePtr WimModule::open(const QString& filePath) {
         }
         parts.push_back(std::move(source));
     }
-    return open(parts, filePath);
+    return withSourceFiles(open(parts, filePath), paths);
 }
 
 }  // namespace peare

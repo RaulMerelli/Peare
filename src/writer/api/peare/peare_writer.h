@@ -32,7 +32,8 @@ typedef enum peare_writer_status {
     PEARE_WRITER_ALLOCATION_FAILED,
     PEARE_WRITER_INTERNAL_ERROR,
     PEARE_WRITER_UNSUPPORTED_OPERATION,
-    PEARE_WRITER_ENTRY_NOT_FOUND
+    PEARE_WRITER_ENTRY_NOT_FOUND,
+    PEARE_WRITER_CANCELLED
 } peare_writer_status;
 
 typedef uint32_t peare_writer_update_capabilities;
@@ -57,6 +58,26 @@ typedef struct peare_writer_variant {
     const char *display_name;
 } peare_writer_variant;
 
+typedef uint32_t peare_writer_create_security_capabilities;
+
+typedef enum peare_writer_create_security_capability {
+    PEARE_WRITER_CREATE_PASSWORD = 1u << 0,
+    PEARE_WRITER_CREATE_ENCRYPTED_NAMES = 1u << 1
+} peare_writer_create_security_capability;
+
+typedef struct peare_writer_create_security {
+    peare_writer_create_security_capabilities capabilities;
+    const char *method_name;
+} peare_writer_create_security;
+
+typedef uint32_t peare_writer_create_capabilities;
+
+typedef enum peare_writer_create_capability {
+    PEARE_WRITER_CREATE_EMPTY_OUTPUT = 1u << 0,
+    PEARE_WRITER_CREATE_EMPTY_NEEDS_EXTENSION = 1u << 1,
+    PEARE_WRITER_CREATE_DIRECTORY_INPUT = 1u << 2
+} peare_writer_create_capability;
+
 typedef struct peare_writer_input_file {
     const char *source_path_utf8;
     const char *entry_name_utf8;
@@ -67,6 +88,15 @@ typedef struct peare_writer_create_options {
     const char *variant_id_utf8;
     const char *filesystem_id_utf8;
 } peare_writer_create_options;
+
+typedef enum peare_writer_batch_phase {
+    PEARE_WRITER_BATCH_SCANNING = 0,
+    PEARE_WRITER_BATCH_WRITING,
+    PEARE_WRITER_BATCH_FINALIZING
+} peare_writer_batch_phase;
+
+typedef int (*peare_writer_batch_callback)(void *context, peare_writer_batch_phase phase,
+    const char *entry_name_utf8, size_t completed, size_t total);
 
 PEARE_WRITER_API peare_writer_status peare_writer_create(peare_writer_handle *out_writer);
 PEARE_WRITER_API void peare_writer_destroy(peare_writer_handle writer);
@@ -81,6 +111,13 @@ PEARE_WRITER_API size_t peare_writer_create_variant_count(
     const char *format_id_utf8);
 PEARE_WRITER_API peare_writer_status peare_writer_get_create_variant(
     const char *format_id_utf8, size_t index, peare_writer_variant *out_variant);
+PEARE_WRITER_API peare_writer_status peare_writer_get_create_security(
+    const char *format_id_utf8, const char *variant_id_utf8,
+    peare_writer_create_security *out_security);
+PEARE_WRITER_API peare_writer_status peare_writer_get_create_capabilities(
+    const char *format_id_utf8, const char *variant_id_utf8,
+    peare_writer_create_capabilities *out_capabilities);
+PEARE_WRITER_API const char *peare_writer_create_empty_extensions(const char *format_id_utf8);
 PEARE_WRITER_API peare_writer_status peare_writer_create_begin(
     peare_writer_handle writer, const char *format_id_utf8,
     const char *output_path_utf8);
@@ -100,6 +137,11 @@ PEARE_WRITER_API peare_writer_status peare_writer_add_files_to_ex(
     peare_writer_handle writer, const char *target_path_utf8,
     const peare_writer_create_options *create_options, size_t target_index,
     const peare_writer_input_file *files, size_t file_count);
+PEARE_WRITER_API peare_writer_status peare_writer_add_paths_to_ex(
+    peare_writer_handle writer, const char *target_path_utf8,
+    const peare_writer_create_options *create_options, size_t target_index,
+    const peare_writer_input_file *paths, size_t path_count,
+    peare_writer_batch_callback progress, void *context);
 PEARE_WRITER_API peare_writer_status peare_writer_finish(
     peare_writer_handle writer);
 

@@ -262,7 +262,7 @@ ModulePtr XvaModule::open(const fs::ByteStorePtr& file, const QString& sourceNam
         const std::vector<fs::PartitionInfo> parts = fs::readPartitionTable(disk);
         const auto contextStores = fs::makePartitionContextStores(disk, parts);
         auto addEntry = [&](const QString& name, std::int64_t off, std::int64_t len,
-                            const fs::ByteStorePtr& content = fs::ByteStorePtr()) {
+                            const fs::ByteStorePtr& content) {
             ResourceEntry entry;
             entry.type = QStringLiteral("DISK_PARTITION");
             entry.isEmbeddedFile = true;
@@ -277,7 +277,7 @@ ModulePtr XvaModule::open(const fs::ByteStorePtr& file, const QString& sourceNam
             ? QStringLiteral("Disk %1").arg(di + 1)
             : diskInfo.label;
         if (parts.empty()) {
-            addEntry(QStringLiteral("%1 - Whole disk").arg(diskName), 0, disk->capacity());
+            addEntry(QStringLiteral("%1 - Whole disk").arg(diskName), 0, disk->capacity(), fs::ByteStorePtr());
         } else {
             for (std::size_t pi = 0; pi < parts.size(); ++pi) {
                 const fs::PartitionInfo& p = parts[pi];

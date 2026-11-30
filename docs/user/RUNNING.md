@@ -1,5 +1,13 @@
 # Run Peare
 
+## First workflow
+
+Use **Open file** for an archive or disk image, or **Open folder** for local files.
+Selecting a file shows its metadata. Use **Preview** or **F3** to inspect its contents.
+Open a nested container only when you need to browse inside it.
+Use **Extract** to copy original files without requesting their preview.
+See the [GUI guide](GUI.md) for search, creation, editing, and keyboard commands.
+
 ## Windows
 
 Download and extract the portable Windows ZIP. Run `Peare.exe` from the extracted

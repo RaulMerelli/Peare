@@ -7,6 +7,7 @@ namespace peare {
 class XexModule final : public IModule, public IResourceContainer {
 public:
     static std::unique_ptr<XexModule> open(const QString& filePath);
+    static std::unique_ptr<XexModule> open(const QByteArray& data, const QString& logicalName);
     const ModuleInfo& info() const noexcept override { return info_; }
     const QVector<ResourceEntry>& resources() const noexcept override { return resources_; }
 private:

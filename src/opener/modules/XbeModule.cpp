@@ -226,17 +226,24 @@ QString certificateSummary(quint32 titleId, const QString& title, quint32 allowe
 } // namespace
 
 std::unique_ptr<XbeModule> XbeModule::open(const QString& filePath) {
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        auto module = std::unique_ptr<XbeModule>(new XbeModule);
+        module->info_.filePath = filePath;
+        module->info_.format = ModuleFormat::XBE;
+        module->info_.description = QStringLiteral("Original Xbox Executable (XBE)");
+        module->info_.error = file.errorString();
+        return module;
+    }
+    return open(file.readAll(), filePath);
+}
+
+std::unique_ptr<XbeModule> XbeModule::open(const QByteArray& data, const QString& filePath) {
     auto module = std::unique_ptr<XbeModule>(new XbeModule);
     module->info_.filePath = filePath;
     module->info_.format = ModuleFormat::XBE;
     module->info_.description = QStringLiteral("Original Xbox Executable (XBE)");
 
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) {
-        module->info_.error = file.errorString();
-        return module;
-    }
-    const QByteArray data = file.readAll();
     if (data.size() < 0x178 || data.left(4) != QByteArrayLiteral("XBEH")) {
         module->info_.error = QStringLiteral("Invalid XBE header");
         return module;

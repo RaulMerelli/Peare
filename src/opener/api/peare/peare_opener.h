@@ -60,6 +60,10 @@ PEARE_OPENER_API peare_status peare_opener_get_container_format(
     peare_opener_handle opener, peare_container_format *out_format);
 PEARE_OPENER_API peare_status peare_opener_get_description(
     peare_opener_handle opener, peare_blob *out_description_utf8);
+PEARE_OPENER_API peare_status peare_opener_get_source_file_count(
+    peare_opener_handle opener, size_t *out_count);
+PEARE_OPENER_API peare_status peare_opener_get_source_file_path(
+    peare_opener_handle opener, size_t index, peare_blob *out_path_utf8);
 PEARE_OPENER_API peare_status peare_opener_get_folder_count(peare_opener_handle opener, size_t *out_count);
 PEARE_OPENER_API peare_status peare_opener_get_folder_type(peare_opener_handle opener,
                                                     size_t folder_index,

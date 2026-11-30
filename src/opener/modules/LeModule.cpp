@@ -224,14 +224,24 @@ void appendLeStructure(QVector<ResourceEntry>& destination, const QByteArray& by
 
 std::unique_ptr<LeModule> LeModule::open(const QString& filePath)
 {
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        auto module = std::unique_ptr<LeModule>(new LeModule);
+        module->info_.filePath = filePath;
+        module->info_.format = ModuleFormat::LE;
+        module->info_.description = QStringLiteral("Linear Executable (LE)");
+        module->info_.error = file.errorString();
+        return module;
+    }
+    return open(file.readAll(), filePath);
+}
+
+std::unique_ptr<LeModule> LeModule::open(const QByteArray& fileBytes, const QString& filePath)
+{
     auto module = std::unique_ptr<LeModule>(new LeModule);
     module->info_.filePath = filePath;
     module->info_.format = ModuleFormat::LE;
     module->info_.description = QStringLiteral("Linear Executable (LE)");
-
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) { module->info_.error = file.errorString(); return module; }
-    const QByteArray fileBytes = file.readAll();
 
     quint32 leHeaderOffset = 0;
     if (fileBytes.size() >= 2 && u16(fileBytes, 0) == 0x454C) {

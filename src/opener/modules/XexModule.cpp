@@ -543,14 +543,25 @@ void appendRawResource(QVector<ResourceEntry>& resources, const QString& type, c
 
 std::unique_ptr<XexModule> XexModule::open(const QString& filePath)
 {
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        auto module = std::unique_ptr<XexModule>(new XexModule);
+        module->info_.filePath = filePath;
+        module->info_.format = ModuleFormat::XEX;
+        module->info_.description = QStringLiteral("Xbox 360 Executable (XEX)");
+        module->info_.error = file.errorString();
+        return module;
+    }
+    return open(file.readAll(), filePath);
+}
+
+std::unique_ptr<XexModule> XexModule::open(const QByteArray& data, const QString& filePath)
+{
     auto module = std::unique_ptr<XexModule>(new XexModule);
     module->info_.filePath = filePath;
     module->info_.format = ModuleFormat::XEX;
     module->info_.description = QStringLiteral("Xbox 360 Executable (XEX)");
 
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) { module->info_.error = file.errorString(); return module; }
-    const QByteArray data = file.readAll();
     const QByteArray magic = data.left(4);
     if (data.size() < 24 || (magic != QByteArrayLiteral("XEX1") && magic != QByteArrayLiteral("XEX2"))) {
         module->info_.error = QStringLiteral("Invalid XEX1/XEX2 header"); return module;

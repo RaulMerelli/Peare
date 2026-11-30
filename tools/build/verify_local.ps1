@@ -19,18 +19,15 @@ function Invoke-Git {
 }
 
 function Get-TempBytes {
-    if (-not (Test-Path $tmpRoot)) { return 0L }
-    $measure = Get-ChildItem -LiteralPath $tmpRoot -File -Recurse -Force |
-        Measure-Object -Property Length -Sum
-    if ($null -eq $measure.Sum) { return 0L }
-    return [long]$measure.Sum
+    return Get-DirectoryBytes $tmpRoot
 }
 
-function Get-TestOutputBytes {
-    if (-not (Test-Path $testOutput)) { return 0L }
+function Get-DirectoryBytes {
+    param([string]$Directory)
+    if (-not (Test-Path $Directory)) { return 0L }
     [long]$total = 0
     $pending = New-Object 'System.Collections.Generic.Stack[string]'
-    $pending.Push($testOutput)
+    $pending.Push($Directory)
     while ($pending.Count -gt 0) {
         $directory = $pending.Pop()
         try {
@@ -67,11 +64,26 @@ function Get-TestOutputBytes {
     return $total
 }
 
+function Get-TestOutputBytes {
+    return Get-DirectoryBytes $testOutput
+}
+
 function Assert-WorkingTreeMatchesIndex {
     & git diff --quiet
     if ($LASTEXITCODE -ne 0) {
         throw "Tracked working-tree changes must be staged before the local gate."
     }
+    $untracked = Invoke-Git @("ls-files", "--others", "--exclude-standard")
+    if ($untracked) {
+        throw "Untracked project files must be staged or ignored before the local gate."
+    }
+}
+
+function Assert-TestedTree {
+    param([string]$ExpectedTree)
+    Assert-WorkingTreeMatchesIndex
+    $currentTree = Invoke-Git @("write-tree")
+    if ($currentTree -ne $ExpectedTree) { throw "The staged tree changed during the local gate." }
 }
 
 function Assert-CiTestEnvironment {
@@ -129,6 +141,22 @@ function Assert-CiLinuxBuildContract {
             throw "Linux CI build contract is missing '$required'."
         }
     }
+}
+
+function Test-PhaseCache {
+    param([string]$Phase, [string]$Collection = "")
+    $arguments = @("tests/local_gate_cache.py", "check", $Phase)
+    if ($Collection) { $arguments += @("--collection", $Collection) }
+    & $python -3.12 @arguments | ForEach-Object { Write-Host $_ }
+    return $LASTEXITCODE -eq 0
+}
+
+function Save-PhaseCache {
+    param([string]$Phase, [string]$Evidence, [string]$Collection = "")
+    $arguments = @("tests/local_gate_cache.py", "record", $Phase, "--evidence", $Evidence)
+    if ($Collection) { $arguments += @("--collection", $Collection) }
+    & $python -3.12 @arguments
+    if ($LASTEXITCODE -ne 0) { throw "Could not save the $Phase result." }
 }
 
 function Invoke-LoggedTestRun {
@@ -268,6 +296,12 @@ $pythonExe = (& $python -3.12 -c "import sys; print(sys.executable)").Trim()
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pythonExe)) {
     throw "Could not resolve the Python 3.12 interpreter executable."
 }
+$gcc = Get-Command g++.exe -CommandType Application -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+$gccPath = if ($gcc) { $gcc.Source } else { "C:\mingw64\bin\g++.exe" }
+if (-not (Test-Path -LiteralPath $gccPath)) {
+    throw "Native Windows GCC is required for the strict C++11 check."
+}
 $includeCaseCheck = Join-Path $root "tests\check_include_case.py"
 & $python -3.12 $includeCaseCheck
 if ($LASTEXITCODE -ne 0) { throw "Source-relative include case check failed." }
@@ -284,8 +318,12 @@ if (-not (Test-Path $jdkRelease) -or -not (Select-String -LiteralPath $jdkReleas
     throw "Android packaging requires JDK 17: $env:JAVA_HOME"
 }
 $windowsBuild = Join-Path $root "tools\build\build_windows.bat"
-& cmd.exe /d /c "call `"$windowsBuild`""
-if ($LASTEXITCODE -ne 0) { throw "Official Windows build failed." }
+if (-not (Test-PhaseCache "windows")) {
+    $windowsLog = Join-Path $tmpRoot "local-gate-windows.log"
+    & cmd.exe /d /c "call `"$windowsBuild`"" | Tee-Object -FilePath $windowsLog
+    if ($LASTEXITCODE -ne 0) { throw "Official Windows build failed." }
+    Save-PhaseCache "windows" $windowsLog
+}
 
 $windowsCache = Join-Path $root "build-windows\CMakeCache.txt"
 if (-not (Select-String -LiteralPath $windowsCache -SimpleMatch `
@@ -303,12 +341,28 @@ foreach ($artifact in @(
     }
 }
 
+$compileDatabase = Join-Path $tmpRoot "local-gate-compile-commands.json"
+& $ninja.Source -C build-windows -f build-Release.ninja -t compdb |
+    Set-Content -LiteralPath $compileDatabase -Encoding utf8
+if ($LASTEXITCODE -ne 0) { throw "Could not export the Windows compile database." }
+if (-not (Test-PhaseCache "cpp11")) {
+    Invoke-LoggedTestRun -Python $pythonExe -Arguments @(
+        "tests/check_cpp11.py", "--compile-database", $compileDatabase,
+        "--compiler", $gccPath, "--report", (Join-Path $tmpRoot "local-gate-cpp11.json")
+    ) -LogName "local-gate-cpp11"
+    Save-PhaseCache "cpp11" (Join-Path $tmpRoot "local-gate-cpp11.json")
+}
+
 $env:ANDROID_NDK_ROOT = $androidNdk
 $env:ANDROID_SDK_ROOT = $androidSdk
 $env:PEARE_ANDROID_PLATFORM = "android-34"
 $androidBuild = Join-Path $root "tools\build\build_android.cmd"
-& cmd.exe /d /c "call `"$androidBuild`""
-if ($LASTEXITCODE -ne 0) { throw "Official Android build or APK packaging failed." }
+if (-not (Test-PhaseCache "android")) {
+    $androidLog = Join-Path $tmpRoot "local-gate-android.log"
+    & cmd.exe /d /c "call `"$androidBuild`"" | Tee-Object -FilePath $androidLog
+    if ($LASTEXITCODE -ne 0) { throw "Official Android build or APK packaging failed." }
+    Save-PhaseCache "android" $androidLog
+}
 $apk = Join-Path $root `
     "build-android\android-build\build\outputs\apk\debug\android-build-debug.apk"
 if (-not (Test-Path $apk)) { throw "Android APK is missing: $apk" }
@@ -321,16 +375,30 @@ $env:QT_QPA_PLATFORM = "offscreen"
 $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $root `
     "build-windows\test-plugins\platforms"
 $env:PEARE_ANDROID_APK = $null
-Invoke-LoggedTestRun -Python $pythonExe `
-    -Arguments @("tests/run_tests.py", "-q") -LogName "local-gate-tests"
+$env:USERPROFILE = Join-Path $tmpRoot "local-gate-home"
+New-Item -ItemType Directory -Path $env:USERPROFILE -Force | Out-Null
+$env:PSModuleAnalysisCachePath = Join-Path $tmpRoot "powershell-module-analysis-cache"
+$collection = Join-Path $tmpRoot "local-gate-collection.txt"
+& $python -3.12 tests/run_tests.py --collect-only -q | Set-Content -LiteralPath $collection -Encoding utf8
+if ($LASTEXITCODE -ne 0) { throw "Test collection failed." }
+if (-not (Test-PhaseCache "tests" $collection)) {
+    $junit = Join-Path $tmpRoot "local-gate-tests.xml"
+    Invoke-LoggedTestRun -Python $pythonExe `
+        -Arguments @("tests/run_tests.py", "-q", "--junitxml=$junit") -LogName "local-gate-tests"
+    Save-PhaseCache "tests" $junit $collection
+}
 $env:PEARE_ANDROID_APK = $apk
-Invoke-LoggedTestRun -Python $pythonExe `
-    -Arguments @("tests/run_tests.py", "-q", "tests/test_android_package.py") `
-    -LogName "local-gate-android-package"
+if (-not (Test-PhaseCache "apk")) {
+    $junit = Join-Path $tmpRoot "local-gate-android-package.xml"
+    Invoke-LoggedTestRun -Python $pythonExe `
+        -Arguments @("tests/run_tests.py", "-q", "tests/test_android_package.py", "--junitxml=$junit") `
+        -LogName "local-gate-android-package"
+    Save-PhaseCache "apk" $junit
+}
 
 if ((Get-TempBytes) + (Get-TestOutputBytes) -ge $limitBytes) {
     throw "Local gate output exceeded its 10 GB limit."
 }
-$tree = Invoke-Git @("write-tree")
+Assert-TestedTree -ExpectedTree $tree
 Set-Content -LiteralPath $receipt -Value $tree -Encoding ascii
 Write-Output "Local gate passed for tree $tree."

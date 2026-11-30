@@ -79,6 +79,7 @@ ModulePtr MdfMdsModule::open(const QString& path) {
         return ModulePtr(std::move(m));
     }
     m->stores_.push_back(raw);
+    m->addSourceFiles({dataPath});
     qint64 sector = 0, offset = 0;
     if (raw->capacity() % 2048 == 0 && isoAt(raw, 2048, 0)) {
         sector = 2048;

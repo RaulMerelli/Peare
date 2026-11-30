@@ -44,7 +44,7 @@ ModulePtr VhdxModule::buildFromDisk(const fs::ByteStorePtr& disk, const QString&
     std::vector<fs::PartitionInfo> parts = fs::readPartitionTable(disk, logicalSectorSize);
     const auto contextStores = fs::makePartitionContextStores(disk, parts, logicalSectorSize);
     auto addPartition = [&](const QString& name, std::int64_t off, std::int64_t len,
-                            const fs::ByteStorePtr& content = fs::ByteStorePtr()) {
+                            const fs::ByteStorePtr& content) {
         ResourceEntry entry;
         entry.type = QStringLiteral("DISK_PARTITION");
         entry.isEmbeddedFile = true;
@@ -57,7 +57,7 @@ ModulePtr VhdxModule::buildFromDisk(const fs::ByteStorePtr& disk, const QString&
     };
 
     if (parts.empty()) {
-        addPartition(QStringLiteral("Whole disk"), 0, disk->capacity());
+        addPartition(QStringLiteral("Whole disk"), 0, disk->capacity(), fs::ByteStorePtr());
     } else {
         for (std::size_t i = 0; i < parts.size(); ++i) {
             const fs::PartitionInfo& p = parts[i];

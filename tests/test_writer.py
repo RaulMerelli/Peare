@@ -34,6 +34,8 @@ import threading
 
 import time
 
+import warnings
+
 import uuid
 
 import zipfile
@@ -9218,6 +9220,7 @@ def test_writer_create_format_through_gui_dialog(
     format_sources = [
         ("zip", "README.md"), ("rar", "README.md"),
         ("7z", "README.md"),
+        ("wim", "README.md"),
         ("gzip", "README.md"),
         ("bzip2", "README.md"), ("zstd", "README.md"),
         ("xz", "README.md"), ("lzma", "README.md"),
@@ -9242,6 +9245,7 @@ def test_writer_create_format_through_gui_dialog(
             index, C.byref(format_info)) == 0
         formats[format_info.id.decode()] = format_info.extension.decode()
 
+    assert {format_id for format_id, _ in format_sources} == set(formats)
     operations = []
     expected = {}
     for format_index, (format_id, source_relative) in enumerate(format_sources):
@@ -9295,7 +9299,17 @@ def test_writer_create_format_through_gui_dialog(
                         pytest.skip(f"Missing real ZIPX {variant_id} source sample")
                     operation["sources"] = [str(operation_source)]
                 if format_id == "zip" and variant_id == "mp3":
-                    mp3_source, _, _, _ = _zipx_method94_sample(peare_lib, tmp_path)
+                    mp3_archive = os.environ.get("PEARE_ZIPX_MP3_ARCHIVE", "")
+                    mp3_input = os.environ.get("PEARE_ZIPX_MP3_SOURCE", "")
+                    if mp3_archive and Path(mp3_archive).is_file():
+                        mp3_source, _, _, _ = _zipx_method94_sample(peare_lib, tmp_path)
+                    elif mp3_input and Path(mp3_input).is_file():
+                        mp3_source = Path(mp3_input)
+                    else:
+                        warnings.warn(
+                            "Skipping GUI ZIPX MP3 creation: no MP3 source or authentic method-94 archive is configured",
+                            RuntimeWarning)
+                        continue
                     operation["sources"] = [str(mp3_source)]
                     operation_source = mp3_source
                 expected[destination] = (
@@ -11463,6 +11477,21 @@ def test_7z_gui_cud_offscreen(writer_lib, peare_lib, peare_gui_path,
 
     _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
                       str(archive), view, "")
+
+
+@pytest.mark.parametrize("view", ["tree", "details"])
+def test_empty_independent_7z_gui_complete_cud(writer_lib, peare_lib, peare_gui_path, tmp_path, view):
+    sample = ROOT / "tests/formats/7z/fixtures/empty.7z"
+    _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path, str(sample), view, "")
+    tool = _seven_zip_executable()
+    if tool:
+        report = json.loads((tmp_path / "gui-writer" / view / "writer-test-report.json").read_text(encoding="utf-8"))
+        image = report["image"]
+        result = subprocess.run([tool, "t", image], capture_output=True, text=True, timeout=60, check=False)
+        assert result.returncode == 0, result.stdout + result.stderr
+        extracted = subprocess.run([tool, "x", "-so", image, "PeareUiCud/renamed.txt"],
+                                   capture_output=True, timeout=60, check=False)
+        assert extracted.returncode == 0 and extracted.stdout == (ROOT / "docs/SUPPORTED_FORMATS.md").read_bytes()
 
 
 @pytest.mark.parametrize("variant", ["store", "xpress", "lzx"])

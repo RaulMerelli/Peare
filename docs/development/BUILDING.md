@@ -119,13 +119,35 @@ job still targets Ubuntu 22.04, Qt 5.15.2 with GCC, C++11, and the expected
 build artifacts. This is a workflow-configuration check only; it does not run
 or emulate a Linux build on Windows.
 
+After the Windows build, the gate exports its Ninja compile database.
+Native Windows GCC checks every first-party C++ source with `-std=c++11`,
+`-pedantic-errors`, and `-fsyntax-only`. It retains each target's include paths
+and definitions. It uses Qt's GCC configuration headers instead of the MSVC
+configuration headers. This check does not link binaries or compile Linux code.
+Shared sources are checked separately for each target's compiler command.
+The check runs two compiler processes by default.
+Vendored C headers use CMake system include paths; project C++ code retains
+the strict diagnostics.
+The gate requires `g++.exe` in `PATH` or at `C:\mingw64\bin\g++.exe`.
+The gate requires all project inputs in the staged tree.
+It rejects untracked files and changes to the staged tree during the checks.
+The portable test suite uses a disposable user profile under `tmp/local-gate-home`.
+This excludes private sample collections that CI does not contain.
+Run those sample collections separately with the normal user profile.
+
+Successful phases keep content fingerprints and evidence hashes under
+`tmp/local-gate-cache`. The gate reuses matching builds, C++11 checks, tests,
+and APK checks. Source, configuration, compiler, runtime, or evidence changes
+invalidate the corresponding result. Test reuse also requires an unchanged
+collection with complete recorded outcomes. Failed results never create entries.
+
 Run the gate manually with:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/build/verify_local.ps1
 ```
 
-The test runner stores pytest output in ignored `tests/output`. The gate stores
+The test runner stores pytest output in ignored `tmp/test-output`. The gate stores
 its logs and pass receipt in ignored `tmp`. It stops a test run if either
 directory reaches 10,000,000,000 bytes. The Android package test uses the same
 Gradle APK path that the Android CI job validates.

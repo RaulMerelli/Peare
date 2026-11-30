@@ -1,0 +1,16 @@
+{
+  "source_archive": "FD14-Floppy.zip",
+  "archive_sha256": "2b7c84391284da6361f1170e4827e12b6031e39ae23bd37a35da1264ecc2d916",
+  "member": "720k/x86BOOT.img",
+  "tool": "7-Zip 19.00 (x64), 2019-02-21",
+  "files": {
+    "720k/x86BOOT.img/freedos/bin/command.com": "077808379e896476f7f69d62e6c8989d8fc23e8ef58d1c8492db1ac106784107",
+    "720k/x86BOOT.img/freedos/bin/fc.exe": "f6f03ca1aaa4874049f05de1289f7a8b55e5a23ff94709345983f156ffb2f39f",
+    "720k/x86BOOT.img/freedos/bin/fdisk.exe": "4c78ef00fb19e811fdaf42793ad74814e2f6adb256ec611a8f4589c212c882c2",
+    "720k/x86BOOT.img/freedos/bin/format.exe": "524e443e0e4dd1cf82f82917384c10c2abc4a138142e8c8c7889a7ed24863e60",
+    "720k/x86BOOT.img/freedos/bin/mem.exe": "6f850921e0fdd40ad172099ec126831c17397e250963402fb03f4eb7c79dc9f4",
+    "720k/x86BOOT.img/freedos/bin/more.exe": "d57bba5d16674ed48f6bb5bf8634bc55f33d14d1171df9d52e4a425fc6a57239",
+    "720k/x86BOOT.img/freedos/bin/slicerex.exe": "650f14748153869b1a1eef968cac4441621b5167437fd9b1ae8bbe5cf6629aad",
+    "720k/x86BOOT.img/freedos/bin/xcopy.exe": "d77ea853a49f4944c2d50f1822a185380aa6ade28a823f3b53265ad39051d7c3"
+  }
+}

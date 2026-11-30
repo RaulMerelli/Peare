@@ -36,7 +36,7 @@ ModulePtr VmdkModule::buildFromDisk(const fs::ByteStorePtr& disk, const QString&
     std::vector<fs::PartitionInfo> parts = fs::readPartitionTable(disk);
     const auto contextStores = fs::makePartitionContextStores(disk, parts);
     auto addPartition = [&](const QString& name, std::int64_t off, std::int64_t len,
-                            const fs::ByteStorePtr& content = fs::ByteStorePtr()) {
+                            const fs::ByteStorePtr& content) {
         ResourceEntry entry;
         entry.type = QStringLiteral("DISK_PARTITION");
         entry.isEmbeddedFile = true;
@@ -49,7 +49,7 @@ ModulePtr VmdkModule::buildFromDisk(const fs::ByteStorePtr& disk, const QString&
     };
 
     if (parts.empty()) {
-        addPartition(QStringLiteral("Whole disk"), 0, disk->capacity());
+        addPartition(QStringLiteral("Whole disk"), 0, disk->capacity(), fs::ByteStorePtr());
     } else {
         for (std::size_t i = 0; i < parts.size(); ++i) {
             const fs::PartitionInfo& p = parts[i];
@@ -80,13 +80,17 @@ ModulePtr VmdkModule::open(const QString& filePath) {
     }
     // Resolve sibling extent files (split disks) relative to the descriptor's dir.
     const QDir dir = QFileInfo(filePath).absoluteDir();
-    auto resolver = [dir](const std::string& name) -> fs::ByteStorePtr {
-        return storeForFile(dir.absoluteFilePath(QString::fromStdString(name)));
+    QStringList paths;
+    auto resolver = [dir, &paths](const std::string& name) -> fs::ByteStorePtr {
+        const QString path = dir.absoluteFilePath(QString::fromStdString(name));
+        auto source = storeForFile(path);
+        if (source) paths.append(path);
+        return source;
     };
 
     std::string err;
     fs::ByteStorePtr disk = fs::openVmdkDisk(file, resolver, &err);
-    return buildFromDisk(disk, filePath, QString::fromStdString(err));
+    return withSourceFiles(buildFromDisk(disk, filePath, QString::fromStdString(err)), paths);
 }
 
 }  // namespace peare

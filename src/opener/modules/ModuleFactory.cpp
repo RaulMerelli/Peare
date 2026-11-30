@@ -112,7 +112,6 @@
 
 #include <QFile>
 #include <QFileInfo>
-#include <QTemporaryFile>
 #include <limits>
 #include <cstring>
 #include <utility>
@@ -208,6 +207,10 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (RpmModule::hasSupportedExtension(filePath)) return RpmModule::open(filePath);
     if (DebModule::hasSupportedExtension(filePath)) return DebModule::open(filePath);
     ModuleInfo info = detect(filePath);
+    if (info.format == ModuleFormat::Unknown && TarModule::hasEmptyArchiveName(filePath)) {
+        ModulePtr empty = TarModule::openEmpty(std::make_shared<fs::QFileByteStore>(filePath), filePath);
+        if (empty) return empty;
+    }
     if (info.format == ModuleFormat::RPM) return RpmModule::open(filePath);
     if (info.format == ModuleFormat::CHM) return ChmModule::open(filePath);
     if (info.format == ModuleFormat::GZIP && hasAdzExtension(filePath))
@@ -358,6 +361,10 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
     if (DebModule::hasSupportedExtension(logicalName))
         return DebModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     const ModuleFormatInfo detected = ModuleFormatDetector::detectFile(physicalPath);
+    if (detected.format == ModuleFormat::Unknown && TarModule::hasEmptyArchiveName(logicalName)) {
+        ModulePtr empty = TarModule::openEmpty(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+        if (empty) return empty;
+    }
     if (detected.format == ModuleFormat::RPM)
         return RpmModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::CHM)
@@ -555,6 +562,15 @@ ModulePtr ModuleFactory::open(const fs::ByteStorePtr& disc, const QString& sourc
                               const QString& subPath, const QString& password, const QByteArray& tibxPrivateKey,
                               const QString& tibxKeyPassphrase)
 {
+    return openStore(disc, sourceName, subPath, password, tibxPrivateKey,
+                     tibxKeyPassphrase, true);
+}
+
+ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& sourceName,
+                                   const QString& subPath, const QString& password,
+                                   const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase,
+                                   bool allowBufferFallback)
+{
     const auto restored = std::dynamic_pointer_cast<fs::AcronisRestoredStore>(disc);
     if (restored) return open(restored->original(), sourceName, subPath, password, tibxPrivateKey, tibxKeyPassphrase);
     if (!disc) {
@@ -606,10 +622,39 @@ ModulePtr ModuleFactory::open(const fs::ByteStorePtr& disc, const QString& sourc
     const QByteArray header(reinterpret_cast<const char*>(head.data()),
                             static_cast<int>(head.size()));
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(header);
+    if (detected.format == ModuleFormat::Unknown) {
+        ModulePtr empty = TarModule::openEmpty(disc, sourceName, subPath);
+        if (empty) return empty;
+    }
     if (!subPath.isEmpty() && detected.format == ModuleFormat::TIBX)
         return TibxModule::open(disc, sourceName, subPath, password, tibxPrivateKey, tibxKeyPassphrase);
     if (!subPath.isEmpty() && detected.format == ModuleFormat::TIB)
         return TibModule::open(disc, sourceName, subPath, password);
+    if (detected.format == ModuleFormat::PE) {
+        if (disc->capacity() > std::numeric_limits<int>::max()) {
+            ModuleInfo info;
+            info.filePath = sourceName;
+            info.format = detected.format;
+            info.description = detected.description;
+            info.error = QStringLiteral("Embedded PE file is too large to parse in memory");
+            return peare::makeUnique<DetectedModule>(std::move(info));
+        }
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(disc->capacity()));
+        if (!bytes.empty() && !disc->readExactlyChecked(0, bytes.data(), static_cast<int>(bytes.size()))) {
+            ModuleInfo info;
+            info.filePath = sourceName;
+            info.format = detected.format;
+            info.description = detected.description;
+            info.error = QStringLiteral("Cannot read embedded PE file");
+            return peare::makeUnique<DetectedModule>(std::move(info));
+        }
+        const QByteArray data(reinterpret_cast<const char*>(bytes.data()), static_cast<int>(bytes.size()));
+        ModulePtr fileModule = PeFileModule::open(data, sourceName);
+        if (fileModule->info().isValid()) return fileModule;
+        ModulePtr imageModule = PeImageModule::open(data, sourceName);
+        if (imageModule->info().isValid()) return imageModule;
+        return fileModule;
+    }
     if (RpmModule::hasSupportedExtension(sourceName)) return RpmModule::open(disc, sourceName);
     if (DebModule::hasSupportedExtension(sourceName)) return DebModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::RPM) return RpmModule::open(disc, sourceName);
@@ -752,6 +797,8 @@ ModulePtr ModuleFactory::open(const fs::ByteStorePtr& disc, const QString& sourc
         return Rar4Module::open(disc, sourceName, password);
     if (detected.format == ModuleFormat::RAR5)
         return Rar5Module::open(disc, sourceName, password);
+    if (detected.format == ModuleFormat::AR)
+        return ArModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::ARJ)
         return ArjModule::open(disc, sourceName, password);
     if (detected.format == ModuleFormat::XAR)
@@ -837,7 +884,26 @@ ModulePtr ModuleFactory::open(const fs::ByteStorePtr& disc, const QString& sourc
         if (bcd->info().isValid()) return bcd;
         return RegistryModule::open(disc, sourceName, subPath);
     }
-    // Non-filesystem formats need the whole content: materialise once.
+    if (!allowBufferFallback) {
+        ModuleInfo info;
+        info.filePath = sourceName;
+        info.format = detected.format;
+        info.description = detected.description;
+        info.error = detected.format == ModuleFormat::Unknown
+            ? detected.error
+            : QStringLiteral("No in-memory parser is available for this format");
+        return peare::makeUnique<DetectedModule>(std::move(info));
+    }
+    if (disc->capacity() > std::numeric_limits<int>::max()) {
+        ModuleInfo info;
+        info.filePath = sourceName;
+        info.format = detected.format;
+        info.description = detected.description;
+        info.error = QStringLiteral("Embedded payload exceeds the in-memory parser limit");
+        return peare::makeUnique<DetectedModule>(std::move(info));
+    }
+
+    // Non-filesystem formats need the whole content: materialise once in memory.
     const std::vector<std::uint8_t> all = disc->readAll();
     return open(QByteArray(reinterpret_cast<const char*>(all.data()),
                            static_cast<int>(all.size())), sourceName, password, tibxPrivateKey, tibxKeyPassphrase);
@@ -915,6 +981,12 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
             logicalName);
     if (direct.format == ModuleFormat::RPM) return RpmModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::Unknown && TarModule::hasEmptyArchiveName(logicalName)) {
+        const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
+        ModulePtr empty = TarModule::openEmpty(source, logicalName);
+        if (empty) return empty;
+    }
     if (direct.format == ModuleFormat::CHM) return ChmModule::open(data, logicalName);
     if (direct.format == ModuleFormat::Unknown && LzmaModule::hasExtension(logicalName))
         return LzmaModule::open(data, logicalName);
@@ -1021,100 +1093,55 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     if (direct.format == ModuleFormat::RESX)
         return ResxModule::open(data, logicalName);
 
-    QTemporaryFile temporary;
-    if (!temporary.open() || temporary.write(data) != data.size() || !temporary.flush()) {
+    const ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(data);
+    if (detected.format == ModuleFormat::PE) {
+        ModulePtr fileModule = PeFileModule::open(data, logicalName);
+        if (fileModule->info().isValid()) return fileModule;
+        ModulePtr imageModule = PeImageModule::open(data, logicalName);
+        if (imageModule->info().isValid()) return imageModule;
+        return fileModule;
+    }
+    if (detected.format == ModuleFormat::NE) return NeModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::LE) return LeModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::LX) return LxModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::XEX) return XexModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::XBE) return XbeModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::LIVE_PIRS)
+        return LivePirsModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::CON)
+        return ConModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::OS2_PACK)
+        return Os2PackModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::WAD)
+        return WadModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::MTF)
+        return MtfModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::CUE_BIN ||
+        detected.format == ModuleFormat::MDF_MDS || detected.format == ModuleFormat::DosMZ) {
         ModuleInfo info;
         info.filePath = logicalName;
-        info.error = temporary.errorString().isEmpty()
-            ? QStringLiteral("Cannot create temporary file for embedded payload")
-            : temporary.errorString();
+        info.format = detected.format;
+        info.description = detected.description;
+        info.headerOffset = detected.headerOffset;
+        info.error = QStringLiteral("This embedded format has no in-memory parser");
+        return peare::makeUnique<DetectedModule>(std::move(info));
+    }
+    if (detected.format == ModuleFormat::Unknown) {
+        ModuleInfo info;
+        info.filePath = logicalName;
+        info.error = detected.error.isEmpty()
+            ? QStringLiteral("Unknown embedded file format") : detected.error;
         return peare::makeUnique<DetectedModule>(std::move(info));
     }
 
-    const QString path = temporary.fileName();
-    temporary.close();
-    const ModuleFormatInfo detected = ModuleFormatDetector::detectFile(path);
-    if (detected.format == ModuleFormat::Unknown && LzmaModule::hasExtension(logicalName))
-        return LzmaModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::WINCE_ROM)
-        return WinceRomModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::FFU)
-        return FfuModule::open(std::make_shared<fs::MemoryStore>(
-            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
-            logicalName);
-    if (detected.format == ModuleFormat::SZDD)
-        return SzddModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::KWAJ)
-        return KwajModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::XBCOMPRESS)
-        return XbcompressModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::GZIP)
-        return GzipModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::XZ)
-        return XzModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::BZIP2)
-        return Bzip2Module::open(data, logicalName);
-    if (detected.format == ModuleFormat::AR)
-        return ArModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::ARJ)
-        return ArjModule::open(data, logicalName, password);
-    if (detected.format == ModuleFormat::XAR)
-        return XarModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::CPIO)
-        return CpioModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::UNIX_COMPRESS)
-        return UnixCompressModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::LZIP)
-        return LzipModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::LZMA)
-        return LzmaModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::ZSTD)
-        return ZstdModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::UUE)
-        return UuencodeModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::INTEL_HEX)
-        return IhexModule::open(std::make_shared<fs::MemoryStore>(
-            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
-            logicalName);
-    if (detected.format == ModuleFormat::LHA)
-        return LhaModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::XAP && PlayReadyXapModule::isHeader(data.left(0x20)))
-        return PlayReadyXapModule::open(data, logicalName);
-    if (QFileInfo(logicalName).suffix().compare(QStringLiteral("imz"), Qt::CaseInsensitive) == 0 &&
-        isZipFamily(detected.format))
-        return ImzModule::open(std::make_shared<fs::MemoryStore>(
-            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
-            logicalName);
-    if (isZipFamily(detected.format))
-        return ZipModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::TAR)
-        return TarModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::WPI)
-        return WpiModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::ASAR)
-        return AsarModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::PS3_PUP)
-        return Ps3PupModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::XUIZ)
-        return XuizModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::SIEMENS_IMG)
-        return SiemensImgModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::SIEMENS_ADONIS)
-        return SiemensAdonisModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::SIEMENS_FWF)
-        return SiemensFwfModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::SIEMENS_FSF)
-        return SiemensFsfModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::OS2_EA)
-        return Os2EaModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::RESX)
-        return ResxModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::MSG)
-        return MsgModule::open(data, logicalName);
-    if (detected.format == ModuleFormat::MAC_RESOURCE_FORK)
-        return ResourceForkModule::open(data, logicalName);
-    return password.isNull() && tibxPrivateKey.isEmpty() && tibxKeyPassphrase.isNull()
-        ? open(path) : openWithPassword(path, password, tibxPrivateKey, tibxKeyPassphrase);
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(data.size()));
+    if (!bytes.empty())
+        std::copy(reinterpret_cast<const std::uint8_t*>(data.constData()),
+                  reinterpret_cast<const std::uint8_t*>(data.constData()) + data.size(),
+                  bytes.begin());
+    fs::ByteStorePtr store = std::make_shared<fs::MemoryStore>(std::move(bytes));
+    return openStore(store, logicalName, QString(), password, tibxPrivateKey,
+                     tibxKeyPassphrase, false);
 }
 
 } // namespace peare

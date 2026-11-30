@@ -12,4 +12,9 @@
     <file alias="optical.ico">filetypes/optical.ico</file>
     <file alias="text.ico">filetypes/text.ico</file>
   </qresource>
+  <qresource prefix="/ui">
+    <file alias="icons.png">ui/icons.png</file>
+    <file alias="icons.json">ui/icons.json</file>
+    <file alias="find.png">ui/find.png</file>
+  </qresource>
 </RCC>

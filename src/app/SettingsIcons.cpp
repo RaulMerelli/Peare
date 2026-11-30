@@ -286,6 +286,23 @@ QIcon SettingsIcons::iconForFileName(const QString& fileName) const
     return icon;
 }
 
+QIcon SettingsIcons::iconForLocalFile(const QString& path) const
+{
+    const QFileInfo info(path);
+    const QIcon fallback = iconForFileName(info.fileName());
+    if (info.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) != 0)
+        return fallback;
+    const QString key = QStringLiteral("local-executable:%1:%2:%3")
+        .arg(info.canonicalFilePath()).arg(info.size()).arg(info.lastModified().toMSecsSinceEpoch());
+    const auto cached = resourceIconCache_.constFind(key);
+    if (cached != resourceIconCache_.constEnd()) return cached.value();
+    pearegui::Session session;
+    QIcon icon = session.openFile(path) ? executableIcon(&session) : QIcon();
+    if (icon.isNull()) icon = fallback;
+    resourceIconCache_.insert(key, icon);
+    return icon;
+}
+
 QIcon SettingsIcons::iconForEmbeddedFile(const QString& fileName,
                                          const pearegui::Session* session,
                                          size_t folder, size_t resource) const
@@ -313,6 +330,15 @@ QIcon SettingsIcons::iconForEmbeddedFile(const QString& fileName,
 
     QIcon icon;
     std::unique_ptr<pearegui::Session> nested = session->openNested(folder, resource);
+    if (nested) icon = executableIcon(nested.get());
+    if (icon.isNull()) icon = fallback;
+    resourceIconCache_.insert(cacheKey, icon);
+    return icon;
+}
+
+QIcon SettingsIcons::executableIcon(const pearegui::Session* nested)
+{
+    QIcon icon;
     if (nested) {
         // Resolve embedded icons through the Opener and Decoder without temp files.
         // OS/2 NE/LE/LX use RT_POINTER; PE and Windows NE use RT_GROUP_ICON.
@@ -342,7 +368,7 @@ QIcon SettingsIcons::iconForEmbeddedFile(const QString& fileName,
                     const pearegui::ResourceContext context = iconResource.context();
                     if (context.type.compare(desiredType, Qt::CaseInsensitive) != 0)
                         continue;
-                    const pearegui::Preview preview = pearegui::decode(iconResource, nested.get());
+                    const pearegui::Preview preview = pearegui::decode(iconResource, nested);
                     icon = QIcon(QPixmap::fromImage(selectBest16(preview)));
                     if (icon.isNull())
                         icon = selectBestSmall(preview);
@@ -355,9 +381,6 @@ QIcon SettingsIcons::iconForEmbeddedFile(const QString& fileName,
         }
     }
 
-    if (icon.isNull())
-        icon = fallback;
-    resourceIconCache_.insert(cacheKey, icon);
     return icon;
 }
 

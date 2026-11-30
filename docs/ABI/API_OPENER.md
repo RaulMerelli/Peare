@@ -10,6 +10,11 @@ An Opener handle owns one open session. The API opens files and resources throug
 source handles. See the [format matrix](../SUPPORTED_FORMATS.md) for supported
 formats and variants.
 
+Empty TAR archives are a filename-hint exception. They contain zero end markers but no identifying member header.
+Peare requires a `.tar` source name, at least two aligned TAR blocks, and a completely zero-filled source.
+This applies to file, callback, and nested resource sources. Other formats retain normal content detection.
+The [TAR format reference](https://www.gnu.org/software/tar/manual/html_node/Standard.html) describes the end markers and padding.
+
 The Opener has no font-format support. It opens containers and returns their
 resource records as raw bytes with structural context. Pass any resource bytes
 to the Decoder without asking the Opener to classify their payload. Apple
@@ -59,6 +64,15 @@ peare_status peare_opener_get_container_format(
 peare_status peare_opener_get_description(
     peare_opener_handle opener,
     peare_blob *out_description_utf8);
+
+peare_status peare_opener_get_source_file_count(
+    peare_opener_handle opener,
+    size_t *out_count);
+
+peare_status peare_opener_get_source_file_path(
+    peare_opener_handle opener,
+    size_t index,
+    peare_blob *out_path_utf8);
 
 peare_status peare_opener_get_folder_count(
     peare_opener_handle opener,
@@ -133,6 +147,27 @@ void peare_blob_free(peare_blob *blob);
 void peare_resource_context_free(peare_resource_context *context);
 const char *peare_status_message(peare_status status);
 ```
+
+## Physical Source Files
+
+Use `peare_opener_get_source_file_count()` and
+`peare_opener_get_source_file_path()` to list the session's known physical input
+files. The list includes the opened file and related parts reported by its
+module, such as archive volumes, disk extents, and external deduplication data.
+The list has no duplicate paths. Do not depend on its order.
+
+Each path is an owned UTF-8 blob. Release it with `peare_blob_free()`.
+An invalid index returns `PEARE_STATUS_OUT_OF_RANGE` and an empty blob.
+Closed sessions return `PEARE_STATUS_NOT_OPEN`. Failed queries clear their
+output count or blob when the output pointer is valid.
+
+Nested sources retain their physical input paths after the parent session
+closes. Callback display names do not identify physical files. A standalone
+callback source therefore reports no file paths.
+
+These queries do not read payloads. They report dependencies, not file hashes
+or an immutable snapshot. Callers can use them to reject output paths that
+would replace an input file.
 
 ## Callback sources
 

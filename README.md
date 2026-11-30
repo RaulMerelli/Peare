@@ -7,8 +7,11 @@
 </p>
 
 <p align="center">
-  <img src="resources/preview.gif" alt="Peare application preview">
+  <img src="resources/preview.gif" alt="Peare: archive navigation, nested disks, resource previews, search, extraction, and archive editing" width="900">
 </p>
+
+The tour covers nested archives and disks, Windows and OS/2 resources, colored bitmaps,
+font samples and glyph maps, ISO, and WIM images. It also shows content search and disk editing.
 
 <p align="center">
   <a href="https://github.com/RaulMerelli/Peare/releases/download/ci-latest/peare-windows-x64.zip"><img alt="Latest Windows CI build" src="https://img.shields.io/badge/Latest_CI-Windows-527fa2?style=for-the-badge"></a>
@@ -16,12 +19,26 @@
   <a href="https://github.com/RaulMerelli/Peare/releases/download/ci-latest/peare-android-arm64.apk"><img alt="Latest Android CI build" src="https://img.shields.io/badge/Latest_CI-Android-3c8b52?style=for-the-badge"></a>
 </p>
 
-Peare opens executable files, archives, packages, file systems, and disk images.
-It shows their contents in a resource tree and decodes supported payloads.
-PeareWriter can create or update ZIP and TAR archives, FAT, exFAT, NTFS, and
-Ext2/3/4 file systems, and supported VHD, VHDX, and VMDK images. It exposes
-generic create, replace, rename, and delete operations for writable targets.
-Support and limits depend on the format variant and platform.
+Peare browses archives, packages, executable resources, file systems, and disk
+images in one window. It opens nested containers without mounting disk images.
+The Opener, Decoder, and Writer libraries also expose public C interfaces.
+
+## Browse, inspect, and edit
+
+- Browse local folders or containers in Tree and Details views, with filters
+  and navigation history. Selecting a file shows metadata, not its full preview.
+- Open nested archives and disk images on demand. Extract an original member
+  without opening its contents first.
+- Preview text, images, fonts, executable resources, and every decoded ICO image.
+  Image controls include zoom, pan, and image selection.
+- Find files by name or content, including supported nested containers.
+- Extract files and folders with per-file conflict choices, progress, and cancellation.
+- Create supported archives and disk images. Add files and folders, create
+  entries, rename, replace, and delete through the same GUI.
+
+Writer targets include 7z, ZIP, TAR, WIM, supported file systems, and disk images.
+The [format matrix](docs/SUPPORTED_FORMATS.md) defines supported variants and limits.
+The [GUI guide](docs/user/GUI.md) describes commands, safety checks, and cancellation.
 
 > **Development status:** Peare is under active development. Format and sample
 > coverage vary. Do not use Peare alone for forensic work, data recovery, or
@@ -68,6 +85,7 @@ The available operations depend on the file format and variant.
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [Developer guide](docs/development/DEVELOPMENT.md)
 - [Add an Opener module](docs/development/ADDING_OPENER.md)
+- [Add a Writer format](docs/development/ADDING_WRITER.md)
 - [Resource compatibility](docs/formats/RESOURCE_COMPATIBILITY.md)
 - [Raw payload decoding](docs/formats/RAW_PAYLOAD.md)
 - [Desired targets](docs/NEXT_TARGETS.md)

@@ -96,7 +96,7 @@ covers create-from-zero, existing-target operations, ABI integration, and tests.
 
 ## Pre-release build
 
-Run the Linux build command:
+On a Linux build host, run:
 
 ```sh
 ./tools/build/build_linux.sh --arch x64 --clean
@@ -104,3 +104,75 @@ Run the Linux build command:
 
 Make sure that the GUI links to all three libraries. The Decoder and Writer
 must not link to the Opener.
+
+## README preview
+
+On Windows, capture the current GUI with an existing build, Pillow, and local 7-Zip:
+
+```powershell
+python tools/capture_gui_preview.py --seven-zip "C:/Program Files/7-Zip/7z.exe" --output tmp/readme-base.gif
+```
+
+The script uses the Qt offscreen plugin. It does not open desktop windows.
+It copies tracked inputs into a fresh `tmp/readme-showcase` directory.
+Use `--work-dir tmp/another-name` for another capture.
+PeareWriter creates a demonstration FAT12 disk, and independent 7-Zip packages it inside ZIP and 7z.
+Original inputs remain unchanged. Independent 7-Zip checks the original and edited disk payloads.
+These captures demonstrate GUI workflows, not independent Reader compatibility.
+
+The tour follows 7z, ZIP, FAT12, and PE resources in sequence.
+Capture uses a 1280 x 880 window with larger text, then renders at 960 x 660.
+Tree view keeps nested resource names visible. Disk editing uses the full Details list.
+The GIF has no added titles or captions. Each scene shows a different state.
+It changes ICO images and zoom, exports every decoded image, and displays a bitmap font's sample sentence.
+Content search finds matching files at two nesting depths.
+A separate disk copy shows directory creation, file addition, rename, replacement, and deletion.
+It replaces `resources/preview.gif` only after decoded frames match and the file stays below 1 MB.
+Capture reports and PNG frames stay in `tmp`, outside Git.
+The screenshot inputs are project artwork, documentation, the tracked Battleship
+executable, and the Spleen BDF font. Their fixture READMEs document their origins.
+`PEARE_PREVIEW_CAPTURE_ACTIONS` supplies offscreen selection, view, pane, image,
+zoom, scroll, and PNG-export steps to `--preview-resource`.
+`fully_visible` rejects a capture when the named widget extends outside its scroll viewport.
+`PEARE_GUI_CAPTURE_FONT_POINTS` sets the font size for offscreen capture modes only.
+These controls are not a desktop automation interface.
+
+Build the format tour from this eight-scene base:
+
+```powershell
+python tools/extend_gui_preview.py --base-tour tmp/readme-base.gif --work-dir tmp/readme-extra-formats
+```
+
+The input must be the eight-scene output of `capture_gui_preview.py`.
+The extension keeps four base scenes and removes repeated icon inspection, export, and tiny glyph-map scenes.
+The retained scenes keep their decoded pixels and frame durations.
+The default font is the tracked Spleen 16x32 BDF, with provenance recorded in its fixture README.
+Repeat `--font-source C:/samples/Script.fon` for additional authentic fonts or font containers.
+Use different typefaces, not several encodings of the same small bitmap font.
+Font captures show the full sample sentence, not the glyph map.
+The capture checks that the rendered image fits inside the actual viewport.
+Use `--opening-scene font-script.fon` to start with that captured font instead of the base navigation scene.
+It also adds version metadata, ISO with nested XPRESS WIM, split WIM, and binary content search.
+Independent 7-Zip checks the generated ISO and WIM payloads.
+Split WIM inputs come from the tracked independent fixtures.
+Use `--os2-module C:/samples/OS2/pmfile.exe` for an OS/2 bitmap-array resource example.
+The default resource is `RT_BITMAP #771`; change it with `--os2-resource` for another sample.
+The resource must contain at least four decoded images. The module is not bundled with Peare.
+Use `--os2-array C:/samples/OS2/example.bmp` for an authentic standalone array.
+The array must have a BA signature and at least two decoded images.
+The **All images** view shows the array together, not repeated single-image selections.
+The resource capture checks the image count and verifies that every thumbnail fits in the viewport.
+A shared palette reduces frame differences without reducing output dimensions.
+The combined GIF stays below 1 MB. Capture reports record input hashes and scene sources.
+
+To add scenes to an approved tour, use `tools/expand_gui_preview.py`.
+Provide `--approved-tour`, its `--approved-report`, a `--timing-reference` GIF, and a local JSON `--plan`.
+Use a fresh `--work-dir` below `tmp`. Set `--output` to a temporary candidate before publication.
+The plan lists `scenes` with `name`, `source`, `resource`, and replay `actions`.
+Use `gui_resource` when the GUI path includes a language suffix that differs from the ABI resource path.
+Optional `glyph_inputs` are authentic font paths; `$glyphs` selects their independently checked ZIP container.
+The tool retains every approved scene. Only font samples are recaptured to show all four sizes.
+Other approved frames keep their decoded pixels exactly. New scenes are appended.
+It checks full sample bounds, glyph-map bounds, source hashes, decoded frames, and frame durations.
+The frame interval and full loop are no slower than the timing reference.
+The output cannot exceed the reference GIF's file size.

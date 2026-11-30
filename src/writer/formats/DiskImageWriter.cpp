@@ -3576,7 +3576,7 @@ bool DiskImageUpdate::finish(QString* error) {
         extJournalContext_.reset();
         if (!closed) return false;
     }
-    if ((ntfsVolume_ && !ntfsDirty) || (extVolume_ && !extDirty)) {
+    if (!createMode_ && ((ntfsVolume_ && !ntfsDirty) || (extVolume_ && !extDirty))) {
         abort();
         return true;
     }

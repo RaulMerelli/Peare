@@ -1736,7 +1736,7 @@ bool readSevenZipSourceVariant(const QString& archivePath,
         return false;
     }
     unsigned char property = 0;
-    if (nextHeader.isEmpty()) return false;
+    if (nextHeader.isEmpty()) return true;
     property = static_cast<unsigned char>(nextHeader.at(0));
     QByteArray mainHeader = nextHeader;
     if (property == 0x17U) {

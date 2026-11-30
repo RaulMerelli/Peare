@@ -29,7 +29,7 @@ ModulePtr ParallelsModule::open(const fs::ByteStorePtr& f, const QString& name) 
     }
     auto parts = fs::readPartitionTable(m->disk_);
     const auto contextStores = fs::makePartitionContextStores(m->disk_, parts);
-    auto add = [&](QString n, std::int64_t o, std::int64_t l, fs::ByteStorePtr c = {}) {
+    auto add = [&](QString n, std::int64_t o, std::int64_t l, fs::ByteStorePtr c) {
         ResourceEntry r;
         r.type = QStringLiteral("DISK_PARTITION");
         r.isEmbeddedFile = true;
@@ -42,7 +42,7 @@ ModulePtr ParallelsModule::open(const fs::ByteStorePtr& f, const QString& name) 
         m->resources_.push_back(std::move(r));
     };
     if (parts.empty())
-        add(QStringLiteral("Whole disk"), 0, m->disk_->capacity());
+        add(QStringLiteral("Whole disk"), 0, m->disk_->capacity(), fs::ByteStorePtr());
     else
         for (std::size_t i = 0; i < parts.size(); ++i)
             add(QStringLiteral("Partition %1").arg(i + 1), parts[i].offset, parts[i].length,

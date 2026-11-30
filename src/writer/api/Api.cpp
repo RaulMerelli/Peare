@@ -1,4 +1,5 @@
 #include "peare/peare_writer.h"
+#include "../../common/LocalDirectoryReader.h"
 #include "../../common/compression/UnixCompress.h"
 #include "formats/DiskImageWriter.h"
 #include "formats/IsoImageWriter.h"
@@ -197,6 +198,7 @@ struct RpmEntry {
     quint32 size = 0;
     quint32 modified = 0;
     QByteArray digest;
+    bool directory = false;
 
     RpmEntry() = default;
     RpmEntry(QString stagedPath, QByteArray entryName, quint32 entrySize,
@@ -317,6 +319,7 @@ struct peare_writer_handle_s {
     std::vector<DebEntry> debUpdateMembers;
     std::vector<UueEntry> uueEntries;
     std::vector<RpmEntry> rpmEntries;
+    QMap<QByteArray, bool> rpmCreationPaths;
     std::vector<RpmTag> rpmMainTags;
     std::vector<QByteArray> rpmOldFilePaths;
     std::vector<XarEntry> xarEntries;
@@ -440,6 +443,7 @@ peare_writer_status fail(peare_writer_handle_s* writer, peare_writer_status stat
             writer->uueEntries.clear();
             writer->debEntries.clear();
             writer->rpmEntries.clear();
+            writer->rpmCreationPaths.clear();
             writer->xarEntries.clear();
             writer->isoEntries.clear();
             writer->debDirectories.clear();
@@ -615,8 +619,25 @@ bool tarZeroTail(QFile* input, qint64 offset) {
     return true;
 }
 
+const char* emptyCreationExtensions(const char* format) {
+    if (!format) return "";
+    if (std::strcmp(format, "tar") == 0) return ".tar";
+    if (std::strcmp(format, "tar-bzip2") == 0) return ".tar.bz2;.tbz;.tbz2;.tar.bz;.tar.bzip2";
+    if (std::strcmp(format, "tar-zstd") == 0) return ".tar.zst;.tzst;.tar.zstd";
+    if (std::strcmp(format, "tar-unix-compress") == 0) return ".taz;.tar.z";
+    if (std::strcmp(format, "tar-xz") == 0) return ".txz;.tar.xz";
+    if (std::strcmp(format, "tar-lzma") == 0) return ".tar.lzma";
+    return "";
+}
+
+bool hasEmptyCreationExtension(const QString& path, const char* format) {
+    for (const QString& extension : QString::fromLatin1(emptyCreationExtensions(format)).split(QLatin1Char(';'), Qt::SkipEmptyParts))
+        if (path.endsWith(extension, Qt::CaseInsensitive)) return true;
+    return false;
+}
+
 bool findTarContentEnd(QFile* input, qint64* contentEnd, QSet<QString>* names,
-                      std::vector<TarEntry>* entries = nullptr) {
+                      std::vector<TarEntry>* entries = nullptr, bool namedEmpty = false) {
     if (!input || !contentEnd || !names || !input->seek(0)) return false;
     const qint64 fileSize = input->size();
     qint64 pos = 0;
@@ -627,8 +648,9 @@ bool findTarContentEnd(QFile* input, qint64* contentEnd, QSet<QString>* names,
         if (tarZeroBlock(header)) {
             if (!sawHeader) {
                 if (pos != 0 ||
-                    !input->fileName().endsWith(QStringLiteral(".tar"), Qt::CaseInsensitive) ||
-                    fileSize > qint64(kTarBlockSize) * 20 || !tarZeroTail(input, pos))
+                    (!namedEmpty && !hasEmptyCreationExtension(input->fileName(), "tar")) ||
+                    fileSize < qint64(kTarBlockSize) * 2 || fileSize % kTarBlockSize != 0 ||
+                    !tarZeroTail(input, pos))
                     return false;
             } else if (!tarZeroTail(input, pos)) {
                 return false;
@@ -663,10 +685,10 @@ bool findTarContentEnd(QFile* input, qint64* contentEnd, QSet<QString>* names,
     return false;
 }
 
-peare_writer_status loadExistingTar(peare_writer_handle_s* writer, QFile* input) {
+peare_writer_status loadExistingTar(peare_writer_handle_s* writer, QFile* input, bool namedEmpty = false) {
     QSet<QString> names;
     qint64 contentEnd = 0;
-    if (!findTarContentEnd(input, &contentEnd, &names, &writer->tarEntries))
+    if (!findTarContentEnd(input, &contentEnd, &names, &writer->tarEntries, namedEmpty))
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The file is not a supported TAR archive."), false);
     writer->names = std::move(names);
@@ -862,7 +884,7 @@ peare_writer_status loadExistingTarOrGzip(peare_writer_handle_s* writer, QFile* 
     if (!decompressed->open() || !gunzipToFile(input, decompressed))
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The file is not a supported TAR or TAR.GZ archive."), false);
-    status = loadExistingTar(writer, decompressed);
+    status = loadExistingTar(writer, decompressed, true);
     if (status != PEARE_WRITER_OK)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The GZIP stream does not contain a supported TAR archive."),
@@ -969,7 +991,7 @@ peare_writer_status loadExistingTarOrBzip2(peare_writer_handle_s* writer, QFile*
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The file is not a supported TAR or TAR.BZ2 archive."),
                     false);
-    status = loadExistingTar(writer, decompressed);
+    status = loadExistingTar(writer, decompressed, hasEmptyCreationExtension(input->fileName(), "tar-bzip2"));
     if (status != PEARE_WRITER_OK)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The BZIP2 stream does not contain a supported TAR archive."),
@@ -1066,7 +1088,7 @@ peare_writer_status loadExistingTarOrZstd(peare_writer_handle_s* writer, QFile* 
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The file is not a supported TAR or TAR.ZST archive."),
                     false);
-    status = loadExistingTar(writer, decompressed);
+    status = loadExistingTar(writer, decompressed, hasEmptyCreationExtension(input->fileName(), "tar-zstd"));
     if (status != PEARE_WRITER_OK)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The Zstandard stream does not contain a supported TAR archive."),
@@ -1119,7 +1141,7 @@ peare_writer_status loadExistingTarOrUnixCompress(peare_writer_handle_s* writer,
     if (!decompressed->open() || !decompressUnixCompressToFile(input, decompressed))
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The file is not a supported TAR.Z archive."), false);
-    status = loadExistingTar(writer, decompressed);
+    status = loadExistingTar(writer, decompressed, hasEmptyCreationExtension(input->fileName(), "tar-unix-compress"));
     if (status != PEARE_WRITER_OK)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The Unix compress stream does not contain a supported TAR archive."),
@@ -1259,7 +1281,7 @@ peare_writer_status loadExistingTarOrXz(peare_writer_handle_s* writer,
     QString decodeError;
     if (!decompressXzToFile(input, decompressed, &decodeError))
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT, decodeError, false);
-    status = loadExistingTar(writer, decompressed);
+    status = loadExistingTar(writer, decompressed, hasEmptyCreationExtension(input->fileName(), "tar-xz"));
     if (status != PEARE_WRITER_OK)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The XZ stream does not contain a supported TAR archive."),
@@ -1429,7 +1451,7 @@ peare_writer_status loadExistingTarOrLzma(peare_writer_handle_s* writer,
     QString decodeError;
     if (!decompressLzmaAloneToFile(input, decompressed, &decodeError))
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT, decodeError, false);
-    status = loadExistingTar(writer, decompressed);
+    status = loadExistingTar(writer, decompressed, hasEmptyCreationExtension(input->fileName(), "tar-lzma"));
     if (status != PEARE_WRITER_OK)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The LZMA-alone stream does not contain a supported TAR archive."),
@@ -5257,7 +5279,7 @@ bool loadDebUpdate(peare_writer_handle_s* writer, QFile* package,
     if (!decoded) return false;
     writer->tarEntries.clear();
     writer->names.clear();
-    if (loadExistingTar(writer, writer->debDataTarInput.get()) != PEARE_WRITER_OK)
+    if (loadExistingTar(writer, writer->debDataTarInput.get(), true) != PEARE_WRITER_OK)
         return false;
     writer->debPackagePath = packagePath;
     writer->debUpdateActive = true;
@@ -5497,6 +5519,24 @@ peare_writer_status writeDebPackage(peare_writer_handle_s* writer) {
     return PEARE_WRITER_OK;
 }
 
+bool rpmCreationPathConflict(const peare_writer_handle_s* writer,
+                             const QByteArray& name, bool directory) {
+    const auto& paths = writer->rpmCreationPaths;
+    if (paths.contains(name)) return true;
+    QByteArray parent = name;
+    for (int slash = parent.lastIndexOf('/'); slash >= 0; slash = parent.lastIndexOf('/')) {
+        parent.truncate(slash);
+        const auto found = paths.constFind(parent);
+        if (found != paths.constEnd() && !found.value()) return true;
+    }
+    if (!directory) {
+        const QByteArray prefix = name + '/';
+        const auto child = paths.lowerBound(prefix);
+        if (child != paths.constEnd() && child.key().startsWith(prefix)) return true;
+    }
+    return false;
+}
+
 peare_writer_status writeRpmPackage(peare_writer_handle_s* writer) {
     if (!writer->rpmStage || !writer->rpmStage->isValid())
         return fail(writer, PEARE_WRITER_IO_ERROR,
@@ -5515,8 +5555,8 @@ peare_writer_status writeRpmPackage(peare_writer_handle_s* writer) {
     for (const RpmEntry& entry : writer->rpmEntries) {
         if (status != PEARE_WRITER_OK) break;
         const QByteArray member = QByteArray("./") + entry.name;
-        status = peare_writer_create_file(inner, entry.sourcePath.toUtf8().constData(),
-                                          member.constData());
+        status = entry.directory ? peare_writer_create_directory(inner, member.constData())
+            : peare_writer_create_file(inner, entry.sourcePath.toUtf8().constData(), member.constData());
     }
     if (status == PEARE_WRITER_OK) status = peare_writer_finish(inner);
     QString nestedError;
@@ -5607,7 +5647,7 @@ peare_writer_status writeRpmPackage(peare_writer_handle_s* writer) {
         bases.append(base); bases.append('\0');
         digests.append(entry.digest.toHex()); digests.append('\0');
         sizes.push_back(entry.size);
-        modes.push_back(0100644);
+        modes.push_back(entry.directory ? 0040755u : 0100644u);
         mtimes.push_back(entry.modified);
         flags.push_back(0);
         verifyFlags.push_back(0x3f);
@@ -5667,6 +5707,7 @@ peare_writer_status writeRpmPackage(peare_writer_handle_s* writer) {
     writer->mode = peare_writer_handle_s::Mode::None;
     writer->rpmStage.reset();
     writer->rpmEntries.clear();
+    writer->rpmCreationPaths.clear();
     writer->names.clear();
     writer->createPath.clear();
     writer->error.clear();
@@ -5885,9 +5926,25 @@ QByteArray rpmEncodeUInt16s(const std::vector<quint16>& values) {
     return data;
 }
 
+// Per-file arrays, not package scalars or dictionaries:
+// https://rpm.org/docs/latest/manual/tags.html#per-file-information
+bool rpmPerFileTag(quint32 tag) {
+    switch (tag) {
+    case 1028: case 1029: case 1030: case 1031: case 1032:
+    case 1033: case 1034: case 1035: case 1036: case 1037:
+    case 1039: case 1040: case 1045:
+    case 1095: case 1096: case 1097: case 1116: case 1117:
+    case 1119: case 1120: case 1140: case 1141: case 1143:
+    case 1144: case 1147: case 1177: case 1187:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool rpmUpdatedHeader(peare_writer_handle_s* writer, QFile* cpio,
                       const QString& cpioPath, QByteArray* header) {
-    if (!writer || !cpio || !header || writer->rpmOldFilePaths.empty() ||
+    if (!writer || !cpio || !header ||
         writer->cpioEntries.size() > UINT32_MAX) return false;
     std::vector<RpmTag> tags = writer->rpmMainTags;
     const size_t oldCount = writer->rpmOldFilePaths.size();
@@ -5902,7 +5959,7 @@ bool rpmUpdatedHeader(peare_writer_handle_s* writer, QFile* cpio,
         newPaths.push_back(rpmNormalizePath(entry.name));
 
     for (RpmTag& tag : tags) {
-        if (tag.tag < 1028 || tag.tag >= 1200 || tag.count != oldCount) continue;
+        if (!rpmPerFileTag(tag.tag) || tag.count != oldCount) continue;
         std::vector<QByteArray> oldValues;
         if (!rpmTagElements(tag, &oldValues) || oldValues.size() != oldCount) return false;
         QHash<QByteArray, QByteArray> byPath;
@@ -5950,7 +6007,8 @@ bool rpmUpdatedHeader(peare_writer_handle_s* writer, QFile* cpio,
         mtimes.push_back(quint32(qMin<quint64>(entry.modified, UINT32_MAX)));
         if ((entry.mode & 0170000u) == 0100000u) installedSize += entry.size;
         QByteArray digest;
-        if (!rpmHashRange(writer->cpioStage.get(), entry.dataOffset, entry.size,
+        if ((entry.mode & 0170000u) == 0100000u &&
+            !rpmHashRange(writer->cpioStage.get(), entry.dataOffset, entry.size,
                           algorithm, &digest)) return false;
         digests.push_back(digest.toHex());
         const bool isSymlink = (entry.mode & 0170000u) == 0120000u;
@@ -7297,19 +7355,188 @@ peare_writer_status beginDiskImageUpdate(peare_writer_handle_s* writer,
     return PEARE_WRITER_OK;
 }
 
+peare_writer_status validateCreationVariant(const char* format, const char* variant) {
+    if (!format) return PEARE_WRITER_INVALID_ARGUMENT;
+    const size_t count = peare_writer_create_variant_count(format);
+    if (!count) return PEARE_WRITER_INVALID_ARGUMENT;
+    if (!variant || !*variant) return PEARE_WRITER_OK;
+    for (size_t i = 0; i < count; ++i) {
+        peare_writer_variant descriptor{};
+        const peare_writer_status status = peare_writer_get_create_variant(format, i, &descriptor);
+        if (status != PEARE_WRITER_OK) return status;
+        if (std::strcmp(descriptor.id, variant) == 0) return PEARE_WRITER_OK;
+    }
+    return PEARE_WRITER_INVALID_ARGUMENT;
+}
+
+peare_writer_status checkCreationPassword(peare_writer_handle writer,
+                                          const char* format, const char* variant) {
+    if (writer->password.isNull()) return PEARE_WRITER_OK;
+    peare_writer_create_security security{};
+    const peare_writer_status status = peare_writer_get_create_security(format, variant, &security);
+    if (status != PEARE_WRITER_OK)
+        return fail(writer, status, QStringLiteral("The creation format or variant is invalid."), false);
+    if (!(security.capabilities & PEARE_WRITER_CREATE_PASSWORD))
+        return fail(writer, PEARE_WRITER_UNSUPPORTED_OPERATION,
+                    QStringLiteral("Password-protected creation is not supported for this format."), false);
+    return PEARE_WRITER_OK;
+}
+
+struct BatchInput {
+    QString source;
+    QString identity;
+    QByteArray name;
+    bool directory = false;
+    qint64 size = 0;
+    QDateTime modified;
+};
+
+QString batchPathIdentity(const QString& path) {
+    const QFileInfo info(path);
+    const QString canonical = info.canonicalFilePath();
+    if (!canonical.isEmpty()) return canonical;
+    const QString parent = QFileInfo(info.absolutePath()).canonicalFilePath();
+    return parent.isEmpty() ? QDir::cleanPath(info.absoluteFilePath()) : QDir(parent).filePath(info.fileName());
+}
+
+bool batchSamePath(const QString& first, const QString& second) {
+#ifdef Q_OS_WIN
+    return first.compare(second, Qt::CaseInsensitive) == 0;
+#else
+    return first == second;
+#endif
+}
+
+bool batchInsidePath(const QString& path, const QString& directory) {
+    const QString prefix = directory.endsWith(QLatin1Char('/')) ? directory : directory + QLatin1Char('/');
+#ifdef Q_OS_WIN
+    return batchSamePath(path, directory) || path.startsWith(prefix, Qt::CaseInsensitive);
+#else
+    return batchSamePath(path, directory) || path.startsWith(prefix);
+#endif
+}
+
+bool batchPathHasLink(const QString& path) {
+    QFileInfo info(path);
+    for (;;) {
+        if (info.isSymLink() || info.isJunction()) return true;
+        const QString parent = info.absolutePath();
+        if (parent == info.absoluteFilePath()) return false;
+        info.setFile(parent);
+    }
+}
+
+bool batchSourceUnchanged(const BatchInput& input) {
+    const QFileInfo current(input.source);
+    return current.exists() && !batchPathHasLink(input.source) && current.isDir() == input.directory &&
+        batchSamePath(current.canonicalFilePath(), input.identity) &&
+        current.lastModified() == input.modified && (input.directory || (current.isFile() && current.size() == input.size));
+}
+
+peare_writer_status planBatchInputs(peare_writer_handle writer, const QString& target,
+    const peare_writer_input_file* inputs, size_t count, bool directories,
+    peare_writer_batch_callback progress, void* context, std::vector<BatchInput>* planned) {
+    struct Pending { QString source; QByteArray name; };
+    std::vector<Pending> pending;
+    for (size_t i = count; i > 0; --i)
+        pending.push_back({QString::fromUtf8(inputs[i - 1].source_path_utf8), inputs[i - 1].entry_name_utf8});
+    QMap<QByteArray, bool> names;
+    const QString destination = batchPathIdentity(target);
+    if (batchPathHasLink(target))
+        return fail(writer, PEARE_WRITER_INVALID_ARGUMENT, QStringLiteral("The destination contains a link."), false);
+    while (!pending.empty()) {
+        const Pending next = std::move(pending.back());
+        pending.pop_back();
+        if (progress && !progress(context, PEARE_WRITER_BATCH_SCANNING, next.name.constData(), planned->size(), 0))
+            return fail(writer, PEARE_WRITER_CANCELLED, QStringLiteral("Input scan cancelled."), false);
+        const QFileInfo info(QDir::cleanPath(QFileInfo(next.source).absoluteFilePath()));
+        if (batchPathHasLink(info.absoluteFilePath()))
+            return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                        QStringLiteral("An input path contains a link: %1").arg(info.absoluteFilePath()), false);
+        if (!info.exists() || (!info.isFile() && !info.isDir()) || !info.isReadable())
+            return fail(writer, PEARE_WRITER_IO_ERROR,
+                        QStringLiteral("Cannot read input: %1").arg(info.absoluteFilePath()), false);
+        const QString identity = info.canonicalFilePath();
+        if (batchSamePath(identity, destination) || (info.isDir() && batchInsidePath(destination, identity)))
+            return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                        QStringLiteral("The destination is an input file or is inside an input folder."), false);
+        if (info.isDir() && !directories)
+            return fail(writer, PEARE_WRITER_UNSUPPORTED_OPERATION,
+                        QStringLiteral("This format cannot store input folders."), false);
+        QByteArray name;
+        if (!normalizedEntryName(next.name.constData(), false, &name))
+            return fail(writer, PEARE_WRITER_INVALID_ENTRY_NAME, QStringLiteral("An input archive path is invalid."), false);
+        if (names.contains(name))
+            return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY, QStringLiteral("Two inputs have the same archive path."), false);
+        QByteArray parent = name;
+        for (int slash = parent.lastIndexOf('/'); slash >= 0; slash = parent.lastIndexOf('/')) {
+            parent.truncate(slash);
+            const auto found = names.constFind(parent);
+            if (found != names.constEnd() && !found.value())
+                return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY, QStringLiteral("An input file is also a parent path."), false);
+        }
+        const QByteArray prefix = name + '/';
+        const auto child = names.lowerBound(prefix);
+        if (!info.isDir() && child != names.constEnd() && child.key().startsWith(prefix))
+            return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY, QStringLiteral("An input file is also a parent path."), false);
+        names.insert(name, info.isDir());
+        BatchInput input;
+        input.source = info.absoluteFilePath();
+        input.identity = identity;
+        input.name = name;
+        input.directory = info.isDir();
+        input.size = info.size();
+        input.modified = info.lastModified();
+        planned->push_back(std::move(input));
+        if (info.isDir()) {
+            bool stopped = false;
+            const auto listing = peare::localfiles::readDirectory(info.absoluteFilePath(), [&] {
+                stopped = progress && !progress(context, PEARE_WRITER_BATCH_SCANNING, name.constData(), planned->size(), 0);
+                return stopped;
+            });
+            if (stopped || listing.stopped)
+                return fail(writer, PEARE_WRITER_CANCELLED, QStringLiteral("Input scan cancelled."), false);
+            if (!listing.error.isEmpty()) return fail(writer, PEARE_WRITER_IO_ERROR, listing.error, false);
+            for (auto entry = listing.entries.crbegin(); entry != listing.entries.crend(); ++entry)
+                pending.push_back({entry->absoluteFilePath(), name + '/' + entry->fileName().toUtf8()});
+        }
+    }
+    return PEARE_WRITER_OK;
+}
+
 peare_writer_status addFilesToImpl(
     peare_writer_handle writer, const char* targetPathUtf8, const char* formatIdUtf8,
     const char* variantIdUtf8, const char* filesystemIdUtf8, size_t targetIndex,
-    const peare_writer_input_file* files, size_t fileCount) {
+    const peare_writer_input_file* files, size_t fileCount, bool expandDirectories = false,
+    peare_writer_batch_callback progress = nullptr, void* context = nullptr) {
     if (!writer) return PEARE_WRITER_INVALID_HANDLE;
     if (writer->active)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("A writer operation is already active."), false);
     return cBoundary(writer, [&]() -> peare_writer_status {
-        if (!targetPathUtf8 || !*targetPathUtf8 || !files || !fileCount)
-            return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
-                        QStringLiteral("A destination and at least one file are required."), false);
         const bool createNew = formatIdUtf8 && *formatIdUtf8;
+        if (!targetPathUtf8 || !*targetPathUtf8 || (fileCount && !files) || (!createNew && !fileCount))
+            return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                        QStringLiteral("A destination and a valid input list are required."), false);
+        if (createNew) {
+            const peare_writer_status security = checkCreationPassword(writer, formatIdUtf8, variantIdUtf8);
+            if (security != PEARE_WRITER_OK) return security;
+            if (!fileCount) {
+                peare_writer_create_capabilities capabilities = 0;
+                const peare_writer_status query = peare_writer_get_create_capabilities(
+                    formatIdUtf8, variantIdUtf8, &capabilities);
+                if (query != PEARE_WRITER_OK)
+                    return fail(writer, query, QStringLiteral("The creation format or variant is invalid."), false);
+                if (!(capabilities & PEARE_WRITER_CREATE_EMPTY_OUTPUT))
+                    return fail(writer, PEARE_WRITER_UNSUPPORTED_OPERATION,
+                                QStringLiteral("This format requires an input file."), false);
+                if ((capabilities & PEARE_WRITER_CREATE_EMPTY_NEEDS_EXTENSION) &&
+                    !hasEmptyCreationExtension(QString::fromUtf8(targetPathUtf8), formatIdUtf8))
+                    return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                                QStringLiteral("An empty output requires one of: %1.")
+                                    .arg(QString::fromLatin1(emptyCreationExtensions(formatIdUtf8)).replace(QLatin1Char(';'), QStringLiteral(", "))), false);
+            }
+        }
         const bool fatContainer = createNew &&
             (std::strcmp(formatIdUtf8, "vhd") == 0 ||
              std::strcmp(formatIdUtf8, "vhdx") == 0 ||
@@ -7333,6 +7560,20 @@ peare_writer_status addFilesToImpl(
                 !files[i].entry_name_utf8 || !*files[i].entry_name_utf8)
                 return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                             QStringLiteral("Every input file needs a source and entry name."), false);
+
+        std::vector<BatchInput> planned;
+        if (expandDirectories) {
+            bool directories = !createNew;
+            if (createNew) {
+                peare_writer_create_capabilities capabilities = 0;
+                const auto query = peare_writer_get_create_capabilities(formatIdUtf8, variantIdUtf8, &capabilities);
+                if (query != PEARE_WRITER_OK) return fail(writer, query, QStringLiteral("The creation format or variant is invalid."), false);
+                directories = (capabilities & PEARE_WRITER_CREATE_DIRECTORY_INPUT) != 0;
+            }
+            const auto scan = planBatchInputs(writer, QString::fromUtf8(targetPathUtf8), files, fileCount,
+                                               directories, progress, context, &planned);
+            if (scan != PEARE_WRITER_OK) return scan;
+        }
 
         peare_writer_status status = PEARE_WRITER_OK;
         if (fatContainer) {
@@ -7359,9 +7600,31 @@ peare_writer_status addFilesToImpl(
                                                     targetPathUtf8)
                 : peare_writer_update_begin_target(writer, targetPathUtf8, targetIndex);
         }
-        for (size_t i = 0; status == PEARE_WRITER_OK && i < fileCount; ++i)
-            status = peare_writer_create_file(writer, files[i].source_path_utf8,
-                                              files[i].entry_name_utf8);
+        if (expandDirectories) {
+            for (size_t i = 0; status == PEARE_WRITER_OK && i < planned.size(); ++i) {
+                const auto& input = planned[i];
+                if (progress && !progress(context, PEARE_WRITER_BATCH_WRITING, input.name.constData(), i, planned.size()))
+                    status = fail(writer, PEARE_WRITER_CANCELLED, QStringLiteral("Archive write cancelled."), false);
+                else if (!batchSourceUnchanged(input))
+                    status = fail(writer, PEARE_WRITER_IO_ERROR, QStringLiteral("An input changed during the operation."), false);
+                else {
+                    const QByteArray source = input.source.toUtf8();
+                    status = input.directory ? peare_writer_create_directory(writer, input.name.constData())
+                        : peare_writer_create_file(writer, source.constData(), input.name.constData());
+                    if (status == PEARE_WRITER_OK && !batchSourceUnchanged(input))
+                        status = fail(writer, PEARE_WRITER_IO_ERROR, QStringLiteral("An input changed during the operation."), false);
+                }
+            }
+            for (const auto& input : planned)
+                if (status == PEARE_WRITER_OK && !batchSourceUnchanged(input))
+                    status = fail(writer, PEARE_WRITER_IO_ERROR, QStringLiteral("An input changed during the operation."), false);
+            if (status == PEARE_WRITER_OK && progress &&
+                !progress(context, PEARE_WRITER_BATCH_FINALIZING, "", planned.size(), planned.size()))
+                status = fail(writer, PEARE_WRITER_CANCELLED, QStringLiteral("Archive write cancelled."), false);
+        } else {
+            for (size_t i = 0; status == PEARE_WRITER_OK && i < fileCount; ++i)
+                status = peare_writer_create_file(writer, files[i].source_path_utf8, files[i].entry_name_utf8);
+        }
         if (status == PEARE_WRITER_OK)
             status = createNew ? peare_writer_finish(writer)
                                : peare_writer_update_finish(writer);
@@ -7424,7 +7687,7 @@ peare_writer_status peare_writer_get_create_format(size_t index,
         {"xz", "XZ compressed file", "xz"},
         {"lzma", "LZMA compressed file", "lzma"},
         {"tar", "TAR archive", "tar"},
-        {"cpio", "CPIO newc archive", "cpio"},
+        {"cpio", "CPIO archive", "cpio"},
         {"ar", "Unix ar archive", "a"},
         {"fat", "FAT image", "img"},
         {"floppy", "Floppy image", "img"},
@@ -7432,7 +7695,7 @@ peare_writer_status peare_writer_get_create_format(size_t index,
         {"vhd", "VHD virtual disk", "vhd"},
         {"vhdx", "VHDX virtual disk", "vhdx"},
         {"vmdk", "VMDK virtual disk", "vmdk"},
-        {"wad", "Doom WAD archive", "wad"},
+        {"wad", "WAD archive", "wad"},
         {"unix-compress", "Unix compress stream", "Z"},
         {"tar-gzip", "TAR.GZ archive", "tgz"},
         {"tar-bzip2", "TAR.BZ2 archive", "tar.bz2"},
@@ -7893,6 +8156,57 @@ peare_writer_status peare_writer_get_create_variant(const char* formatIdUtf8,
     return PEARE_WRITER_INVALID_ARGUMENT;
 }
 
+peare_writer_status peare_writer_get_create_security(
+    const char* formatIdUtf8, const char* variantIdUtf8,
+    peare_writer_create_security* outSecurity) {
+    if (!outSecurity) return PEARE_WRITER_INVALID_ARGUMENT;
+    *outSecurity = {0, ""};
+    try {
+        const peare_writer_status status = validateCreationVariant(formatIdUtf8, variantIdUtf8);
+        if (status != PEARE_WRITER_OK) return status;
+        if (std::strcmp(formatIdUtf8, "7z") == 0) {
+            outSecurity->capabilities = PEARE_WRITER_CREATE_PASSWORD | PEARE_WRITER_CREATE_ENCRYPTED_NAMES;
+            outSecurity->method_name = "AES-256 (including file names)";
+        }
+        return PEARE_WRITER_OK;
+    } catch (...) {
+        return PEARE_WRITER_INTERNAL_ERROR;
+    }
+}
+
+peare_writer_status peare_writer_get_create_capabilities(
+    const char* formatIdUtf8, const char* variantIdUtf8,
+    peare_writer_create_capabilities* outCapabilities) {
+    if (!outCapabilities) return PEARE_WRITER_INVALID_ARGUMENT;
+    *outCapabilities = 0;
+    try {
+        const peare_writer_status status = validateCreationVariant(formatIdUtf8, variantIdUtf8);
+        if (status != PEARE_WRITER_OK) return status;
+        static const char* formats[] = {
+            "zip", "tar", "cpio", "ar", "fat", "floppy", "raw-disk", "vhd",
+            "vhdx", "vmdk", "wad", "tar-gzip", "tar-bzip2", "tar-zstd",
+            "tar-unix-compress", "tar-xz", "tar-lzma", "deb", "rpm", "xar",
+            "iso", "rar", "7z", "wim"
+        };
+        for (const char* format : formats)
+            if (std::strcmp(formatIdUtf8, format) == 0) {
+                *outCapabilities = PEARE_WRITER_CREATE_EMPTY_OUTPUT;
+                if (*emptyCreationExtensions(formatIdUtf8))
+                    *outCapabilities |= PEARE_WRITER_CREATE_EMPTY_NEEDS_EXTENSION;
+                if (std::strcmp(format, "ar") != 0 && std::strcmp(format, "wad") != 0)
+                    *outCapabilities |= PEARE_WRITER_CREATE_DIRECTORY_INPUT;
+                break;
+            }
+        return PEARE_WRITER_OK;
+    } catch (...) {
+        return PEARE_WRITER_INTERNAL_ERROR;
+    }
+}
+
+const char* peare_writer_create_empty_extensions(const char* formatIdUtf8) {
+    return emptyCreationExtensions(formatIdUtf8);
+}
+
 size_t peare_writer_create_filesystem_count(const char* formatIdUtf8) {
     if (!formatIdUtf8) return 0;
     return std::strcmp(formatIdUtf8, "vhd") == 0 ||
@@ -7941,6 +8255,8 @@ peare_writer_status peare_writer_create_begin_variant(peare_writer_handle writer
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("A format and output path are required."), false);
     const char* variant = variantIdUtf8 && *variantIdUtf8 ? variantIdUtf8 : nullptr;
+    const peare_writer_status security = checkCreationPassword(writer, formatIdUtf8, variant);
+    if (security != PEARE_WRITER_OK) return security;
     if (std::strcmp(formatIdUtf8, "wim") == 0) {
         return cBoundary(writer, [&]() -> peare_writer_status {
             if (writer->active)
@@ -8417,6 +8733,7 @@ peare_writer_status peare_writer_create_begin_variant(peare_writer_handle writer
             }
             writer->rpmCodec = codec;
             writer->rpmEntries.clear();
+            writer->rpmCreationPaths.clear();
             writer->names.clear();
             writer->createPath = QString::fromUtf8(outputPathUtf8);
             writer->active = true;
@@ -8864,6 +9181,18 @@ peare_writer_status peare_writer_add_files_to_ex(
         createOptions ? createOptions->variant_id_utf8 : nullptr,
         createOptions ? createOptions->filesystem_id_utf8 : nullptr,
         targetIndex, files, fileCount);
+}
+
+peare_writer_status peare_writer_add_paths_to_ex(
+    peare_writer_handle writer, const char* targetPathUtf8,
+    const peare_writer_create_options* createOptions, size_t targetIndex,
+    const peare_writer_input_file* paths, size_t pathCount,
+    peare_writer_batch_callback progress, void* context) {
+    return addFilesToImpl(writer, targetPathUtf8,
+        createOptions ? createOptions->format_id_utf8 : nullptr,
+        createOptions ? createOptions->variant_id_utf8 : nullptr,
+        createOptions ? createOptions->filesystem_id_utf8 : nullptr,
+        targetIndex, paths, pathCount, true, progress, context);
 }
 
 peare_writer_status peare_writer_finish(peare_writer_handle writer);
@@ -9799,7 +10128,7 @@ peare_writer_status peare_writer_add_file(peare_writer_handle writer,
                 return fail(writer, PEARE_WRITER_INVALID_ENTRY_NAME,
                             QStringLiteral("The RPM package path is invalid or unsafe."));
             const QString key = QString::fromUtf8(name);
-            if (writer->names.contains(key))
+            if (rpmCreationPathConflict(writer, name, false))
                 return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY,
                             QStringLiteral("The RPM package path already exists."));
             QFile input(QString::fromUtf8(sourcePathUtf8));
@@ -9825,7 +10154,8 @@ peare_writer_status peare_writer_add_file(peare_writer_handle writer,
             const QFileInfo info(QString::fromUtf8(sourcePathUtf8));
             writer->rpmEntries.push_back({stagedPath, name, quint32(input.size()),
                 quint32(std::max<qint64>(0, info.lastModified().toSecsSinceEpoch())),
-                fileDigest.toHex()});
+                fileDigest});
+            writer->rpmCreationPaths.insert(name, false);
             writer->names.insert(key);
             return PEARE_WRITER_OK;
         });
@@ -10169,6 +10499,24 @@ peare_writer_status peare_writer_create_directory(peare_writer_handle writer,
                             QStringLiteral("The Debian package path already exists."));
             writer->names.insert(key);
             writer->debDirectories.push_back(name);
+            return PEARE_WRITER_OK;
+        });
+    if (writer->mode == peare_writer_handle_s::Mode::RpmCreate)
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            QByteArray name;
+            if (!normalizedEntryName(entryNameUtf8, false, &name))
+                return fail(writer, PEARE_WRITER_INVALID_ENTRY_NAME,
+                            QStringLiteral("The RPM directory path is invalid or unsafe."));
+            if (rpmCreationPathConflict(writer, name, true))
+                return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY,
+                            QStringLiteral("The RPM directory conflicts with an existing entry."));
+            RpmEntry entry;
+            entry.name = name;
+            entry.directory = true;
+            entry.modified = quint32(qMax<qint64>(0, QDateTime::currentSecsSinceEpoch()));
+            writer->rpmEntries.push_back(std::move(entry));
+            writer->rpmCreationPaths.insert(name, true);
+            writer->names.insert(QString::fromUtf8(name));
             return PEARE_WRITER_OK;
         });
     if (writer->mode == peare_writer_handle_s::Mode::XarCreate ||
@@ -12071,6 +12419,8 @@ peare_writer_status peare_writer_zip_begin(peare_writer_handle writer,
     if (writer->active)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("A ZIP archive is already active."), false);
+    const peare_writer_status security = checkCreationPassword(writer, "zip", nullptr);
+    if (security != PEARE_WRITER_OK) return security;
     writer->error.clear();
     writer->errorUtf8.clear();
     writer->entries.clear();
@@ -12405,6 +12755,7 @@ void peare_writer_abort(peare_writer_handle writer) {
     writer->wadEntries.clear();
     writer->debEntries.clear();
     writer->rpmEntries.clear();
+    writer->rpmCreationPaths.clear();
     writer->xarEntries.clear();
     writer->isoEntries.clear();
     writer->debDirectories.clear();
@@ -12440,6 +12791,7 @@ const char* peare_writer_status_message(peare_writer_status status) {
     case PEARE_WRITER_INTERNAL_ERROR: return "Unexpected internal error.";
     case PEARE_WRITER_UNSUPPORTED_OPERATION: return "The operation is not supported by this backend.";
     case PEARE_WRITER_ENTRY_NOT_FOUND: return "The requested ZIP entry was not found.";
+    case PEARE_WRITER_CANCELLED: return "The operation was cancelled.";
     }
     return "Unknown writer error.";
 }

@@ -1,0 +1,10 @@
+[
+  {
+    "name": "pe-single-image-controls",
+    "source": "tests/formats/pe/fixtures/MerelliBattleShip.exe",
+    "tree_path": ".rsrc/RT_ICON/#2/#0/#2",
+    "expected_size": 67624,
+    "expected_sha256": "48585884e8853c2bd58291b77cee72a3fdf8ea95ef27b4ae38ae684f11db24f6",
+    "min_images": 1
+  }
+]

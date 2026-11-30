@@ -549,6 +549,7 @@ ModulePtr CueBinModule::open(const QString& filePath)
         return ModulePtr(std::move(module));
     }
     const QByteArray cueBytes = cueFile.readAll();
+    module->addSourceFiles({cuePath});
     ParsedCue cue;
     QString parseError;
     if (!parseCue(decodeCueText(cueBytes), &cue, &parseError)) {
@@ -597,6 +598,7 @@ ModulePtr CueBinModule::open(const QString& filePath)
             return ModulePtr(std::move(module));
         }
         module->backingStores_.push_back(source.store);
+        module->addSourceFiles({source.resolvedPath});
     }
 
     ResourceEntry sheet;
