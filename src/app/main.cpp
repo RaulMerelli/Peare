@@ -2003,6 +2003,7 @@ int main(int argc, char* argv[])
             QTimer driver;
             int attempts = 0;
             bool dialogAccepted = false;
+            QStringList acceptedPaths;
             QPointer<QFileDialog> preparedDialog;
             QObject::connect(&driver, &QTimer::timeout, &window, [&] {
                 auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
@@ -2013,13 +2014,24 @@ int main(int argc, char* argv[])
                 if (!dialog) return;
                 if (preparedDialog != dialog) {
                     preparedDialog = dialog;
-                    QObject::connect(dialog, &QDialog::accepted, &window,
-                                     [&] { dialogAccepted = true; });
+                    QObject::connect(dialog, &QDialog::accepted, &window, [&, dialog] {
+                        dialogAccepted = true;
+                        acceptedPaths = dialog->selectedFiles();
+                    });
                     if (frames) dialog->setDirectory(exportPath);
                     else {
                         dialog->setDirectory(QFileInfo(exportPath).absolutePath());
                         dialog->selectFile(exportPath);
                     }
+                    return;
+                }
+                const QString expected = QDir::cleanPath(QFileInfo(exportPath).absoluteFilePath());
+                const QStringList selected = dialog->selectedFiles();
+                if (!frames && (selected.size() != 1 ||
+                    QDir::cleanPath(QFileInfo(selected.first()).absoluteFilePath()) != expected)) {
+                    if (auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("fileNameEdit")))
+                        name->setText(expected);
+                    else dialog->selectFile(expected);
                     return;
                 }
                 auto* buttons = dialog->findChild<QDialogButtonBox*>();
@@ -2031,8 +2043,11 @@ int main(int argc, char* argv[])
             pngAction->trigger();
             driver.stop();
             if (!dialogAccepted || !QFileInfo::exists(exportPath)) {
-                std::fprintf(stderr, "PNG export did not create %s (accepted=%d, attempts=%d).\n",
-                             exportPath.toUtf8().constData(), int(dialogAccepted), attempts);
+                const auto* status = window.findChild<QLabel*>(QStringLiteral("resourceStatusLabel"));
+                std::fprintf(stderr, "PNG export did not create %s (accepted=%d, attempts=%d, selected=%s, status=%s).\n",
+                             exportPath.toUtf8().constData(), int(dialogAccepted), attempts,
+                             acceptedPaths.join(QStringLiteral(" | ")).toUtf8().constData(),
+                             status ? status->text().toUtf8().constData() : "");
                 return 5;
             }
             const QString base = QFileInfo(app.arguments().at(2)).completeBaseName();
