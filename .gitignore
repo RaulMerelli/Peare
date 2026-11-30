@@ -53,6 +53,7 @@ local.properties
 *.dylib
 *.dll
 *.exe
+!/tests/formats/pe/fixtures/MerelliBattleShip.exe
 *.exp
 *.ilk
 *.pdb

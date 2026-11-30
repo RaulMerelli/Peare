@@ -4,12 +4,12 @@ from test_callback_source_abi import CallbackSource
 
 
 def test_callback_pe_opens_without_materializing_a_temp_file(peare_lib, tmp_path, monkeypatch):
-    library_path = Path(peare_lib._lib._name)
-    assert library_path.is_file()
+    source_path = Path(__file__).resolve().parent / "formats/pe/fixtures/MerelliBattleShip.exe"
+    assert source_path.is_file()
     monkeypatch.setenv("TEMP", str(tmp_path))
     monkeypatch.setenv("TMP", str(tmp_path))
 
-    source = CallbackSource(peare_lib, library_path)
+    source = CallbackSource(peare_lib, source_path)
     opener = None
     try:
         opener = peare_lib._open_source(source.handle)

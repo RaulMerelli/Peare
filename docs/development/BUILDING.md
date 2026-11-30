@@ -131,6 +131,9 @@ the strict diagnostics.
 The gate requires `g++.exe` in `PATH` or at `C:\mingw64\bin\g++.exe`.
 The gate requires all project inputs in the staged tree.
 It rejects untracked files and changes to the staged tree during the checks.
+Before any cached result, the gate checks that CI fixtures exist in the Git index.
+The same check runs before pytest in `tests/run_tests.py`.
+It rejects ignored fixtures, missing tracked inputs, and manifests or golden results without tracked sources.
 The portable test suite uses a disposable user profile under `tmp/local-gate-home`.
 This excludes private sample collections that CI does not contain.
 Run those sample collections separately with the normal user profile.

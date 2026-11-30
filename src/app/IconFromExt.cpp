@@ -1,4 +1,5 @@
 #include "IconFromExt.h"
+#include "GuiIcons.h"
 
 #include <QDir>
 #include <QFileIconProvider>
@@ -128,33 +129,32 @@ QIcon IconFromExt::get(const QString& extension)
     }
 #endif
     QFileIconProvider provider;
-    if (suffix.isEmpty())
-        return provider.icon(QFileIconProvider::File);
-
-    // The file doesn't need to exist. QFileIconProvider uses its suffix to ask
-    // the platform for the associated icon, just like SHGFI_USEFILEATTRIBUTES.
-    return provider.icon(QFileInfo(QStringLiteral("file.%1").arg(suffix)));
+    const QIcon icon = suffix.isEmpty() ? provider.icon(QFileIconProvider::File)
+        : provider.icon(QFileInfo(QStringLiteral("file.%1").arg(suffix)));
+    return icon.isNull() ? pearegui::guiIcon(pearegui::GuiIcon::File) : icon;
 }
 
 QIcon IconFromExt::getFolder()
 {
 #ifdef Q_OS_WIN
-    const QIcon icon = windowsShellIcon(QStringLiteral("folder"),
-                                        FILE_ATTRIBUTE_DIRECTORY, true);
-    if (!icon.isNull())
-        return icon;
+    const QIcon nativeIcon = windowsShellIcon(QStringLiteral("folder"),
+                                              FILE_ATTRIBUTE_DIRECTORY, true);
+    if (!nativeIcon.isNull())
+        return nativeIcon;
 #endif
     QFileIconProvider provider;
-    return provider.icon(QFileIconProvider::Folder);
+    const QIcon icon = provider.icon(QFileIconProvider::Folder);
+    return icon.isNull() ? pearegui::guiIcon(pearegui::GuiIcon::OpenFolder) : icon;
 }
 
 QIcon IconFromExt::getFile(const QString& filePath)
 {
 #ifdef Q_OS_WIN
-    const QIcon icon = windowsShellIcon(filePath, FILE_ATTRIBUTE_NORMAL, false);
-    if (!icon.isNull())
-        return icon;
+    const QIcon nativeIcon = windowsShellIcon(filePath, FILE_ATTRIBUTE_NORMAL, false);
+    if (!nativeIcon.isNull())
+        return nativeIcon;
 #endif
     QFileIconProvider provider;
-    return provider.icon(QFileInfo(filePath));
+    const QIcon icon = provider.icon(QFileInfo(filePath));
+    return icon.isNull() ? get(QFileInfo(filePath).suffix()) : icon;
 }

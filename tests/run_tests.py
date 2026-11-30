@@ -12,6 +12,11 @@ os.environ["PYTHONPYCACHEPREFIX"] = str(OUTPUT / "pycache")
 sys.pycache_prefix = str(OUTPUT / "pycache")
 os.chdir(ROOT)
 
+from check_test_inputs import main as check_test_inputs
+
+if check_test_inputs():
+    raise SystemExit(1)
+
 import pytest
 
 

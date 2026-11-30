@@ -1974,7 +1974,10 @@ int main(int argc, char* argv[])
         auto* frames = preview->findChild<QComboBox*>(QStringLiteral("imageFrameSelector"));
         std::printf("Image frames: %d\n", frames ? frames->count() : 1);
         auto* converted = window.findChild<QAction*>(QStringLiteral("exportConvertedAction"));
-        if (!converted || !converted->isEnabled()) return 5;
+        if (!converted || !converted->isEnabled()) {
+            std::fprintf(stderr, "The converted export action is unavailable.\n");
+            return 5;
+        }
         const QString exportPath = QString::fromLocal8Bit(qgetenv("PEARE_GUI_TEST_EXPORT_PATH"));
         if (!exportPath.isEmpty()) {
             QVector<QImage> expectedImages;
@@ -1993,10 +1996,14 @@ int main(int argc, char* argv[])
                     if (action->text().contains(QStringLiteral("(.png)"))) pngAction = action;
                 }
             }
-            if (!pngAction) return 5;
+            if (!pngAction) {
+                std::fprintf(stderr, "The PNG export action is missing.\n");
+                return 5;
+            }
             QTimer driver;
             int attempts = 0;
             bool dialogAccepted = false;
+            QPointer<QFileDialog> preparedDialog;
             QObject::connect(&driver, &QTimer::timeout, &window, [&] {
                 auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
                 if (++attempts > 100) {
@@ -2004,17 +2011,30 @@ int main(int argc, char* argv[])
                     return;
                 }
                 if (!dialog) return;
-                if (frames) dialog->setDirectory(exportPath);
-                else {
-                    dialog->setDirectory(QFileInfo(exportPath).absolutePath());
-                    dialog->selectFile(QFileInfo(exportPath).fileName());
+                if (preparedDialog != dialog) {
+                    preparedDialog = dialog;
+                    QObject::connect(dialog, &QDialog::accepted, &window,
+                                     [&] { dialogAccepted = true; });
+                    if (frames) dialog->setDirectory(exportPath);
+                    else {
+                        dialog->setDirectory(QFileInfo(exportPath).absolutePath());
+                        dialog->selectFile(exportPath);
+                    }
+                    return;
                 }
-                dialogAccepted = QMetaObject::invokeMethod(dialog, "accept", Qt::DirectConnection);
+                auto* buttons = dialog->findChild<QDialogButtonBox*>();
+                auto* accept = buttons ? buttons->button(frames ? QDialogButtonBox::Open : QDialogButtonBox::Save) : nullptr;
+                if (!accept || !accept->isEnabled()) return;
+                accept->click();
             });
             driver.start(20);
             pngAction->trigger();
             driver.stop();
-            if (!dialogAccepted || !QFileInfo::exists(exportPath)) return 5;
+            if (!dialogAccepted || !QFileInfo::exists(exportPath)) {
+                std::fprintf(stderr, "PNG export did not create %s (accepted=%d, attempts=%d).\n",
+                             exportPath.toUtf8().constData(), int(dialogAccepted), attempts);
+                return 5;
+            }
             const QString base = QFileInfo(app.arguments().at(2)).completeBaseName();
             if (frames && QDir(exportPath).entryList({QStringLiteral("*.png")}, QDir::Files).size() != expectedImages.size())
                 return 5;

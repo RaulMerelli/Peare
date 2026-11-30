@@ -208,6 +208,11 @@ exit $code
     }
 }
 
+$inputPython = (Get-Command py.exe -CommandType Application -ErrorAction Stop |
+    Select-Object -First 1).Source
+& $inputPython -3.12 (Join-Path $root "tests\check_test_inputs.py")
+if ($LASTEXITCODE -ne 0) { throw "CI fixture inputs are not reproducible from the Git index." }
+
 if ($Mode -eq "prepush") {
     Assert-WorkingTreeMatchesIndex
     $tree = Invoke-Git @("rev-parse", "HEAD^{tree}")
