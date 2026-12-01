@@ -659,6 +659,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/FfuModule.cpp
     src/opener/modules/ZipModule.h
     src/opener/modules/ZipModule.cpp
+    src/opener/modules/UnrealPakModule.h
+    src/opener/modules/UnrealPakModule.cpp
     src/opener/modules/TarModule.h
     src/opener/modules/TarModule.cpp
     src/opener/modules/WpiModule.h

@@ -51,6 +51,7 @@
 #include "ImzModule.h"
 #include "FfuModule.h"
 #include "ZipModule.h"
+#include "UnrealPakModule.h"
 #include "TarModule.h"
 #include "WpiModule.h"
 #include "AsarModule.h"
@@ -163,7 +164,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
         format == ModuleFormat::RAR5 ||
         format == ModuleFormat::CAB || format == ModuleFormat::LHA ||
-        format == ModuleFormat::TAR ||
+        format == ModuleFormat::TAR || format == ModuleFormat::UNREAL_PAK ||
         format == ModuleFormat::UNIX_COMPRESS ||
         format == ModuleFormat::GZIP || format == ModuleFormat::XZ ||
         format == ModuleFormat::BZIP2 || format == ModuleFormat::LZIP ||
@@ -603,6 +604,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         info.error = QStringLiteral("Invalid source size");
         return peare::makeUnique<DetectedModule>(std::move(info));
     }
+    if (UnrealPakModule::hasFooter(*disc))
+        return UnrealPakModule::open(disc, sourceName, password);
     std::vector<std::uint8_t> head(static_cast<std::size_t>(
         std::min<std::int64_t>(disc->capacity(), 0x14000)));
     if (!head.empty() && !disc->readExactlyChecked(0, head.data(), static_cast<int>(head.size()))) {
@@ -938,6 +941,10 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         if (magic == 0x03031998U)
             return SiemensImgModule::open(data, logicalName);
     }
+    const fs::ByteStorePtr pakProbe = std::make_shared<fs::MemoryStore>(
+        reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
+    if (UnrealPakModule::hasFooter(*pakProbe))
+        return UnrealPakModule::open(pakProbe, logicalName, password);
 
     if (FloppyImageModule::hasSupportedExtension(logicalName) &&
         fs::floppyGeometryForCapacity(data.size()).valid()) {
@@ -1003,6 +1010,11 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
         return Rar5Module::open(source, logicalName, password);
+    }
+    if (direct.format == ModuleFormat::UNREAL_PAK) {
+        const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
+        return UnrealPakModule::open(source, logicalName, password);
     }
     if (direct.format == ModuleFormat::FFU)
         return FfuModule::open(std::make_shared<fs::MemoryStore>(

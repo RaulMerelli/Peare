@@ -112,7 +112,8 @@ enum class ModuleFormat {
     XDBF,
     ANDROID_APK,
     TIBX,
-    TIB
+    TIB,
+    UNREAL_PAK
 };
 
 struct ModuleFormatInfo {

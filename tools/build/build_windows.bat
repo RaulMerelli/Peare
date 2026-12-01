@@ -6,11 +6,15 @@ title Build Peare - Qt 5.15.2 / MSVC x64
 for %%I in ("%~dp0..\..") do set "ROOT_DIR=%%~fI"
 cd /d "%ROOT_DIR%"
 
+set "GIT_HOOKS_PATH="
+for /f "delims=" %%H in ('git config --local --get core.hooksPath 2^>nul') do set "GIT_HOOKS_PATH=%%H"
+if "%GIT_HOOKS_PATH%"==".githooks" goto hooks_ready
 git config --local core.hooksPath .githooks
 if errorlevel 1 (
     echo ERROR: Could not enable the repository commit and push gates.
     goto :fail
 )
+:hooks_ready
 
 set "QT_ROOT=C:\Qt\5.15.2\msvc2019_64"
 set "BUILD_DIR=build-windows"

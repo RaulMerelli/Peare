@@ -116,7 +116,11 @@ required library paths and headless Qt settings, and runs the Windows tests
 with the Decoder DLL and offscreen platform configured. Run third-party
 comparisons separately on the local machine. It also checks that the Linux CI
 job still targets Ubuntu 22.04, Qt 5.15.2 with GCC, C++11, and the expected
-build artifacts. This is a workflow-configuration check only; it does not run
+build artifacts. Its Build step must contain only
+`cmake --build build --config Release --parallel 2`.
+The gate rejects unbounded builds, larger limits, extra commands, and native
+`-j` overrides. Workflow checks run before receipt reuse and before each push.
+This is a workflow-configuration check only; it does not run
 or emulate a Linux build on Windows.
 
 After the Windows build, the gate exports its Ninja compile database.
@@ -125,7 +129,10 @@ Native Windows GCC checks every first-party C++ source with `-std=c++11`,
 and definitions. It uses Qt's GCC configuration headers instead of the MSVC
 configuration headers. This check does not link binaries or compile Linux code.
 Shared sources are checked separately for each target's compiler command.
-The check runs two compiler processes by default.
+The check uses up to four compiler processes in the local gate. It caches each
+source/target result only while the compiler identity, command, and content
+hashes of every reported dependency (including system headers) remain unchanged.
+It still emits and validates the complete source/target report on every run.
 Vendored C headers use CMake system include paths; project C++ code retains
 the strict diagnostics.
 The gate requires `g++.exe` in `PATH` or at `C:\mingw64\bin\g++.exe`.
@@ -137,12 +144,26 @@ It rejects ignored fixtures, missing tracked inputs, and manifests or golden res
 The portable test suite uses a disposable user profile under `tmp/local-gate-home`.
 This excludes private sample collections that CI does not contain.
 Run those sample collections separately with the normal user profile.
+The suite receives repository-relative library, executable, and offscreen-plugin
+paths, as the Windows CI job does. The Qt SDK plugin path remains absolute.
+Startup-icon tests also launch the executable with absolute and relative paths
+from a different working directory.
 
 Successful phases keep content fingerprints and evidence hashes under
 `tmp/local-gate-cache`. The gate reuses matching builds, C++11 checks, tests,
 and APK checks. Source, configuration, compiler, runtime, or evidence changes
 invalidate the corresponding result. Test reuse also requires an unchanged
 collection with complete recorded outcomes. Failed results never create entries.
+When both build phases need work, Windows and Android builds run concurrently;
+the Windows build is capped at six jobs and Android remains capped at two.
+After the Windows build, the strict C++11 source/target matrix runs alongside
+the complete Python suite. APK inspection follows both. Every phase is still
+required, and the gate records a pass only after all required phases succeed.
+Test fingerprints preserve path spelling. An absolute path cannot reuse a test
+result recorded with a relative path, even when both paths identify the same file.
+Gate-control changes alone do not invalidate native build or C++11 evidence.
+Source, build-script, compiler, configuration, artifact, and evidence changes
+still invalidate the corresponding native result.
 
 Run the gate manually with:
 

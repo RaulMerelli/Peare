@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from check_cpp11 import gcc_command, translation_units
+from check_cpp11 import gcc_command, parse_dependencies, sha256_file, translation_units, valid_cached_unit
 
 
 def test_gcc_check_uses_strict_cpp11_without_linking():
@@ -56,6 +56,34 @@ def test_gcc_check_keeps_each_target_for_shared_sources(tmp_path):
     commands = {tuple(gcc_command(entry, source, "g++.exe")[4:-1])
                 for (source, _), entry in units.items()}
     assert commands == {("-DPEARE_OPENER_BUILD",), ("-DPEARE_WRITER_BUILD",)}
+
+
+def test_dependency_parser_handles_wrapped_rules_and_escaped_spaces(tmp_path):
+    dependency = tmp_path / "compile.d"
+    dependency.write_text(
+        "target: \\\n C:/source/a.cpp C:/Qt/kit/Program\\ Files/header.h \\\n C:/Qt/include/header.h \\\n C:\\Users\\sysware\\source.cpp C:\\Qt\\kit\\Program\\ Files\\header.h\n",
+        encoding="ascii",
+    )
+    assert parse_dependencies(dependency) == sorted({
+        os.path.normcase(os.path.abspath("C:/source/a.cpp")),
+        os.path.normcase(os.path.abspath("C:/Qt/kit/Program Files/header.h")),
+        os.path.normcase(os.path.abspath("C:/Qt/include/header.h")),
+        os.path.normcase(os.path.abspath(r"C:\Users\sysware\source.cpp")),
+        os.path.normcase(os.path.abspath(r"C:\Qt\kit\Program Files\header.h")),
+    })
+
+
+def test_cpp11_unit_cache_invalidates_when_any_dependency_changes(tmp_path):
+    header = tmp_path / "included header.h"
+    header.write_text("int value;\n", encoding="ascii")
+    path = str(header.resolve())
+    command = ["g++.exe", "-std=c++11", "-pedantic-errors", "-fsyntax-only", "source.cpp"]
+    toolchain = {"path": "g++.exe", "sha256": "compiler", "target": "x86_64-w64-mingw32", "version": "gcc"}
+    row = {"command": command, "toolchain": toolchain,
+           "dependencies": {path: sha256_file(path)}, "exit_code": 0}
+    assert valid_cached_unit(row, command, toolchain, {})
+    header.write_text("int changed;\n", encoding="ascii")
+    assert not valid_cached_unit(row, command, toolchain, {})
 
 
 @pytest.mark.parametrize("default_argument", [False, True])

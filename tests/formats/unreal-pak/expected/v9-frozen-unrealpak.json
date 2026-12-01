@@ -1,0 +1,26 @@
+{
+  "container_format": "UNREAL_PAK",
+  "tree": [
+    {
+      "path": "image/kitten_on_walkway.jpg",
+      "size": 6546421,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "b643c93a77fa68ab6f02ecd992e3c1044b9a442cbb5525096034b418285fb872"
+    },
+    {
+      "path": "lorem/lorem-ipsum.txt",
+      "size": 12221,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "7b912f8984776fdca3e5558f070180479675993e20977dbcb5e7ca5c5c622986"
+    },
+    {
+      "path": "test.txt",
+      "size": 7,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "7d89c4f517e3bd4b5e8e76687937005b602ea00c5cba3e25ef1fc6575a55103e"
+    }
+  ]
+}

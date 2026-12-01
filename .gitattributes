@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+tests/formats/unreal-pak/fixtures/*.pak binary
+tests/formats/unreal-pak/fixtures/encrypted/*.pak binary
+tests/formats/7z/fixtures/README.md eol=lf
+tests/formats/tar/fixtures/README.md eol=lf

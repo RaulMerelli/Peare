@@ -108,6 +108,7 @@ package-specific limits on ZIP-based files.
 | `.zip` | General-purpose archive | Store, Shrink, Implode, Deflate, Deflate64, BZip2, LZMA, DCL Implode, ZIPX methods, and ZIP64; Writer methods are tracked in [ZIP package compatibility](formats/ZIP_PACKAGE_COMPATIBILITY.md) | Yes | Yes |
 | `.zipx` | WinZip extension archive | XZ, Zstandard, PPMd, WavPack, MP3, and JPEG compression; Writer method coverage is tracked in [ZIP package compatibility](formats/ZIP_PACKAGE_COMPATIBILITY.md) | Yes | Yes |
 | `.7z` | 7-Zip | 7z archives | Yes | Yes |
+| `.pak` | Unreal Engine PAK | Reader variants, encrypted-key syntax, codec coverage, and limits are listed in [Unreal PAK Reader](formats/UNREAL_PAK.md). | Yes | No |
 | `.exe` | NSIS | Nullsoft Scriptable Install System installers | Yes | No |
 | `.rar` | Version 4 archive | RAR 4.x format | Yes | Yes |
 | `.rar` | Version 5 archive | RAR 5 format, algorithm version 0 | Yes | Yes |

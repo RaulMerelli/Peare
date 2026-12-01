@@ -184,11 +184,15 @@ set "PEARE_PUSHD=1"
 cmake -DPEARE_SOURCE_ROOT="%ROOT_DIR%" -P cmake\CheckRepositoryRoot.cmake
 if errorlevel 1 goto fail
 
+set "GIT_HOOKS_PATH="
+for /f "delims=" %%H in ('git config --local --get core.hooksPath 2^>nul') do set "GIT_HOOKS_PATH=%%H"
+if /i "!GIT_HOOKS_PATH!"==".githooks" goto hooks_ready
 git config --local core.hooksPath .githooks
 if errorlevel 1 (
     echo ERROR: Could not enable the repository commit and push gates.
     goto fail
 )
+:hooks_ready
 
 rem A prior failed configure may cache a host compiler or a stale NDK path.
 rem Start clean by default. Set PEARE_REUSE_ANDROID_BUILD=1 to reuse the tree.

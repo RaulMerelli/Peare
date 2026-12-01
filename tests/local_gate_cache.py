@@ -21,6 +21,8 @@ PHASES = ("windows", "cpp11", "android", "tests", "apk")
 RUNTIME = ["build-windows/Release/" + name for name in
            ("Peare.exe", "PeareOpener.dll", "PeareDecoder.dll", "PeareWriter.dll")]
 APK = "build-android/android-build/build/outputs/apk/debug/android-build-debug.apk"
+NATIVE_PHASES = {"windows", "cpp11", "android"}
+CONTROL_INPUTS = {"tools/build/verify_local.ps1", "tests/local_gate_cache.py"}
 
 
 def digest(path):
@@ -29,16 +31,31 @@ def digest(path):
 
 
 def selected(name, phase):
-    driver = name in {"tools/build/verify_local.ps1", "tests/local_gate_cache.py"}
+    driver = name in CONTROL_INPUTS
     compiled = name == "CMakeLists.txt" or name.startswith(("src/", "cmake/"))
     assets = name.startswith("resources/") and not name.endswith((".md", ".gif"))
     if phase in {"windows", "android"}:
         script = "tools/build/build_windows.bat" if phase == "windows" else "tools/build/build_android.cmd"
-        return driver or compiled or assets or name == script
+        return compiled or assets or name == script
     if phase == "cpp11":
-        return driver or compiled or name == "tests/check_cpp11.py"
+        return compiled or name == "tests/check_cpp11.py"
     return driver or name.startswith(("tests/", "tools/", "resources/", "docs/")) or compiled or name in {
         "README.md", "Settings.ini", ".gitattributes"}
+
+
+def runtime_environment(environment):
+    ignored = {"PEARE_NO_PAUSE", "PEARE_REUSE_ANDROID_BUILD", "PEARE_ANDROID_PLATFORM",
+               "PEARE_ANDROID_RELEASE", "PEARE_LOCAL_GATE", "QT_HOST_PATH"}
+    return {name: hashlib.sha256(value.encode()).hexdigest()
+            for name, value in sorted(environment.items())
+            if name.startswith(("PEARE_", "QT_")) and name not in ignored}
+
+
+def comparable_state(state, phase):
+    if phase not in NATIVE_PHASES:
+        return state
+    return {**state, "inputs": {name: value for name, value in state["inputs"].items()
+                               if name not in CONTROL_INPUTS}}
 
 
 def input_state(phase):
@@ -68,12 +85,7 @@ def input_state(phase):
             context[package] = importlib.metadata.version(package)
         context["plugins"] = sorted((entry.name, entry.dist.version)
                                     for entry in importlib.metadata.entry_points(group="pytest11"))
-        for name, value in sorted(os.environ.items()):
-            if name.startswith(("PEARE_", "QT_")) and name not in {
-                    "PEARE_NO_PAUSE", "PEARE_REUSE_ANDROID_BUILD", "PEARE_ANDROID_PLATFORM",
-                    "PEARE_ANDROID_RELEASE", "PEARE_LOCAL_GATE", "QT_HOST_PATH"}:
-                value = os.path.normcase(os.path.abspath(value)) if Path(value).exists() else value
-                context[name] = hashlib.sha256(value.encode()).hexdigest()
+        context.update(runtime_environment(os.environ))
         inputs.update({name: digest(ROOT / name) for name in RUNTIME})
     if phase in {"android", "apk"}:
         inputs[APK] = digest(ROOT / APK)
@@ -190,8 +202,11 @@ def reusable(phase, collection=None):
     try:
         record = json.loads((CACHE / (phase + ".json")).read_text(encoding="utf-8"))
         current = input_state(phase)
-        if record["fingerprint"] != state_digest(current):
-            previous = record.get("state", {})
+        previous = record.get("state")
+        if previous is None or record["fingerprint"] != state_digest(previous):
+            return False
+        previous = comparable_state(previous, phase)
+        if state_digest(previous) != state_digest(current):
             changed = [name for section in ("inputs", "context") for name, value in current[section].items()
                        if previous.get(section, {}).get(name) != value]
             print(f"Changed {phase} inputs: {changed[:8]}")

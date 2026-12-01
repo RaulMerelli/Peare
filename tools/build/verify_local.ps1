@@ -52,7 +52,7 @@ function Get-DirectoryBytes {
                 continue
             }
             try {
-                $file = New-Object System.IO.FileInfo -ArgumentList $entry
+                $file = [System.IO.FileInfo]::new($entry)
                 $total += $file.Length
             } catch [System.IO.DirectoryNotFoundException] {
                 continue
@@ -112,7 +112,10 @@ function Assert-CiTestEnvironment {
               'QT_QPA_PLATFORM_PLUGIN_PATH: build\test-plugins\platforms')
         }
         foreach ($setting in $required) {
-            if (-not $envLines.Contains("          $setting")) {
+            $key = $setting.Split(':')[0]
+            $values = [regex]::Matches($envLines,
+                "(?m)^          $([regex]::Escape($key)):[^\r\n]*")
+            if ($values.Count -ne 1 -or $values[0].Value.Trim() -cne $setting) {
                 throw "CI test environment '$job' is missing '$setting'."
             }
         }
@@ -132,7 +135,6 @@ function Assert-CiLinuxBuildContract {
         "target: desktop",
         "arch: gcc_64",
         "-DPEARE_CXX_STANDARD=11",
-        "cmake --build build --config Release --parallel",
         "test -x dist/Peare",
         "test -f dist/libPeareOpener.so",
         "test -f dist/libPeareDecoder.so",
@@ -141,6 +143,29 @@ function Assert-CiLinuxBuildContract {
             throw "Linux CI build contract is missing '$required'."
         }
     }
+    $buildStep = [regex]::Match($linuxJob,
+        "(?ms)^      - name: Build\r?\n(?<body>.*?)(?=^      - |\z)")
+    if (-not $buildStep.Success) { throw "Linux CI build step is missing." }
+    if ($buildStep.Groups["body"].Value.Trim() -cne
+        "run: cmake --build build --config Release --parallel 2") {
+        throw "Linux CI build must use an explicit parallel limit of 2."
+    }
+}
+
+function Set-CiRuntimeEnvironment {
+    param([string]$RuntimeDirectory = "build-windows\Release",
+          [string]$PlatformPluginDirectory = "build-windows\test-plugins\platforms")
+    if ([IO.Path]::IsPathRooted($RuntimeDirectory) -or
+        [IO.Path]::IsPathRooted($PlatformPluginDirectory)) {
+        throw "CI runtime paths must be relative to the repository root."
+    }
+    $env:PEARE_OPENER_LIB = Join-Path $RuntimeDirectory "PeareOpener.dll"
+    $env:PEARE_DECODER_LIB = Join-Path $RuntimeDirectory "PeareDecoder.dll"
+    $env:PEARE_WRITER_LIB = Join-Path $RuntimeDirectory "PeareWriter.dll"
+    $env:PEARE_GUI_EXE = Join-Path $RuntimeDirectory "Peare.exe"
+    $env:QT_QPA_PLATFORM = "offscreen"
+    $env:QT_QPA_PLATFORM_PLUGIN_PATH = $PlatformPluginDirectory
+    $env:QT_PLUGIN_PATH = Join-Path $qtWindows "plugins"
 }
 
 function Test-PhaseCache {
@@ -159,10 +184,66 @@ function Save-PhaseCache {
     if ($LASTEXITCODE -ne 0) { throw "Could not save the $Phase result." }
 }
 
-function Invoke-LoggedTestRun {
-    param([string]$Python, [string[]]$Arguments, [string]$LogName)
+function Start-LoggedProcess {
+    param([string]$FilePath, [string[]]$Arguments, [string]$LogName)
     $stdout = Join-Path $tmpRoot "$LogName.stdout.log"
     $stderr = Join-Path $tmpRoot "$LogName.stderr.log"
+    Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+    $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments `
+        -WorkingDirectory $root -NoNewWindow -PassThru `
+        -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    return [pscustomobject]@{ Process = $process; Stdout = $stdout; Stderr = $stderr; Name = $LogName }
+}
+
+function Stop-LoggedProcess {
+    param($Run)
+    if ($Run -and -not $Run.Process.HasExited) {
+        & taskkill.exe /PID $Run.Process.Id /T /F | Out-Null
+        $Run.Process.WaitForExit()
+    }
+}
+
+function Wait-LoggedProcess {
+    param($Run)
+    $process = $Run.Process
+    while (-not $process.WaitForExit(1000)) {
+        $process.Refresh()
+        $used = Get-TempBytes
+        $testUsed = Get-TestOutputBytes
+        if (($used + $testUsed) -ge $limitBytes) {
+            Stop-LoggedProcess $Run
+            throw "Test output reached the 10 GB limit; stopped the test process."
+        }
+    }
+    $process.WaitForExit()
+    $process.Refresh()
+    Get-Content -LiteralPath $Run.Stdout
+    Get-Content -LiteralPath $Run.Stderr
+    $exitCode = $process.ExitCode
+    if ($null -eq $exitCode) {
+        $resultPath = Join-Path $tmpRoot "$($Run.Name).exit-code.txt"
+        if (Test-Path -LiteralPath $resultPath) {
+            $resultText = (Get-Content -LiteralPath $resultPath -Raw).Trim()
+            $parsedExitCode = 0
+            if ([int]::TryParse($resultText, [ref]$parsedExitCode)) {
+                $exitCode = $parsedExitCode
+            }
+        }
+    }
+    if ($null -eq $exitCode -and $Run.Name -eq "local-gate-android") {
+        $successMarker = Select-String -LiteralPath $Run.Stdout `
+            -SimpleMatch "=== ANDROID BUILD SUCCEEDED ===" -Quiet
+        $apk = Join-Path $root `
+            "build-android\android-build\build\outputs\apk\debug\android-build-debug.apk"
+        if ($successMarker -and (Test-Path -LiteralPath $apk)) { $exitCode = 0 }
+    }
+    if ($null -eq $exitCode -or $exitCode -ne 0) {
+        throw "$($Run.Name) failed with exit code $exitCode."
+    }
+}
+
+function Start-LoggedTestRun {
+    param([string]$Python, [string[]]$Arguments, [string]$LogName)
     $runner = Join-Path $tmpRoot "local-gate-runner.ps1"
     $configPath = Join-Path $tmpRoot "$LogName.config.json"
     $resultPath = Join-Path $tmpRoot "$LogName.exit-code.txt"
@@ -179,35 +260,27 @@ exit $code
     [ordered]@{ python = $Python; arguments = $Arguments; result = $resultPath } |
         ConvertTo-Json -Compress | Set-Content -LiteralPath $configPath -Encoding ascii
     Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue
-    $powershell = Join-Path $PSHOME "powershell.exe"
-    $process = Start-Process -FilePath $powershell `
-        -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-            "`"$runner`"", "`"$configPath`"") `
-        -WorkingDirectory $root -NoNewWindow -PassThru `
-        -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-    while (-not $process.HasExited) {
-        Start-Sleep -Seconds 5
-        $process.Refresh()
-        $used = Get-TempBytes
-        $testUsed = Get-TestOutputBytes
-        if (($used + $testUsed) -ge $limitBytes) {
-            & taskkill.exe /PID $process.Id /T /F | Out-Null
-            throw "Test output reached the 10 GB limit; stopped the test process."
-        }
-    }
-    $process.WaitForExit()
-    $process.Refresh()
-    Get-Content -LiteralPath $stdout
-    Get-Content -LiteralPath $stderr
+    $powershell = (Get-Command powershell.exe -CommandType Application -ErrorAction Stop |
+        Select-Object -First 1).Source
+    return Start-LoggedProcess -FilePath $powershell -Arguments @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$runner`"", "`"$configPath`""
+    ) -LogName $LogName
+}
+
+function Invoke-LoggedTestRun {
+    param([string]$Python, [string[]]$Arguments, [string]$LogName)
+    $run = Start-LoggedTestRun -Python $Python -Arguments $Arguments -LogName $LogName
+    Wait-LoggedProcess $run
+    $resultPath = Join-Path $tmpRoot "$LogName.exit-code.txt"
     if (-not (Test-Path -LiteralPath $resultPath)) {
         throw "Test command did not write an exit-code result."
     }
     $exitCode = [int](Get-Content -LiteralPath $resultPath -Raw).Trim()
-    if ($exitCode -ne 0) {
-        throw "Test command failed with exit code $exitCode."
-    }
+    if ($exitCode -ne 0) { throw "Test command failed with exit code $exitCode." }
 }
 
+Assert-CiLinuxBuildContract
+Assert-CiTestEnvironment
 $inputPython = (Get-Command py.exe -CommandType Application -ErrorAction Stop |
     Select-Object -First 1).Source
 & $inputPython -3.12 (Join-Path $root "tests\check_test_inputs.py")
@@ -226,8 +299,6 @@ if ($Mode -eq "prepush") {
 Assert-WorkingTreeMatchesIndex
 & git diff --cached --check
 if ($LASTEXITCODE -ne 0) { throw "Staged diff has whitespace errors." }
-Assert-CiLinuxBuildContract
-Assert-CiTestEnvironment
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
 $tree = Invoke-Git @("write-tree")
 if ($Mode -eq "precommit" -and (Test-Path $receipt) -and
@@ -323,11 +394,57 @@ if (-not (Test-Path $jdkRelease) -or -not (Select-String -LiteralPath $jdkReleas
     throw "Android packaging requires JDK 17: $env:JAVA_HOME"
 }
 $windowsBuild = Join-Path $root "tools\build\build_windows.bat"
-if (-not (Test-PhaseCache "windows")) {
-    $windowsLog = Join-Path $tmpRoot "local-gate-windows.log"
-    & cmd.exe /d /c "call `"$windowsBuild`"" | Tee-Object -FilePath $windowsLog
-    if ($LASTEXITCODE -ne 0) { throw "Official Windows build failed." }
-    Save-PhaseCache "windows" $windowsLog
+$hookPath = & git config --local --get core.hooksPath
+if ($LASTEXITCODE -gt 1) { throw "Could not read the repository hook configuration." }
+if ($LASTEXITCODE -eq 1 -or ($hookPath | Out-String).Trim() -ne ".githooks") {
+    & git config --local core.hooksPath .githooks
+    if ($LASTEXITCODE -ne 0) { throw "Could not enable the repository commit and push gates." }
+}
+$env:ANDROID_NDK_ROOT = $androidNdk
+$env:ANDROID_SDK_ROOT = $androidSdk
+$env:PEARE_ANDROID_PLATFORM = "android-34"
+$previousReuseAndroidBuild = $env:PEARE_REUSE_ANDROID_BUILD
+$env:PEARE_REUSE_ANDROID_BUILD = "1"
+$androidBuild = Join-Path $root "tools\build\build_android.cmd"
+$windowsCached = Test-PhaseCache "windows"
+$androidCached = Test-PhaseCache "android"
+$androidRun = $null
+if (-not $windowsCached -and -not $androidCached) {
+    $androidRun = Start-LoggedProcess -FilePath "cmd.exe" `
+        -Arguments @("/d", "/c", "call `"$androidBuild`"") -LogName "local-gate-android"
+}
+try {
+    if (-not $windowsCached) {
+        $windowsLog = Join-Path $tmpRoot "local-gate-windows.log"
+        $previousBuildLevel = $env:CMAKE_BUILD_PARALLEL_LEVEL
+        $env:CMAKE_BUILD_PARALLEL_LEVEL = "6"
+        try {
+            & cmd.exe /d /c "call `"$windowsBuild`"" | Tee-Object -FilePath $windowsLog
+            if ($LASTEXITCODE -ne 0) { throw "Official Windows build failed." }
+        } finally {
+            if ($null -eq $previousBuildLevel) { Remove-Item Env:CMAKE_BUILD_PARALLEL_LEVEL -ErrorAction SilentlyContinue }
+            else { $env:CMAKE_BUILD_PARALLEL_LEVEL = $previousBuildLevel }
+        }
+        Save-PhaseCache "windows" $windowsLog
+    }
+    if (-not $androidCached) {
+        if (-not $androidRun) {
+            $androidRun = Start-LoggedProcess -FilePath "cmd.exe" `
+                -Arguments @("/d", "/c", "call `"$androidBuild`"") -LogName "local-gate-android"
+        }
+        Wait-LoggedProcess $androidRun
+        $androidLog = Join-Path $tmpRoot "local-gate-android.stdout.log"
+        Save-PhaseCache "android" $androidLog
+    }
+} catch {
+    Stop-LoggedProcess $androidRun
+    throw
+} finally {
+    if ($null -eq $previousReuseAndroidBuild) {
+        Remove-Item Env:PEARE_REUSE_ANDROID_BUILD -ErrorAction SilentlyContinue
+    } else {
+        $env:PEARE_REUSE_ANDROID_BUILD = $previousReuseAndroidBuild
+    }
 }
 
 $windowsCache = Join-Path $root "build-windows\CMakeCache.txt"
@@ -350,35 +467,11 @@ $compileDatabase = Join-Path $tmpRoot "local-gate-compile-commands.json"
 & $ninja.Source -C build-windows -f build-Release.ninja -t compdb |
     Set-Content -LiteralPath $compileDatabase -Encoding utf8
 if ($LASTEXITCODE -ne 0) { throw "Could not export the Windows compile database." }
-if (-not (Test-PhaseCache "cpp11")) {
-    Invoke-LoggedTestRun -Python $pythonExe -Arguments @(
-        "tests/check_cpp11.py", "--compile-database", $compileDatabase,
-        "--compiler", $gccPath, "--report", (Join-Path $tmpRoot "local-gate-cpp11.json")
-    ) -LogName "local-gate-cpp11"
-    Save-PhaseCache "cpp11" (Join-Path $tmpRoot "local-gate-cpp11.json")
-}
-
-$env:ANDROID_NDK_ROOT = $androidNdk
-$env:ANDROID_SDK_ROOT = $androidSdk
-$env:PEARE_ANDROID_PLATFORM = "android-34"
-$androidBuild = Join-Path $root "tools\build\build_android.cmd"
-if (-not (Test-PhaseCache "android")) {
-    $androidLog = Join-Path $tmpRoot "local-gate-android.log"
-    & cmd.exe /d /c "call `"$androidBuild`"" | Tee-Object -FilePath $androidLog
-    if ($LASTEXITCODE -ne 0) { throw "Official Android build or APK packaging failed." }
-    Save-PhaseCache "android" $androidLog
-}
 $apk = Join-Path $root `
     "build-android\android-build\build\outputs\apk\debug\android-build-debug.apk"
 if (-not (Test-Path $apk)) { throw "Android APK is missing: $apk" }
 
-$env:PEARE_OPENER_LIB = Join-Path $root "build-windows\Release\PeareOpener.dll"
-$env:PEARE_DECODER_LIB = Join-Path $root "build-windows\Release\PeareDecoder.dll"
-$env:PEARE_WRITER_LIB = Join-Path $root "build-windows\Release\PeareWriter.dll"
-$env:PEARE_GUI_EXE = Join-Path $root "build-windows\Release\Peare.exe"
-$env:QT_QPA_PLATFORM = "offscreen"
-$env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $root `
-    "build-windows\test-plugins\platforms"
+Set-CiRuntimeEnvironment
 $env:PEARE_ANDROID_APK = $null
 $env:USERPROFILE = Join-Path $tmpRoot "local-gate-home"
 New-Item -ItemType Directory -Path $env:USERPROFILE -Force | Out-Null
@@ -386,11 +479,43 @@ $env:PSModuleAnalysisCachePath = Join-Path $tmpRoot "powershell-module-analysis-
 $collection = Join-Path $tmpRoot "local-gate-collection.txt"
 & $python -3.12 tests/run_tests.py --collect-only -q | Set-Content -LiteralPath $collection -Encoding utf8
 if ($LASTEXITCODE -ne 0) { throw "Test collection failed." }
-if (-not (Test-PhaseCache "tests" $collection)) {
+$cpp11Run = $null
+$cpp11Cached = Test-PhaseCache "cpp11"
+$testsCached = Test-PhaseCache "tests" $collection
+if (-not $cpp11Cached) {
+    $cpp11Run = Start-LoggedTestRun -Python $pythonExe -Arguments @(
+        "tests/check_cpp11.py", "--compile-database", $compileDatabase,
+        "--compiler", $gccPath, "--cache", (Join-Path $tmpRoot "local-gate-cpp11-units.json"),
+        "--jobs", "4", "--report", (Join-Path $tmpRoot "local-gate-cpp11.json")
+    ) -LogName "local-gate-cpp11"
+}
+if (-not $testsCached) {
     $junit = Join-Path $tmpRoot "local-gate-tests.xml"
-    Invoke-LoggedTestRun -Python $pythonExe `
-        -Arguments @("tests/run_tests.py", "-q", "--junitxml=$junit") -LogName "local-gate-tests"
-    Save-PhaseCache "tests" $junit $collection
+    try {
+        Invoke-LoggedTestRun -Python $pythonExe `
+            -Arguments @("tests/run_tests.py", "-q", "--junitxml=$junit") -LogName "local-gate-tests"
+        if ($cpp11Run) {
+            Wait-LoggedProcess $cpp11Run
+            $cpp11Result = Join-Path $tmpRoot "local-gate-cpp11.exit-code.txt"
+            if (-not (Test-Path -LiteralPath $cpp11Result) -or
+                (Get-Content -LiteralPath $cpp11Result -Raw).Trim() -ne "0") {
+                throw "Strict C++11 check did not report success."
+            }
+            Save-PhaseCache "cpp11" (Join-Path $tmpRoot "local-gate-cpp11.json")
+        }
+        Save-PhaseCache "tests" $junit $collection
+    } catch {
+        Stop-LoggedProcess $cpp11Run
+        throw
+    }
+} elseif ($cpp11Run) {
+    Wait-LoggedProcess $cpp11Run
+    $cpp11Result = Join-Path $tmpRoot "local-gate-cpp11.exit-code.txt"
+    if (-not (Test-Path -LiteralPath $cpp11Result) -or
+        (Get-Content -LiteralPath $cpp11Result -Raw).Trim() -ne "0") {
+        throw "Strict C++11 check did not report success."
+    }
+    Save-PhaseCache "cpp11" (Join-Path $tmpRoot "local-gate-cpp11.json")
 }
 $env:PEARE_ANDROID_APK = $apk
 if (-not (Test-PhaseCache "apk")) {

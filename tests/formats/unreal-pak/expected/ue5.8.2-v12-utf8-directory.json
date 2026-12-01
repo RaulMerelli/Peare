@@ -1,0 +1,180 @@
+{
+  "container_format": "UNREAL_PAK",
+  "tree": [
+    {
+      "path": "DT_ParserWeapon.uasset",
+      "size": 1066,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "d3fae6faed554ca98d2d02c517669272ef39df770ab13e7baacd8a093f880c36"
+    },
+    {
+      "path": "DT_ParserWeapon.uexp",
+      "size": 230,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "57b6a2e0e2688ac4ee18c000b745a06c844f699959dac7e427951793ae2d1f4c"
+    },
+    {
+      "path": "L_ParserFixtures.uexp",
+      "size": 802,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "b84ae10baaa66fcd438a4d2e29cbb986779c1f640b3ce686cb5ce47a7dfd59c5"
+    },
+    {
+      "path": "L_ParserFixtures.umap",
+      "size": 2343,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "20bb4f6677e60f920004a12e7b231d9c9dbdd399da9eeb22f47e9b475c89a0d1"
+    },
+    {
+      "path": "T_ParserBulk.uasset",
+      "size": 1487,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "4f518bc6fbcd20308a8a8927296f461fa03cb37cb35ec14220078be74f74f847"
+    },
+    {
+      "path": "T_ParserBulk.ubulk",
+      "size": 5570560,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "750386e56a90b3d3073fabb34ba525054b6beda7c6ef1376abac3b4cc200e96c"
+    },
+    {
+      "path": "T_ParserBulk.uexp",
+      "size": 22308,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "f3408c6168a9f6ff0934eda13026d7d9ed65345a7661afda43d82e2eae7c95bd"
+    },
+    {
+      "path": "TestBlueprint.uasset",
+      "size": 3565,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "70806823d99cd8c07ff972794042f513dd6cb7b99b951faba3081897424770d6"
+    },
+    {
+      "path": "TestBlueprint.uexp",
+      "size": 1894,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "dda43e54fb72c0d7bc525ce4cb235782a2030d02649fa002fd67163b113bee76"
+    },
+    {
+      "path": "TestDataRow.uasset",
+      "size": 981,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "35ab689138b67e42a2358ba3a65db0debf315f5a370c55348b3c5f3174aae82c"
+    },
+    {
+      "path": "TestDataRow.uexp",
+      "size": 359,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "2cfd726ca5ae49d0e4b047ac46d46c476b1ca197d1680df271296363dc18e50e"
+    },
+    {
+      "path": "TestDataTable.uasset",
+      "size": 1046,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "18f243bef71eab64976fc51de2bcabab35e7c70cad5d5b7334d1322439815a86"
+    },
+    {
+      "path": "TestDataTable.uexp",
+      "size": 206,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "ac0621233b8417ea692e177634fee91c102b4479b263ce985280e898cdae7d6d"
+    },
+    {
+      "path": "TestMaterial.uasset",
+      "size": 2803,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "0d949b49fedd9f2dc78f66bac03145c0b50ddddee8400394406a02b2b59cdebd"
+    },
+    {
+      "path": "TestMaterial.uexp",
+      "size": 124909,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "0a8b81380608c5fe354c650f020e69069d822377c5029921c5b06929342dca88"
+    },
+    {
+      "path": "TestRichCurveTable.uasset",
+      "size": 1068,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "0372519b23c38846ac58e292e5f7fb32f3b2b86560f730dfc73895756e283f02"
+    },
+    {
+      "path": "TestRichCurveTable.uexp",
+      "size": 578,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "283bf6eb70dae81d46cdfe1c61508489937f994c360c8d65af2de7a7dcca4b7c"
+    },
+    {
+      "path": "TestSimpleCurveTable.uasset",
+      "size": 1124,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "5f6058d3d23beea86b2675ce35903d88ac91072cc2924614646b85771b702b94"
+    },
+    {
+      "path": "TestSimpleCurveTable.uexp",
+      "size": 616,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "b3060ab84a5b014bc44666ff209d3662e444b4ccf3749e66c96fdf34ec9cdde2"
+    },
+    {
+      "path": "testCurveBase.uasset",
+      "size": 873,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "642599686e276862f409cf14d42b3ae8e17ad849d5c1380d733f85fb52e0d189"
+    },
+    {
+      "path": "testCurveBase.uexp",
+      "size": 193,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "61cf6e21b708564750f5fb63d32cf516b5666e8d50d6e7efd5130905ba7595d4"
+    },
+    {
+      "path": "testCurveBase1.uasset",
+      "size": 876,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "f155ae84bf0726a8409dae8be162d4f64a7c974ae94c4cf6cbe98692be77148b"
+    },
+    {
+      "path": "testCurveBase1.uexp",
+      "size": 220,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "c777eff0dbd4a9e6cdced855ea677909d1e2d04d43b25035bf0488a63ef2a938"
+    },
+    {
+      "path": "testrCurveTable.uasset",
+      "size": 1097,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "5f7530c92ba6a9d8113590e85a371c3941aaed9b48311fa3f9e45910f1752e9e"
+    },
+    {
+      "path": "testrCurveTable.uexp",
+      "size": 953,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "9dad45cb801885dd6127f6e3228173f4b4e86623dbdcc1b569d9059cce671a34"
+    }
+  ]
+}

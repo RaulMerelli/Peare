@@ -2,6 +2,7 @@
 #include "modules/Compat.h"
 
 #include "modules/ModuleFactory.h"
+#include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
 #include "modules/Ps2RomdirParser.h"
 #include "modules/MsiModule.h"
@@ -375,6 +376,9 @@ static void probeResource(ResourceEntry& entry)
         if (readFailed) return;
         ModuleFormat nestedFormat = prefix.isEmpty() ? ModuleFormat::Unknown
             : ModuleFormatDetector::detectNestedBuffer(prefix).format;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && UnrealPakModule::hasFooter(*entry.content))
+            nestedFormat = ModuleFormat::UNREAL_PAK;
         if (nestedFormat == ModuleFormat::ZIP) {
             const ModuleFormat named = ModuleFormatDetector::zipPackageFormatForName(entry.name);
             if (named != ModuleFormat::Unknown) nestedFormat = named;
@@ -537,6 +541,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("ZSTD_FILE") ||
             entry.type == QStringLiteral("UUE_FILE") ||
             entry.type == QStringLiteral("LHA_FILE") ||
+            entry.type == QStringLiteral("UNREAL_PAK_FILE") ||
             entry.type == QStringLiteral("RAR4_FILE") ||
             entry.type == QStringLiteral("RAR5_FILE") ||
             entry.type == QStringLiteral("LHA_DIR") ||

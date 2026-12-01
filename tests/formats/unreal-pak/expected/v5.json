@@ -1,0 +1,19 @@
+{
+  "container_format": "UNREAL_PAK",
+  "tree": [
+    {
+      "path": "Nested/README.txt",
+      "size": 174,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "37850fa001172c239b8106ed95c15c85b462d494c0b3d17f2c515d3b7a7a07c5"
+    },
+    {
+      "path": "README.txt",
+      "size": 879,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "e4fcd76f9515c0a8935ebf3f3ba6fdd78909b0d03c1742c2362439bb0fc90bef"
+    }
+  ]
+}

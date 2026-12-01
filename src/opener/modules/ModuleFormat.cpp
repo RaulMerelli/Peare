@@ -15,6 +15,7 @@
 #include "UuencodeModule.h"
 #include "IhexModule.h"
 #include "LhaModule.h"
+#include "UnrealPakModule.h"
 #include "../fs/QFileByteStore.h"
 #include "../fs/PartitionTable.h"
 #include "../fs/UfsReader.h"
@@ -872,6 +873,9 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    const fs::ByteStorePtr pakStore = std::make_shared<fs::QFileByteStore>(filePath);
+    if (pakStore->validate() && UnrealPakModule::hasFooter(*pakStore))
+        return {ModuleFormat::UNREAL_PAK, 0, QStringLiteral("Unreal Engine PAK archive"), {}};
     if (isTibxContinuation(filePath))
         return {ModuleFormat::TIBX, 0, QStringLiteral("Acronis TIBX backup"), {}};
     if (hasTibLegacyHeader(file.peek(12)))
@@ -2484,6 +2488,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::WIM: return QStringLiteral("WIM");
     case ModuleFormat::TIBX: return QStringLiteral("TIBX");
     case ModuleFormat::TIB: return QStringLiteral("TIB");
+    case ModuleFormat::UNREAL_PAK: return QStringLiteral("Unreal PAK");
     case ModuleFormat::FAT: return QStringLiteral("FAT");
     case ModuleFormat::UDF: return QStringLiteral("UDF");
     case ModuleFormat::UFS: return QStringLiteral("UFS");

@@ -186,7 +186,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_XDBF,
     PEARE_CONTAINER_ANDROID_APK,
     PEARE_CONTAINER_TIBX,
-    PEARE_CONTAINER_TIB
+    PEARE_CONTAINER_TIB,
+    PEARE_CONTAINER_UNREAL_PAK
 } peare_container_format;
 
 typedef enum peare_platform {
