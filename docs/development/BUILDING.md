@@ -144,6 +144,8 @@ It rejects ignored fixtures, missing tracked inputs, and manifests or golden res
 The portable test suite uses a disposable user profile under `tmp/local-gate-home`.
 This excludes private sample collections that CI does not contain.
 Run those sample collections separately with the normal user profile.
+The Linux and Windows CI test jobs and local gate use four pytest-xdist workers
+with load scheduling. The worker count is bounded to match the hosted runners.
 The suite receives repository-relative library, executable, and offscreen-plugin
 paths, as the Windows CI job does. The Qt SDK plugin path remains absolute.
 Startup-icon tests also launch the executable with absolute and relative paths

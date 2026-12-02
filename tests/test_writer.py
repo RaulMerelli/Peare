@@ -182,7 +182,7 @@ def _zip64_large_samples_from_env():
     return [Path(value.strip()) for value in configured.split(os.pathsep)
             if value.strip()] or [None]
 
-@pytest.mark.parametrize("format_id", ["vhd", "vhdx", "vmdk", "raw-disk"])
+@pytest.mark.parametrize("format_id", ["vhd", "vdi", "vhdx", "vmdk", "raw-disk"])
 def test_supported_filesystems_are_advertised_for_partitioned_disk_creation(
         writer_lib, format_id):
     format_id_bytes = format_id.encode("ascii")
@@ -4719,7 +4719,7 @@ def test_tar_bzip2_create_and_cud_roundtrip_with_7zip(
     payload.write_bytes((ROOT / "README.md").read_bytes())
     replacement = ROOT / "AGENTS.md"
     addition = ROOT / "THIRDPARTY.md"
-    assert writer_lib.peare_writer_create_format_count() == 35
+    assert writer_lib.peare_writer_create_format_count() == 36
     assert writer_lib.peare_writer_create_variant_count(b"tar-bzip2") == 9
     for level in range(1, 10):
         archive = tmp_path / f"created-level-{level}.tbz2"
@@ -4907,7 +4907,7 @@ def test_tar_zstd_create_and_cud_roundtrip_with_independent_decoder(
     payload.write_bytes((ROOT / "README.md").read_bytes())
     replacement = ROOT / "AGENTS.md"
     addition = ROOT / "THIRDPARTY.md"
-    assert writer_lib.peare_writer_create_format_count() == 35
+    assert writer_lib.peare_writer_create_format_count() == 36
     assert writer_lib.peare_writer_create_variant_count(b"tar-zstd") == 27
     variants = [f"fast-{level}" for level in range(5, 0, -1)] + [
         f"level-{level}" for level in range(1, 23)]
@@ -5660,7 +5660,7 @@ def test_tar_xz_create_all_checks_and_7zip(writer_lib, peare_lib, tmp_path):
     source = ROOT / "README.md"
     payload_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     checks = ("none", "crc32", "crc64", "sha256")
-    assert writer_lib.peare_writer_create_format_count() == 35
+    assert writer_lib.peare_writer_create_format_count() == 36
     assert writer_lib.peare_writer_create_variant_count(b"tar-xz") == len(checks)
     item = _WriterInputFile(str(source).encode(), source.name.encode())
     for check in checks:
@@ -5837,7 +5837,7 @@ def test_tar_lzma_create_all_levels_and_7zip(writer_lib, peare_lib, tmp_path):
     payload_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     replacement = ROOT / "AGENTS.md"
     addition = ROOT / "THIRDPARTY.md"
-    assert writer_lib.peare_writer_create_format_count() == 35
+    assert writer_lib.peare_writer_create_format_count() == 36
     assert writer_lib.peare_writer_create_variant_count(b"tar-lzma") == 9
     item = _WriterInputFile(str(source).encode(), source.name.encode())
     for level in range(1, 10):
@@ -6099,7 +6099,7 @@ def test_lzip_writer_all_levels_and_winrar(
     source = ROOT / "README.md"
     expected = source.read_bytes()
     expected_hash = hashlib.sha256(expected).hexdigest()
-    assert writer_lib.peare_writer_create_format_count() == 35
+    assert writer_lib.peare_writer_create_format_count() == 36
     assert writer_lib.peare_writer_create_variant_count(b"lzip") == 10
     variants = []
     for index in range(10):
@@ -6216,8 +6216,8 @@ def test_lzip_writer_concatenates_selected_inputs(writer_lib, peare_lib, tmp_pat
     "classic", "classic-encoded-name", "base64", "base64-encoded-name"])
 def test_uuencode_writer_roundtrip_all_headers(
         writer_lib, peare_lib, peare_gui_path, tmp_path, variant):
-    assert writer_lib.peare_writer_create_format_count() == 35
-    formats = (_WriterFormat * 35)()
+    assert writer_lib.peare_writer_create_format_count() == 36
+    formats = (_WriterFormat * 36)()
     assert all(writer_lib.peare_writer_get_create_format(
         index, C.byref(formats[index])) == 0 for index in range(len(formats)))
     assert {item.id for item in formats} >= {b"uuencode", b"ihex"}
@@ -9236,6 +9236,7 @@ def test_writer_create_format_through_gui_dialog(
         ("xar", "README.md"), ("iso", "README.md"),
         ("fat", "README.md"), ("floppy", "README.md"),
         ("raw-disk", "README.md"), ("vhd", "README.md"),
+        ("vdi", "README.md"),
         ("vhdx", "README.md"), ("vmdk", "README.md"),
         ("quake-pak", "tests/formats/quake_pak/fixtures/payloads/repeated.txt"),
         ("narc", "tests/formats/narc/fixtures/payloads/root.txt"),
@@ -12338,7 +12339,7 @@ def test_rar_create_variants_gui_persistent(
 
 
 def test_rar_create_query_and_add_files_to_abi(writer_lib, peare_lib, tmp_path):
-    assert writer_lib.peare_writer_create_format_count() == 35
+    assert writer_lib.peare_writer_create_format_count() == 36
     assert writer_lib.peare_writer_create_variant_count(b"rar") == 18
     found_rar = False
     for index in range(writer_lib.peare_writer_create_format_count()):
@@ -16542,6 +16543,136 @@ def test_vhd_layout_gui_cud_offscreen(
     _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
                       str(image), view, gui_root)
     assert _sha256_file(sample) == source_hash
+
+@pytest.mark.parametrize("variant", [
+    "v0.2-fixed", "v0.2-dynamic", "fixed", "dynamic"])
+@pytest.mark.parametrize("filesystem", [
+    "fat12", "fat16", "fat32", "exfat", "ntfs", "ext2", "ext3", "ext4"])
+def test_vdi_create_and_complete_cud_abi(
+        writer_lib, peare_lib, tmp_path, variant, filesystem):
+    image = tmp_path / f"created-{variant}-{filesystem}.vdi"
+    source = ROOT / "docs" / "SUPPORTED_FORMATS.md"
+    source_hash = _sha256_file(source)
+    options = _WriterCreateOptions(
+        b"vdi", variant.encode("ascii"), filesystem.encode("ascii"))
+    inputs = (_WriterInputFile * 1)(
+        (str(source).encode(), b"SUPPORTED-FORMATS.MD"))
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        status = writer_lib.peare_writer_add_files_to_ex(
+            writer, str(image).encode(), C.byref(options), 0, inputs, 1)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    with image.open("rb") as created:
+        created.seek(68)
+        version = struct.unpack("<I", created.read(4))[0]
+        assert version == (2 if variant.startswith("v0.2-") else 0x00010001)
+        created.seek(72 if variant.startswith("v0.2-") else 76)
+        image_type = struct.unpack("<I", created.read(4))[0]
+        assert image_type == (2 if variant.endswith("fixed") else 1)
+        created.seek(368 if variant.startswith("v0.2-") else 388)
+        allocated = struct.unpack("<I", created.read(4))[0]
+        assert allocated > 0
+        if variant.startswith("v0.2-"):
+            created.seek(364)
+            block_count = struct.unpack("<I", created.read(4))[0]
+            assert block_count > 0
+            assert image.stat().st_size >= 420 + block_count * 4
+        else:
+            created.seek(340)
+            blocks_offset = struct.unpack("<I", created.read(4))[0]
+            data_offset = struct.unpack("<I", created.read(4))[0]
+            assert blocks_offset % 512 == 0
+            assert data_offset % 512 == 0
+
+    assert len(_fat_writer_targets(writer_lib, image)) == 1
+    with peare_lib.open_file(str(image)) as opened:
+        original = {row["path"]: row["sha256"]
+                    for row in opened.normalized_tree()}
+        initial = next(path for path in original
+                       if _fat_path_matches(path, "SUPPORTED-FORMATS.MD"))
+        assert original[initial] == hashlib.sha256(source.read_bytes()).hexdigest()
+
+    cud = _fat_writer_cud(writer_lib, image, tmp_path)
+    with peare_lib.open_file(str(image)) as opened:
+        rows = {row["path"]: row["sha256"]
+                for row in opened.normalized_tree()}
+        assert rows[initial] == hashlib.sha256(source.read_bytes()).hexdigest()
+        final = next(path for path in rows
+                     if _fat_path_matches(path, cud["final_name"]))
+        assert rows[final] == hashlib.sha256(
+            cud["replacement_payload"]).hexdigest()
+        assert not any(_fat_path_matches(path, name)
+                       for path in rows for name in (
+                           cud["created_name"], cud["empty_name"],
+                           cud["directory_name"],
+                           cud["renamed_directory_name"]))
+
+    _assert_duplicate_create_is_atomic(
+        writer_lib, image, [image], tmp_path, 0, "SUPPORTED-FORMATS.MD")
+    before_abort = _sha256_file(image)
+    abort_name = f"ABORT-{uuid.uuid4().hex[:8]}.BIN".encode("ascii")
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        assert writer_lib.peare_writer_update_begin_target(
+            writer, str(image).encode(), 0) == 0
+        assert writer_lib.peare_writer_create_file(
+            writer, str(source).encode(), abort_name) == 0
+        writer_lib.peare_writer_abort(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+    assert _sha256_file(image) == before_abort
+    assert _sha256_file(source) == source_hash
+
+    qemu_img = os.environ.get("PEARE_QEMU_IMG") or _external_tool(
+        "qemu-img.exe", "qemu-img")
+    if qemu_img and Path(qemu_img).is_file() and not variant.startswith("v0.2-"):
+        info = subprocess.run(
+            [qemu_img, "info", "-f", "vdi", "--output=json", str(image)],
+            capture_output=True, text=True, timeout=60)
+        assert info.returncode == 0, info.stdout + info.stderr
+        assert json.loads(info.stdout)["format"] == "vdi"
+        raw = tmp_path / f"created-{variant}-{filesystem}.img"
+        converted = subprocess.run(
+            [qemu_img, "convert", "-f", "vdi", "-O", "raw",
+             str(image), str(raw)], capture_output=True, text=True, timeout=180)
+        assert converted.returncode == 0, converted.stdout + converted.stderr
+        with image.open("rb") as source_file:
+            source_file.seek(368)
+            capacity = struct.unpack("<Q", source_file.read(8))[0]
+        assert raw.stat().st_size == capacity
+
+@pytest.mark.parametrize("variant", [
+    "v0.2-fixed", "v0.2-dynamic", "fixed", "dynamic"])
+@pytest.mark.parametrize("view", ["tree", "details"])
+@pytest.mark.parametrize("filesystem", [
+    "fat12", "fat16", "fat32", "exfat", "ntfs", "ext2", "ext3", "ext4"])
+def test_vdi_create_gui_cud_offscreen(
+        writer_lib, peare_lib, peare_gui_path, tmp_path, variant, view,
+        filesystem):
+    image = tmp_path / f"gui-vdi-{variant}-{filesystem}-{view}.vdi"
+    source = ROOT / "docs" / "SUPPORTED_FORMATS.md"
+    options = _WriterCreateOptions(
+        b"vdi", variant.encode(), filesystem.encode())
+    inputs = (_WriterInputFile * 1)(
+        (str(source).encode(), b"SUPPORTED-FORMATS.MD"))
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        status = writer_lib.peare_writer_add_files_to_ex(
+            writer, str(image).encode(), C.byref(options), 0, inputs, 1)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+    with peare_lib.open_file(str(image)) as opened:
+        gui_root = next(row["path"] for row in opened.normalized_tree(max_depth=1)
+                        if row["is_container"])
+    _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
+                      str(image), view, gui_root)
 
 def test_exfat_writer_cud_external_sample(writer_lib, peare_lib, tmp_path):
     sample = os.environ.get("PEARE_EXFAT_TEST_IMAGE")

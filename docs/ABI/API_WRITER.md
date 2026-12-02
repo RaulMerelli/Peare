@@ -137,13 +137,13 @@ For existing encrypted archives, the password supplies credentials for the updat
 For example, RAR update credentials do not imply encrypted RAR creation support.
 
 Floppy images support the 12 geometries in the Writer variant list. Raw disks
-support MBR and GPT layouts. VHD and VHDX support fixed and dynamic variants.
+support MBR and GPT layouts. VHD, VDI, and VHDX support fixed and dynamic variants.
 VMDK supports monolithic sparse, split sparse, monolithic flat, split flat, and
 streamOptimized creation. Split extents have a 2 GiB maximum. A created
 streamOptimized image uses a version 3 compressed extent. VHD, VHDX, VMDK, and raw MBR/GPT
-creation support FAT12, FAT16, FAT32, exFAT, and NTFS. NTFS volumes use the
-bundled NTFS-3G formatter on the staged image. Peare checks each volume before
-it publishes the new disk. Floppy images use FAT12.
+creation supports FAT12, FAT16, FAT32, exFAT, NTFS, Ext2, Ext3, and Ext4.
+NTFS volumes use the bundled NTFS-3G formatter on the staged image. Peare
+checks each volume before it publishes the new disk. Floppy images use FAT12.
 
 ## WIM
 
@@ -486,12 +486,14 @@ rename, and file or recursive directory deletion.
 The NTFS backend provides the same CUD operations for supported regular files
 and directories. The backend stages all changes before it commits the disk
 image. Real-sample tests cover Lumia VHDX and InTouch VHD copies.
-The create API can make fixed or dynamic VHD and VHDX disks. It can also make
+The create API can make fixed or dynamic VHD, VDI, and VHDX disks. It can also make
 monolithic sparse and split sparse VMDK disks. A new split sparse VMDK uses one
 external extent, limited to 2 GiB. It formats each new disk with FAT12, FAT16,
-FAT32, exFAT, or NTFS and adds the selected files before it publishes the descriptor.
+FAT32, exFAT, NTFS, or Ext2/3/4 and adds the selected files before publication.
 It supports standalone images, fixed VHD, and standalone dynamic Type 3 VHD.
-It also supports fixed and dynamic VHDX images.
+It also supports fixed and dynamic VDI 0.2 and 1.1 images, plus fixed and
+dynamic VHDX images. VDI differencing and undo images are not supported because
+they require a parent image.
 Supported VMDK layouts include standalone monolithicSparse and
 `twoGbMaxExtentSparse` extents with versions 1 and 2, plus monolithicFlat and
 `twoGbMaxExtentFlat` extents.
@@ -500,7 +502,7 @@ The Writer converts an updated streamOptimized disk to version 1
 `monolithicSparse` with redundant grain directories before publication.
 Version 2 zeroed-grain entries read as zero and can receive allocated data.
 
-Dynamic VHD, VHDX, and VMDK images can contain FAT, exFAT, or NTFS partitions in MBR or GPT
+Dynamic VHD, VDI, VHDX, and VMDK images can contain supported file systems in MBR or GPT
 layouts. GPT headers and partition tables must pass checksum, geometry, and
 copy-consistency checks. The Writer rejects malformed or overlapping MBR
 entries and extended partitions.
@@ -580,8 +582,9 @@ geometry.
 
 The Writer creates missing parent directories and supports UTF-8 long names.
 It validates fixed VHD footer metadata and preserves it byte-for-byte.
-It formats new disks with FAT12, FAT16, FAT32, exFAT 1.0, or NTFS.
-It does not write ext, JFS, XFS, Btrfs, VDI, or QCOW images.
+It formats new disks with FAT12, FAT16, FAT32, exFAT 1.0, NTFS, or Ext2/3/4.
+It creates and updates fixed and dynamic VDI 0.2 and 1.1 images. VDI
+differencing and undo images, JFS, XFS, Btrfs, and QCOW images are not writable.
 
 FAT updates are staged as a complete temporary copy. Peare validates and edits
 that copy, checks that the source image has not changed, then commits the new

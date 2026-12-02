@@ -7744,6 +7744,7 @@ peare_writer_status addFilesToImpl(
         }
         const bool fatContainer = createNew &&
             (std::strcmp(formatIdUtf8, "vhd") == 0 ||
+             std::strcmp(formatIdUtf8, "vdi") == 0 ||
              std::strcmp(formatIdUtf8, "vhdx") == 0 ||
              std::strcmp(formatIdUtf8, "vmdk") == 0 ||
              std::strcmp(formatIdUtf8, "raw-disk") == 0 ||
@@ -7879,7 +7880,7 @@ peare_writer_status peare_writer_set_password(peare_writer_handle writer,
     return PEARE_WRITER_OK;
 }
 
-size_t peare_writer_create_format_count(void) { return 35; }
+size_t peare_writer_create_format_count(void) { return 36; }
 
 peare_writer_status peare_writer_get_create_format(size_t index,
                                                     peare_writer_format* outFormat) {
@@ -7898,6 +7899,7 @@ peare_writer_status peare_writer_get_create_format(size_t index,
         {"floppy", "Floppy image", "img"},
         {"raw-disk", "Raw partitioned disk", "img"},
         {"vhd", "VHD virtual disk", "vhd"},
+        {"vdi", "VirtualBox disk image", "vdi"},
         {"vhdx", "VHDX virtual disk", "vhdx"},
         {"vmdk", "VMDK virtual disk", "vmdk"},
         {"wad", "WAD archive", "wad"},
@@ -7962,6 +7964,7 @@ size_t peare_writer_create_variant_count(const char* formatIdUtf8) {
     if (std::strcmp(formatIdUtf8, "floppy") == 0) return 13;
     if (std::strcmp(formatIdUtf8, "raw-disk") == 0) return 2;
     if (std::strcmp(formatIdUtf8, "vhd") == 0) return 2;
+    if (std::strcmp(formatIdUtf8, "vdi") == 0) return 4;
     if (std::strcmp(formatIdUtf8, "vhdx") == 0) return 4;
     return std::strcmp(formatIdUtf8, "vmdk") == 0 ? 5 : 0;
 }
@@ -8202,6 +8205,12 @@ peare_writer_status peare_writer_get_create_variant(const char* formatIdUtf8,
     static const peare_writer_variant vhdVariants[] = {
         {"fixed", "Fixed"}, {"dynamic", "Dynamic"}
     };
+    static const peare_writer_variant vdiVariants[] = {
+        {"v0.2-fixed", "Version 0.2 - Fixed"},
+        {"v0.2-dynamic", "Version 0.2 - Dynamic"},
+        {"fixed", "Version 1.1 - Fixed"},
+        {"dynamic", "Version 1.1 - Dynamic"}
+    };
     static const peare_writer_variant vhdxVariants[] = {
         {"fixed", "Fixed (512-byte sectors)"},
         {"dynamic", "Dynamic (512-byte sectors)"},
@@ -8369,6 +8378,10 @@ peare_writer_status peare_writer_get_create_variant(const char* formatIdUtf8,
         *outVariant = vhdVariants[index];
         return PEARE_WRITER_OK;
     }
+    if (std::strcmp(formatIdUtf8, "vdi") == 0 && index < 4) {
+        *outVariant = vdiVariants[index];
+        return PEARE_WRITER_OK;
+    }
     if (std::strcmp(formatIdUtf8, "vhdx") == 0 && index < 4) {
         *outVariant = vhdxVariants[index];
         return PEARE_WRITER_OK;
@@ -8408,7 +8421,7 @@ peare_writer_status peare_writer_get_create_capabilities(
         if (status != PEARE_WRITER_OK) return status;
         static const char* formats[] = {
             "zip", "tar", "cpio", "ar", "fat", "floppy", "raw-disk", "vhd",
-            "vhdx", "vmdk", "wad", "quake-pak", "tar-gzip", "tar-bzip2", "tar-zstd",
+            "vdi", "vhdx", "vmdk", "wad", "quake-pak", "tar-gzip", "tar-bzip2", "tar-zstd",
             "tar-unix-compress", "tar-xz", "tar-lzma", "deb", "rpm", "xar",
             "iso", "rar", "7z", "wim", "narc"
         };
@@ -8434,6 +8447,7 @@ const char* peare_writer_create_empty_extensions(const char* formatIdUtf8) {
 size_t peare_writer_create_filesystem_count(const char* formatIdUtf8) {
     if (!formatIdUtf8) return 0;
     return std::strcmp(formatIdUtf8, "vhd") == 0 ||
+           std::strcmp(formatIdUtf8, "vdi") == 0 ||
            std::strcmp(formatIdUtf8, "vhdx") == 0 ||
            std::strcmp(formatIdUtf8, "vmdk") == 0 ||
            std::strcmp(formatIdUtf8, "raw-disk") == 0 ? 8 :

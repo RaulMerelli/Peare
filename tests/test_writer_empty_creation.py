@@ -24,7 +24,7 @@ from test_writer_creation_security import creation_formats, creation_variants, S
 from test_gui_creation import run_creation, ROOT
 
 EMPTY_FORMATS = (
-    "zip", "tar", "cpio", "ar", "fat", "floppy", "raw-disk", "vhd", "vhdx", "vmdk", "wad",
+    "zip", "tar", "cpio", "ar", "fat", "floppy", "raw-disk", "vhd", "vdi", "vhdx", "vmdk", "wad",
     "tar-gzip", "tar-bzip2", "tar-zstd", "tar-unix-compress", "tar-xz", "tar-lzma",
     "deb", "rpm", "xar", "iso", "rar", "7z", "wim", "quake-pak", "narc",
 )
@@ -197,7 +197,7 @@ def test_empty_creation_all_variants_and_filesystems(writer_lib, peare_lib, tmp_
             elif format_id in {"raw-disk", "vhd", "vmdk"} and check_empty_disk_filesystem(
                     writer_lib, output, format_id, variant, filesystem):
                 pass
-            elif seven_zip and format_id not in {"vhdx", "tar-zstd"}:
+            elif seven_zip and format_id not in {"vdi", "vhdx", "tar-zstd"}:
                 forced = ["-tMBR" if variant == b"mbr" else "-tGPT"] if format_id == "raw-disk" else (
                     ["-tVHD"] if format_id == "vhd" else ["-tVMDK"] if format_id == "vmdk" else [])
                 checked = subprocess.run([seven_zip, "t", *forced, str(output)], capture_output=True, timeout=60, check=False)

@@ -27,5 +27,10 @@ has_test_target = any(
 )
 if not has_test_target:
     arguments.insert(0, "tests")
+workers = os.environ.get("PEARE_TEST_WORKERS")
+if workers and "--collect-only" not in arguments:
+    if not workers.isdecimal() or int(workers) < 1:
+        raise SystemExit("PEARE_TEST_WORKERS must be a positive integer")
+    arguments[:0] = ["-n", workers, "--dist=load"]
 arguments[:0] = ["-c", "tests/pytest.ini"]
 raise SystemExit(pytest.main(arguments))

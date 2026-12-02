@@ -109,12 +109,13 @@ Windows cases use the tracked PE fixture. OS/2 cases require the existing
 | `tests/test_gate_contract.py` | Checks the real PowerShell gate functions. Rejects unbounded Linux builds, native `-j` overrides, duplicate commands, and changed CI runtime paths. Checks relative local runtime paths and workflow validation before receipt reuse. |
 | `tests/test_gate_cache.py` | Checks cache invalidation, failed evidence, complete test coverage, and native Windows TAR selection. Distinguishes absolute and relative runtime paths. Reuses unchanged native results across gate-control changes, but rejects changed sources, tools, or evidence. |
 | `tests/check_cpp11.py` | Checks all first-party C++ translation units from the Windows Ninja compile database. Uses native Windows GCC with strict C++11 syntax checks. The local pre-commit gate runs this check. |
-| `tests/run_tests.py` | Runs pytest and stores pytest files and Python bytecode in `tmp/test-output`. |
+| `tests/run_tests.py` | Runs pytest and stores pytest files and Python bytecode in `tmp/test-output`. Set `PEARE_TEST_WORKERS=4` to use the same four-worker load scheduler as the Windows/Linux CI jobs and local gate. |
 | `tests/run_gui_preview_tests.py` | Runs offscreen GUI previews for arbitrary source files and full resource-tree paths. |
 | `tests/run_gui_writer_tests.py` | Runs a manifest-driven CUD scenario through the GUI on a disposable image copy. It holds the test process briefly before and after the scenario so the external monitor can capture baseline and final memory samples, including on fast CI runners. |
 
-The writer tests require `pytest` and `zstandard` from PyPI. The Zstandard
-package acts as an independent decoder for Zstandard Writer output.
+The writer tests require `pytest`, `pytest-xdist==3.8.0`, and `zstandard` from
+PyPI. CI and the local gate use four xdist workers. The Zstandard package acts as
+an independent decoder for Zstandard Writer output.
 
 The repository golden tests use fixtures under `tests/formats`. Each fixture
 must include its source and redistribution terms. Samples with unknown origins

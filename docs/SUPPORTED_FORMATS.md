@@ -65,7 +65,11 @@ package-specific limits on ZIP-based files.
 | `.vhdx` | Fixed | Fixed disk with 512-byte or 4Kn logical sectors | Yes | Yes |
 | `.vhdx` | Dynamic | Dynamic disk with 512-byte or 4Kn logical sectors | Yes | Yes |
 | `.vhdx` | Differencing / dirty log | Differencing disks and dirty-log recovery | No | No |
-| `.vdi` | VirtualBox disk image | Fixed and dynamic disks | Yes | No |
+| `.vdi` | Version 0.2, type 2 | Legacy fixed/preallocated image | Yes | Yes |
+| `.vdi` | Version 0.2, type 1 | Legacy normal/dynamic image | Yes | Yes |
+| `.vdi` | Version 1.1, type 2 | Fixed/preallocated image | Yes | Yes |
+| `.vdi` | Version 1.1, type 1 | Normal/dynamic image | Yes | Yes |
+| `.vdi` | Types 3 and 4 | Undo and differencing images require a parent | No | No |
 | `.qcow` | QEMU disk image | Version 1 | Yes | No |
 | `.qcow2` | QEMU disk image | Versions 2 and 3 | Yes | No |
 | `.hdd` | Parallels disk image | Expandable sparse disk images | Yes | No |

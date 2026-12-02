@@ -130,6 +130,14 @@ def test_ci_runtime_contract_rejects_changed_or_duplicate_paths(tmp_path, replac
     assert result["passed"] == (replacement == original), result
 
 
+def test_ci_test_contract_requires_four_bounded_workers(tmp_path):
+    workflow = WORKFLOW.read_text(encoding="utf-8").replace(
+        '          PEARE_TEST_WORKERS: "4"\n', "")
+    result = _gate_functions(tmp_path, ["Assert-CiTestEnvironment"],
+                             CHECK.replace("__CHECK__", "Assert-CiTestEnvironment"), workflow)
+    assert not result["passed"] and "PEARE_TEST_WORKERS" in result["message"], result
+
+
 @pytest.mark.parametrize("directory,plugins", [
     (r"build-windows\Release", r"build-windows\test-plugins\platforms"),
     ("dist", r"build\test-plugins\platforms"),

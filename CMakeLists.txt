@@ -942,6 +942,8 @@ add_library(PeareWriter SHARED
     src/writer/formats/VhdxImageWriter.cpp
     src/writer/formats/VhdImageWriter.h
     src/writer/formats/VhdImageWriter.cpp
+    src/writer/formats/VdiImageWriter.h
+    src/writer/formats/VdiImageWriter.cpp
     src/writer/formats/VmdkImageWriter.h
     src/writer/formats/VmdkImageWriter.cpp
     src/writer/formats/VmdkStreamOptimizedWriter.h

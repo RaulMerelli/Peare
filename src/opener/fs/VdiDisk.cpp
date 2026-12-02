@@ -53,7 +53,7 @@ bool readHeader(const ByteStorePtr& file, VdiHeader* h, std::string* error) {
     const std::uint16_t major = static_cast<std::uint16_t>(h->version >> 16);
     const std::uint16_t minor = static_cast<std::uint16_t>(h->version & 0xffffU);
 
-    if (major == 0) {
+    if (h->version == 0x00000002U) {
         std::vector<std::uint8_t> b = file->readRange(72, 348);
         if (b.size() < 348) {
             if (error) *error = "Truncated VDI v0 header";

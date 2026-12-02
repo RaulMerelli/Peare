@@ -101,6 +101,7 @@ function Assert-CiTestEnvironment {
         $envLines = $envMatch.Groups["body"].Value
         $required = if ($job -eq "linux") {
             @('PEARE_OPENER_LIB: dist/libPeareOpener.so',
+              'PEARE_TEST_WORKERS: "4"',
               'QT_QPA_PLATFORM: offscreen',
               'QT_QPA_PLATFORM_PLUGIN_PATH: ${{ env.QT_ROOT_DIR }}/plugins/platforms')
         } else {
@@ -108,6 +109,7 @@ function Assert-CiTestEnvironment {
               'PEARE_DECODER_LIB: dist\PeareDecoder.dll',
               'PEARE_WRITER_LIB: dist\PeareWriter.dll',
               'PEARE_GUI_EXE: dist\Peare.exe',
+              'PEARE_TEST_WORKERS: "4"',
               'QT_QPA_PLATFORM: offscreen',
               'QT_QPA_PLATFORM_PLUGIN_PATH: build\test-plugins\platforms')
         }
@@ -166,6 +168,7 @@ function Set-CiRuntimeEnvironment {
     $env:QT_QPA_PLATFORM = "offscreen"
     $env:QT_QPA_PLATFORM_PLUGIN_PATH = $PlatformPluginDirectory
     $env:QT_PLUGIN_PATH = Join-Path $qtWindows "plugins"
+    $env:PEARE_TEST_WORKERS = "4"
 }
 
 function Test-PhaseCache {
@@ -371,6 +374,10 @@ if ($LASTEXITCODE -ne 0 -or $pythonVersion -notmatch '^Python 3\.12\.') {
 $pythonExe = (& $python -3.12 -c "import sys; print(sys.executable)").Trim()
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pythonExe)) {
     throw "Could not resolve the Python 3.12 interpreter executable."
+}
+$xdistVersion = & $python -3.12 -c "import importlib.metadata; print(importlib.metadata.version('pytest-xdist'))" 2>$null
+if ($LASTEXITCODE -ne 0 -or $xdistVersion.Trim() -ne "3.8.0") {
+    throw "The test gate requires pytest-xdist 3.8.0. Found: $xdistVersion"
 }
 $gcc = Get-Command g++.exe -CommandType Application -ErrorAction SilentlyContinue |
     Select-Object -First 1

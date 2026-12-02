@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace peare { namespace writer { class VhdxImageWriter; class VhdImageWriter; class VmdkImageAccess; } }
+namespace peare { namespace writer { class VhdxImageWriter; class VhdImageWriter; class VdiImageWriter; class VmdkImageAccess; } }
 
 class QTemporaryFile;
 class QLockFile;
@@ -85,6 +85,7 @@ private:
     QByteArray xdfProtectedBytes_;
     std::unique_ptr<VhdxImageWriter> vhdx_;
     std::unique_ptr<VhdImageWriter> vhd_;
+    std::unique_ptr<VdiImageWriter> vdi_;
     std::unique_ptr<VmdkImageAccess> vmdk_;
     std::unique_ptr<DiskImageIoContext> ntfsContext_;
     std::unique_ptr<NtfsVolumeUpdate> ntfsUpdate_;

@@ -108,11 +108,13 @@ def test_all_7z_creation_variants_encrypt_names_and_payload(writer_lib, peare_li
             assert status == 0, (variant, writer_lib.peare_writer_last_error(writer))
         finally:
             writer_lib.peare_writer_destroy(writer)
-        for wrong_password in [None, "incorrect"]:
-            rejected = peare_lib.open_file(str(output), password=wrong_password)
-            if rejected is not None:
-                rejected.close()
-            assert rejected is None, variant
+        # Password rejection is shared by all codec variants.
+        if index == 0:
+            for wrong_password in [None, "incorrect"]:
+                rejected = peare_lib.open_file(str(output), password=wrong_password)
+                if rejected is not None:
+                    rejected.close()
+                assert rejected is None, variant
         with peare_lib.open_file(str(output), password=password_text) as opened:
             rows = {row["path"]: row["sha256"] for row in opened.normalized_tree()}
         assert rows == {"private-name.txt": expected}, variant

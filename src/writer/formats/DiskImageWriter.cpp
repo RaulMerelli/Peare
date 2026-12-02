@@ -1,6 +1,7 @@
 #include "DiskImageWriter.h"
 #include "VhdxImageWriter.h"
 #include "VhdImageWriter.h"
+#include "VdiImageWriter.h"
 #include "VmdkImageWriter.h"
 #include "VmdkStreamOptimizedWriter.h"
 #include "VmdkSplitImageWriter.h"
@@ -59,6 +60,7 @@ struct DiskImageIoContext {
     qint64 size = 0;
     VhdxImageWriter* vhdx = nullptr;
     VhdImageWriter* vhd = nullptr;
+    VdiImageWriter* vdi = nullptr;
     VmdkImageAccess* vmdk = nullptr;
     bool writable = true;
 };
@@ -70,6 +72,7 @@ namespace {
 
 using peare::writer::VhdxImageWriter;
 using peare::writer::VhdImageWriter;
+using peare::writer::VdiImageWriter;
 using peare::writer::VmdkImageWriter;
 using peare::writer::VmdkStreamOptimizedWriter;
 using peare::writer::VmdkImageAccess;
@@ -88,6 +91,7 @@ qint64 g_deviceBaseOffset = 0;
 qint64 g_logicalSectorSize = kSectorSize;
 VhdxImageWriter* g_vhdxImage = nullptr;
 VhdImageWriter* g_vhdImage = nullptr;
+VdiImageWriter* g_vdiImage = nullptr;
 VmdkImageAccess* g_vmdkImage = nullptr;
 bool g_writeEnabled = false;
 FATFS g_filesystem;
@@ -102,6 +106,8 @@ int ntfsImageRead(void* opaque, int64_t offset, void* buffer, int64_t length) {
         return context->vhdx->read(imageOffset, static_cast<char*>(buffer), qint64(length));
     if (context->vhd)
         return context->vhd->read(imageOffset, static_cast<char*>(buffer), qint64(length));
+    if (context->vdi)
+        return context->vdi->read(imageOffset, static_cast<char*>(buffer), qint64(length));
     if (context->vmdk)
         return context->vmdk->read(imageOffset, static_cast<char*>(buffer), qint64(length));
     return context->file && context->file->seek(imageOffset) &&
@@ -117,6 +123,7 @@ int ntfsImageWrite(void* opaque, int64_t offset, const void* buffer, int64_t len
     const char* data = static_cast<const char*>(buffer);
     if (context->vhdx) return context->vhdx->write(imageOffset, data, qint64(length));
     if (context->vhd) return context->vhd->write(imageOffset, data, qint64(length));
+    if (context->vdi) return context->vdi->write(imageOffset, data, qint64(length));
     if (context->vmdk) return context->vmdk->write(imageOffset, data, qint64(length));
     return context->file && context->file->seek(imageOffset) &&
         context->file->write(data, qint64(length)) == qint64(length);
@@ -783,6 +790,14 @@ bool hasVhdxSignature(QFile* image) {
            std::memcmp(signature, "vhdxfile", sizeof(signature)) == 0;
 }
 
+bool hasVdiSignature(QFile* image) {
+    char signature[4];
+    return image && image->size() >= 68 && image->seek(64) &&
+        image->read(signature, sizeof(signature)) == sizeof(signature) &&
+        qFromLittleEndian<quint32>(reinterpret_cast<const uchar*>(signature)) ==
+            0xbeda107fU;
+}
+
 bool hasVhdSignature(QFile* image) {
     char signature[8];
     return image && image->seek(0) && image->read(signature, sizeof(signature)) == sizeof(signature) &&
@@ -1389,7 +1404,7 @@ class MountedVolume final {
 public:
     MountedVolume(QFile* device, qint64 deviceSize, qint64 baseOffset,
                   VhdxImageWriter* vhdxImage, VhdImageWriter* vhdImage,
-                  VmdkImageAccess* vmdkImage, bool writable,
+                  VdiImageWriter* vdiImage, VmdkImageAccess* vmdkImage, bool writable,
                   qint64 logicalSectorSize = kSectorSize,
                   bool mirrorFatCopies = true)
         : locker_(g_fatMutex), device_(device) {
@@ -1398,6 +1413,7 @@ public:
         g_deviceBaseOffset = baseOffset;
         g_vhdxImage = vhdxImage;
         g_vhdImage = vhdImage;
+        g_vdiImage = vdiImage;
         g_vmdkImage = vmdkImage;
         g_logicalSectorSize = logicalSectorSize;
         g_writeEnabled = writable;
@@ -1415,6 +1431,7 @@ public:
         g_logicalSectorSize = kSectorSize;
         g_vhdxImage = nullptr;
         g_vhdImage = nullptr;
+        g_vdiImage = nullptr;
         g_vmdkImage = nullptr;
         g_writeEnabled = false;
     }
@@ -1581,6 +1598,9 @@ DRESULT disk_read(BYTE drive, BYTE* buffer, LBA_t sector, UINT count) {
     if (g_vhdImage)
         return g_vhdImage->read(g_deviceBaseOffset + offset,
                                 reinterpret_cast<char*>(buffer), length) ? RES_OK : RES_ERROR;
+    if (g_vdiImage)
+        return g_vdiImage->read(g_deviceBaseOffset + offset,
+                                reinterpret_cast<char*>(buffer), length) ? RES_OK : RES_ERROR;
     if (g_vmdkImage)
         return g_vmdkImage->read(g_deviceBaseOffset + offset,
                                  reinterpret_cast<char*>(buffer), length) ? RES_OK : RES_ERROR;
@@ -1603,6 +1623,9 @@ DRESULT disk_write(BYTE drive, const BYTE* buffer, LBA_t sector, UINT count) {
                                   reinterpret_cast<const char*>(buffer), length) ? RES_OK : RES_ERROR;
     if (g_vhdImage)
         return g_vhdImage->write(g_deviceBaseOffset + offset,
+                                 reinterpret_cast<const char*>(buffer), length) ? RES_OK : RES_ERROR;
+    if (g_vdiImage)
+        return g_vdiImage->write(g_deviceBaseOffset + offset,
                                  reinterpret_cast<const char*>(buffer), length) ? RES_OK : RES_ERROR;
     if (g_vmdkImage)
         return g_vmdkImage->write(g_deviceBaseOffset + offset,
@@ -1676,7 +1699,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
                 continue;
             }
             MountedVolume volume(&image, candidate.size, candidate.offset,
-                                 nullptr, nullptr, vmdk.get(), false,
+                                 nullptr, nullptr, nullptr, vmdk.get(), false,
                                  kSectorSize, !candidate.xdf);
             if (volume.mounted()) result.push_back(candidate);
         }
@@ -1696,7 +1719,26 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
                 continue;
             }
             MountedVolume volume(&image, candidate.size, candidate.offset,
-                                 nullptr, nullptr, &vmdk, false,
+                                 nullptr, nullptr, nullptr, &vmdk, false,
+                                 kSectorSize, !candidate.xdf);
+            if (volume.mounted()) result.push_back(candidate);
+        }
+        return result;
+    }
+    if (hasVdiSignature(&image)) {
+        QString vdiError;
+        VdiImageWriter vdi(&image, false, &vdiError);
+        std::vector<DiskImageTarget> candidates;
+        int efiPartitionCount = 0;
+        if (!vdi.valid() || !readDiskVolumeTargets(
+                &vdi, &candidates, &efiPartitionCount)) return result;
+        for (const DiskImageTarget& candidate : candidates) {
+            if (candidate.ntfs || candidate.ext) {
+                result.push_back(candidate);
+                continue;
+            }
+            MountedVolume volume(&image, candidate.size, candidate.offset,
+                                 nullptr, nullptr, &vdi, nullptr, false,
                                  kSectorSize, !candidate.xdf);
             if (volume.mounted()) result.push_back(candidate);
         }
@@ -1716,7 +1758,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
                 continue;
             }
             MountedVolume volume(&image, candidate.size, candidate.offset,
-                                 &vhdx, nullptr, nullptr, false,
+                                 &vhdx, nullptr, nullptr, nullptr, false,
                                  vhdx.logicalSectorSize(), !candidate.xdf);
             if (volume.mounted()) result.push_back(candidate);
         }
@@ -1736,7 +1778,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
                 continue;
             }
             MountedVolume volume(&image, candidate.size, candidate.offset,
-                                 nullptr, &vhd, nullptr, false,
+                                 nullptr, &vhd, nullptr, nullptr, false,
                                  kSectorSize, !candidate.xdf);
             if (volume.mounted()) result.push_back(candidate);
         }
@@ -1759,7 +1801,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
             continue;
         }
         MountedVolume volume(&image, candidate.size, candidate.offset,
-                             nullptr, nullptr, nullptr, false,
+                             nullptr, nullptr, nullptr, nullptr, false,
                              kSectorSize, !candidate.xdf);
         if (volume.mounted()) result.push_back(candidate);
     }
@@ -2385,8 +2427,9 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     const bool vmdkSource = hasVmdkSignature(&input);
     const bool streamOptimizedSource = vmdkSource && isStreamOptimizedVmdk(&input);
     const bool splitVmdkSource = !vmdkSource && hasVmdkDescriptor(&input);
+    const bool vdiSource = !vmdkSource && !splitVmdkSource && hasVdiSignature(&input);
     const bool vhdxSource = !vmdkSource && hasVhdxSignature(&input);
-    const bool dynamicVhdSource = !vmdkSource && !splitVmdkSource && !vhdxSource &&
+    const bool dynamicVhdSource = !vmdkSource && !splitVmdkSource && !vdiSource && !vhdxSource &&
         hasVhdSignature(&input);
     std::unique_ptr<ExternalWriteGuard> externalWriteGuard;
     if (!splitVmdkSource) {
@@ -2401,7 +2444,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             return false;
         }
     }
-    if (target.xdf && (vmdkSource || splitVmdkSource || vhdxSource || dynamicVhdSource)) {
+    if (target.xdf && (vmdkSource || splitVmdkSource || vdiSource || vhdxSource || dynamicVhdSource)) {
         if (error) *error = QStringLiteral("XDF updates are supported only for raw or fixed-VHD images.");
         return false;
     }
@@ -2457,6 +2500,27 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             return false;
         }
         logicalSize = sourceVmdk.capacity();
+    } else if (vdiSource) {
+        QString vdiError;
+        VdiImageWriter sourceVdi(&input, false, &vdiError);
+        std::vector<DiskImageTarget> sourceTargets;
+        int efiPartitionCount = 0;
+        if (!sourceVdi.valid() ||
+            !readDiskVolumeTargets(&sourceVdi, &sourceTargets, &efiPartitionCount,
+                                kSectorSize, targetIndex) ||
+            targetIndex >= sourceTargets.size() ||
+            sourceTargets[targetIndex].offset != volumeOffset ||
+            sourceTargets[targetIndex].size != volumeSize ||
+            sourceTargets[targetIndex].ntfs != target.ntfs ||
+            sourceTargets[targetIndex].ext != target.ext ||
+            sourceTargets[targetIndex].ext3 != target.ext3 ||
+            sourceTargets[targetIndex].ext4 != target.ext4 ||
+            sourceTargets[targetIndex].exfat != target.exfat) {
+            if (error) *error = vdiError.isEmpty()
+                ? QStringLiteral("The selected VDI volume changed or is invalid.") : vdiError;
+            return false;
+        }
+        logicalSize = sourceVdi.capacity();
     } else if (vhdxSource) {
         QString vhdxError;
         VhdxImageWriter sourceVhdx(&input, false, &vhdxError);
@@ -2544,7 +2608,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     }
     std::unique_ptr<QTemporaryFile> staging;
 #ifdef Q_OS_WIN
-    if (!splitVmdkSource)
+    if (!splitVmdkSource && !vdiSource)
         staging.reset(new OverlayImageFile(QFileInfo(imagePath).absoluteDir().filePath(
             QStringLiteral(".peare-update-XXXXXX")), imagePath));
     else
@@ -2606,6 +2670,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     bool stagedFixedVhd = false;
     std::unique_ptr<VhdxImageWriter> stagedVhdx;
     std::unique_ptr<VhdImageWriter> stagedVhd;
+    std::unique_ptr<VdiImageWriter> stagedVdi;
     std::unique_ptr<VmdkImageAccess> stagedVmdk;
     if (vmdkSource) {
         if (streamOptimizedSource)
@@ -2652,6 +2717,27 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             return false;
         }
         stagedLogicalSize = stagedVmdk->capacity();
+    } else if (vdiSource) {
+        QString vdiError;
+        stagedVdi.reset(new VdiImageWriter(staging.get(), true, &vdiError));
+        std::vector<DiskImageTarget> stagedTargets;
+        int efiPartitionCount = 0;
+        if (!stagedVdi->valid() || stagedVdi->capacity() != logicalSize ||
+            !readDiskVolumeTargets(stagedVdi.get(), &stagedTargets, &efiPartitionCount,
+                                kSectorSize, targetIndex) ||
+            targetIndex >= stagedTargets.size() ||
+            stagedTargets[targetIndex].offset != volumeOffset ||
+            stagedTargets[targetIndex].size != volumeSize ||
+            stagedTargets[targetIndex].ntfs != target.ntfs ||
+            stagedTargets[targetIndex].ext != target.ext ||
+            stagedTargets[targetIndex].ext3 != target.ext3 ||
+            stagedTargets[targetIndex].ext4 != target.ext4 ||
+            stagedTargets[targetIndex].exfat != target.exfat) {
+            if (error) *error = vdiError.isEmpty()
+                ? QStringLiteral("The staged VDI layout or selected volume changed.") : vdiError;
+            return false;
+        }
+        stagedLogicalSize = stagedVdi->capacity();
     } else if (vhdxSource) {
         stagedVhdx.reset(new VhdxImageWriter(staging.get(), true));
         std::vector<DiskImageTarget> stagedTargets;
@@ -2723,6 +2809,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
         ntfsContext->size = volumeSize;
         ntfsContext->vhdx = stagedVhdx.get();
         ntfsContext->vhd = stagedVhd.get();
+        ntfsContext->vdi = stagedVdi.get();
         ntfsContext->vmdk = stagedVmdk.get();
         peare_ntfs_io io = {ntfsContext.get(), volumeSize, ntfsImageRead,
                             ntfsImageWrite, ntfsImageFlush};
@@ -2744,6 +2831,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
         extContext->size = volumeSize;
         extContext->vhdx = stagedVhdx.get();
         extContext->vhd = stagedVhd.get();
+        extContext->vdi = stagedVdi.get();
         extContext->vmdk = stagedVmdk.get();
         peare_ext_io volumeIo = {extContext.get(), volumeSize, ntfsImageRead,
                             ntfsImageWrite, ntfsImageFlush};
@@ -2775,6 +2863,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             journalContext->size = extJournalSize_;
             journalContext->vhdx = stagedVhdx.get();
             journalContext->vhd = stagedVhd.get();
+            journalContext->vdi = stagedVdi.get();
             journalContext->vmdk = stagedVmdk.get();
             journalIo = {journalContext.get(), extJournalSize_, ntfsImageRead,
                          ntfsImageWrite, ntfsImageFlush};
@@ -2789,7 +2878,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             return false;
         }
         MountedVolume volume(staging.get(), volumeSize, volumeOffset,
-                              stagedVhdx.get(), stagedVhd.get(), stagedVmdk.get(), false,
+                              stagedVhdx.get(), stagedVhd.get(), stagedVdi.get(), stagedVmdk.get(), false,
                               volumeSectorSize, !target.xdf);
         if (!volume.mounted()) {
             if (error) *error = fatError(QStringLiteral("Mount FAT image"), volume.result());
@@ -2815,6 +2904,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     imagePath_ = imagePath;
     vhdx_ = std::move(stagedVhdx);
     vhd_ = std::move(stagedVhd);
+    vdi_ = std::move(stagedVdi);
     vmdk_ = std::move(stagedVmdk);
     ntfsContext_ = std::move(ntfsContext);
     ntfsUpdate_ = std::move(ntfsUpdate);
@@ -2846,6 +2936,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
     const bool floppy = formatId == QStringLiteral("floppy");
     const bool xdfFloppyCreate = floppy && variant == QStringLiteral("xdf-1.84m");
     const bool rawDisk = formatId == QStringLiteral("raw-disk");
+    const bool vdiCreate = formatId == QStringLiteral("vdi");
     const bool splitVmdkCreate = formatId == QStringLiteral("vmdk") &&
         variant == QStringLiteral("two-gb-sparse");
     const bool flatVmdkCreate = formatId == QStringLiteral("vmdk") &&
@@ -2867,6 +2958,13 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
     const QByteArray xdfCompatibility = xdfFloppyCreate ? xdfCompatibilityImage() : QByteArray();
     if (rawDisk && variant != QStringLiteral("mbr") && variant != QStringLiteral("gpt")) {
         if (error) *error = QStringLiteral("The requested raw disk layout is not supported.");
+        return false;
+    }
+    if (vdiCreate && variant != QStringLiteral("v0.2-fixed") &&
+        variant != QStringLiteral("v0.2-dynamic") &&
+        variant != QStringLiteral("fixed") &&
+        variant != QStringLiteral("dynamic")) {
+        if (error) *error = QStringLiteral("The requested VDI variant is not supported.");
         return false;
     }
     const bool supportedFilesystem = filesystem == QStringLiteral("fat12") ||
@@ -2941,6 +3039,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
     }
     std::unique_ptr<VhdxImageWriter> newVhdx;
     std::unique_ptr<VhdImageWriter> newVhd;
+    std::unique_ptr<VdiImageWriter> newVdi;
     std::unique_ptr<VmdkImageAccess> newVmdk;
     std::unique_ptr<DiskImageIoContext> extContext;
     std::unique_ptr<ExtVolumeUpdate> extUpdate;
@@ -2976,6 +3075,17 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
                 initialized = newVhdx->valid();
             }
         }
+    } else if (vdiCreate) {
+        const bool versionOne = variant != QStringLiteral("v0.2-fixed") &&
+            variant != QStringLiteral("v0.2-dynamic");
+        const bool fixed = variant == QStringLiteral("v0.2-fixed") ||
+            variant == QStringLiteral("fixed");
+        initialized = VdiImageWriter::create(staging.get(), containerSize,
+            fixed, versionOne, error);
+        if (initialized) {
+            newVdi.reset(new VdiImageWriter(staging.get(), true, error));
+            initialized = newVdi->valid();
+        }
     } else if (formatId == QStringLiteral("vmdk") &&
                (variant == QStringLiteral("monolithic-sparse") ||
                 variant == QStringLiteral("stream-optimized"))) {
@@ -3006,6 +3116,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         context.size = imageSize;
         context.vhdx = newVhdx.get();
         context.vhd = newVhd.get();
+        context.vdi = newVdi.get();
         context.vmdk = newVmdk.get();
         peare_ntfs_io io = {&context, imageSize, ntfsImageRead,
                             ntfsImageWrite, ntfsImageFlush};
@@ -3035,6 +3146,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         extContext->size = imageSize;
         extContext->vhdx = newVhdx.get();
         extContext->vhd = newVhd.get();
+        extContext->vdi = newVdi.get();
         extContext->vmdk = newVmdk.get();
         peare_ext_io io = {extContext.get(), imageSize, ntfsImageRead,
                             ntfsImageWrite, ntfsImageFlush};
@@ -3051,6 +3163,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
             ? newVhdx->logicalSectorSize() : kSectorSize;
         g_vhdxImage = newVhdx.get();
         g_vhdImage = newVhd.get();
+        g_vdiImage = newVdi.get();
         g_vmdkImage = newVmdk.get();
         g_writeEnabled = true;
         MKFS_PARM options = {};
@@ -3066,6 +3179,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         g_deviceSize = 0;
         g_vhdxImage = nullptr;
         g_vhdImage = nullptr;
+        g_vdiImage = nullptr;
         g_vmdkImage = nullptr;
         g_writeEnabled = false;
         g_logicalSectorSize = kSectorSize;
@@ -3131,6 +3245,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         context.size = imageSize;
         context.vhdx = newVhdx.get();
         context.vhd = newVhd.get();
+        context.vdi = newVdi.get();
         context.vmdk = newVmdk.get();
         peare_ntfs_io io = {&context, imageSize, ntfsImageRead,
                             ntfsImageWrite, ntfsImageFlush};
@@ -3155,7 +3270,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         }
     } else {
         MountedVolume volume(staging.get(), imageSize, volumeOffset,
-                             newVhdx.get(), newVhd.get(), newVmdk.get(), false,
+                             newVhdx.get(), newVhd.get(), newVdi.get(), newVmdk.get(), false,
                              newVhdx ? newVhdx->logicalSectorSize() : kSectorSize);
         if (!volume.mounted()) {
             if (error) *error = fatError(QStringLiteral("Validate new FAT image"), volume.result());
@@ -3187,6 +3302,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         ntfsContext->size = imageSize;
         ntfsContext->vhdx = newVhdx.get();
         ntfsContext->vhd = newVhd.get();
+        ntfsContext->vdi = newVdi.get();
         ntfsContext->vmdk = newVmdk.get();
         peare_ntfs_io io = {ntfsContext.get(), imageSize, ntfsImageRead,
                             ntfsImageWrite, ntfsImageFlush};
@@ -3220,6 +3336,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
     createTargetExisted_ = targetExisted;
     vhdx_ = std::move(newVhdx);
     vhd_ = std::move(newVhd);
+    vdi_ = std::move(newVdi);
     vmdk_ = std::move(newVmdk);
     ntfsContext_ = std::move(ntfsContext);
     ntfsUpdate_ = std::move(ntfsUpdate);
@@ -3274,7 +3391,7 @@ bool DiskImageUpdate::addFile(const QString& sourcePath, const QByteArray& entry
         return false;
     }
     MountedVolume volume(staging_.get(), fatVolumeSize_, fatVolumeOffset_,
-                         vhdx_.get(), vhd_.get(), vmdk_.get(), true,
+                         vhdx_.get(), vhd_.get(), vdi_.get(), vmdk_.get(), true,
                          fatSectorSize_, !xdfVolume_);
     if (!volume.mounted()) {
         if (error) *error = fatError(QStringLiteral("Mount FAT image"), volume.result());
@@ -3346,7 +3463,7 @@ bool DiskImageUpdate::createDirectory(const QByteArray& entryNameUtf8, QString* 
         return false;
     }
     MountedVolume volume(staging_.get(), fatVolumeSize_, fatVolumeOffset_,
-                         vhdx_.get(), vhd_.get(), vmdk_.get(), true,
+                         vhdx_.get(), vhd_.get(), vdi_.get(), vmdk_.get(), true,
                          fatSectorSize_, !xdfVolume_);
     if (!volume.mounted()) {
         if (error) *error = fatError(QStringLiteral("Mount FAT image"), volume.result());
@@ -3388,7 +3505,7 @@ bool DiskImageUpdate::replaceFile(const QString& sourcePath,
             return false;
         }
         MountedVolume volume(staging_.get(), fatVolumeSize_, fatVolumeOffset_,
-                             vhdx_.get(), vhd_.get(), vmdk_.get(), true,
+                             vhdx_.get(), vhd_.get(), vdi_.get(), vmdk_.get(), true,
                              fatSectorSize_, !xdfVolume_);
         if (!volume.mounted()) {
             if (error) *error = fatError(QStringLiteral("Mount FAT image"), volume.result());
@@ -3457,7 +3574,7 @@ bool DiskImageUpdate::renameEntry(const QByteArray& entryNameUtf8,
         return false;
     }
     MountedVolume volume(staging_.get(), fatVolumeSize_, fatVolumeOffset_,
-                         vhdx_.get(), vhd_.get(), vmdk_.get(), true,
+                         vhdx_.get(), vhd_.get(), vdi_.get(), vmdk_.get(), true,
                          fatSectorSize_, !xdfVolume_);
     if (!volume.mounted()) {
         if (error) *error = fatError(QStringLiteral("Mount FAT image"), volume.result());
@@ -3497,7 +3614,7 @@ bool DiskImageUpdate::deleteEntry(const QByteArray& entryNameUtf8, bool recursiv
         return false;
     }
     MountedVolume volume(staging_.get(), fatVolumeSize_, fatVolumeOffset_,
-                         vhdx_.get(), vhd_.get(), vmdk_.get(), true,
+                         vhdx_.get(), vhd_.get(), vdi_.get(), vmdk_.get(), true,
                          fatSectorSize_, !xdfVolume_);
     if (!volume.mounted()) {
         if (error) *error = fatError(QStringLiteral("Mount FAT image"), volume.result());
@@ -3593,6 +3710,7 @@ bool DiskImageUpdate::finish(QString* error) {
     }
     if (vhdx_ && !vhdx_->finish(error)) return false;
     if (vhd_ && !vhd_->finish(error)) return false;
+    if (vdi_ && !vdi_->finish(error)) return false;
     if (vmdk_ && !vmdk_->finish(error)) return false;
     if (vmdkStreamOptimizedCreate_) {
         vmdk_.reset();
@@ -3603,6 +3721,7 @@ bool DiskImageUpdate::finish(QString* error) {
     if (splitVmdk_) {
         vhdx_.reset();
         vhd_.reset();
+        vdi_.reset();
         vmdk_.reset();
         staging_.reset();
         imagePath_.clear();
@@ -3843,6 +3962,7 @@ bool DiskImageUpdate::finish(QString* error) {
     externalWriteGuard_.reset();
     vhdx_.reset();
     vhd_.reset();
+    vdi_.reset();
     vmdk_.reset();
     splitVmdk_ = false;
     staging_.reset();
@@ -3880,6 +4000,7 @@ void DiskImageUpdate::abort() {
     extJournalContext_.reset();
     vhdx_.reset();
     vhd_.reset();
+    vdi_.reset();
     vmdk_.reset();
     splitVmdk_ = false;
     staging_.reset();
