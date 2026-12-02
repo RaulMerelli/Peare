@@ -145,6 +145,12 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_DYNAMIC_DISK: return QStringLiteral("Dynamic Disk");
     case PEARE_CONTAINER_WINCE_ROM: return QStringLiteral("Windows CE ROM / IMGFS");
     case PEARE_CONTAINER_RESOURCE_FORK: return QStringLiteral("Apple resource fork");
+    case PEARE_CONTAINER_APPLE_SINGLE: return QStringLiteral("AppleSingle");
+    case PEARE_CONTAINER_APPLE_DOUBLE: return QStringLiteral("AppleDouble");
+    case PEARE_CONTAINER_MAC_BINARY: return QStringLiteral("MacBinary");
+    case PEARE_CONTAINER_BINHEX: return QStringLiteral("BinHex 4.0");
+    case PEARE_CONTAINER_QUAKE_PAK: return QStringLiteral("Quake PAK");
+    case PEARE_CONTAINER_NARC: return QStringLiteral("NARC");
     case PEARE_CONTAINER_WPI: return QStringLiteral("OS/2 WarpIN");
     case PEARE_CONTAINER_BZIP2: return QStringLiteral("BZIP2");
     case PEARE_CONTAINER_AR: return QStringLiteral("ar");

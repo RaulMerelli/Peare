@@ -1,0 +1,19 @@
+{
+  "container_format": "QUAKE_PAK",
+  "tree": [
+    {
+      "path": "nested/repeated.txt",
+      "size": 76,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "e0d34a28a777e0e89adbfa149c5f33b02fa4383ee2320eb7fc1ce606936d8090"
+    },
+    {
+      "path": "payloads/empty.bin",
+      "size": 0,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": ""
+    }
+  ]
+}

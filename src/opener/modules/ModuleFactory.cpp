@@ -63,6 +63,11 @@
 #include "Ps2RomdirModule.h"
 #include "MsiModule.h"
 #include "ResourceForkModule.h"
+#include "AppleForkModule.h"
+#include "MacBinaryModule.h"
+#include "BinHexModule.h"
+#include "QuakePakModule.h"
+#include "NarcModule.h"
 #include "MsgModule.h"
 #include "PlayReadyXapModule.h"
 #include "EAppxModule.h"
@@ -308,6 +313,15 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::MSG) return MsgModule::open(filePath);
     if (info.format == ModuleFormat::MAC_RESOURCE_FORK)
         return ResourceForkModule::open(filePath);
+    if (info.format == ModuleFormat::APPLE_SINGLE)
+        return AppleForkModule::open(filePath);
+    if (info.format == ModuleFormat::APPLE_DOUBLE)
+        return AppleForkModule::open(filePath);
+    if (info.format == ModuleFormat::MAC_BINARY)
+        return MacBinaryModule::open(filePath);
+    if (info.format == ModuleFormat::BINHEX) return BinHexModule::open(filePath);
+    if (info.format == ModuleFormat::QUAKE_PAK) return QuakePakModule::open(filePath);
+    if (info.format == ModuleFormat::NARC) return NarcModule::open(filePath);
     if (info.format == ModuleFormat::WINCE_ROM) return WinceRomModule::open(filePath);
     if (info.format == ModuleFormat::FFU) return FfuModule::open(filePath);
     if (info.format == ModuleFormat::RAW_DISK) return RawDiskModule::open(filePath);
@@ -848,6 +862,9 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::ASAR) return AsarModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::PS3_PUP) return Ps3PupModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::WAD) return WadModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::QUAKE_PAK)
+        return QuakePakModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::NARC) return NarcModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::MTF) return MtfModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::PARALLELS_HDD) return ParallelsModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::PS2_ROMDIR) return Ps2RomdirModule::open(disc, sourceName);
@@ -1016,6 +1033,9 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
         return UnrealPakModule::open(source, logicalName, password);
     }
+    if (direct.format == ModuleFormat::QUAKE_PAK)
+        return QuakePakModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::NARC) return NarcModule::open(data, logicalName);
     if (direct.format == ModuleFormat::FFU)
         return FfuModule::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
@@ -1074,6 +1094,14 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return MsgModule::open(data, logicalName);
     if (direct.format == ModuleFormat::MAC_RESOURCE_FORK)
         return ResourceForkModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::APPLE_SINGLE)
+        return AppleForkModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::APPLE_DOUBLE)
+        return AppleForkModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::MAC_BINARY)
+        return MacBinaryModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::BINHEX)
+        return BinHexModule::open(data, logicalName);
     if (direct.format == ModuleFormat::Unknown && MsiModule::hasCompoundMagic(data.left(8))) {
         const fs::ByteStorePtr compoundStore = std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
@@ -1126,6 +1154,9 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return Os2PackModule::open(data, logicalName);
     if (detected.format == ModuleFormat::WAD)
         return WadModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::QUAKE_PAK)
+        return QuakePakModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::NARC) return NarcModule::open(data, logicalName);
     if (detected.format == ModuleFormat::MTF)
         return MtfModule::open(data, logicalName);
     if (detected.format == ModuleFormat::CUE_BIN ||

@@ -4719,7 +4719,7 @@ def test_tar_bzip2_create_and_cud_roundtrip_with_7zip(
     payload.write_bytes((ROOT / "README.md").read_bytes())
     replacement = ROOT / "AGENTS.md"
     addition = ROOT / "THIRDPARTY.md"
-    assert writer_lib.peare_writer_create_format_count() == 33
+    assert writer_lib.peare_writer_create_format_count() == 35
     assert writer_lib.peare_writer_create_variant_count(b"tar-bzip2") == 9
     for level in range(1, 10):
         archive = tmp_path / f"created-level-{level}.tbz2"
@@ -4907,7 +4907,7 @@ def test_tar_zstd_create_and_cud_roundtrip_with_independent_decoder(
     payload.write_bytes((ROOT / "README.md").read_bytes())
     replacement = ROOT / "AGENTS.md"
     addition = ROOT / "THIRDPARTY.md"
-    assert writer_lib.peare_writer_create_format_count() == 33
+    assert writer_lib.peare_writer_create_format_count() == 35
     assert writer_lib.peare_writer_create_variant_count(b"tar-zstd") == 27
     variants = [f"fast-{level}" for level in range(5, 0, -1)] + [
         f"level-{level}" for level in range(1, 23)]
@@ -5660,7 +5660,7 @@ def test_tar_xz_create_all_checks_and_7zip(writer_lib, peare_lib, tmp_path):
     source = ROOT / "README.md"
     payload_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     checks = ("none", "crc32", "crc64", "sha256")
-    assert writer_lib.peare_writer_create_format_count() == 33
+    assert writer_lib.peare_writer_create_format_count() == 35
     assert writer_lib.peare_writer_create_variant_count(b"tar-xz") == len(checks)
     item = _WriterInputFile(str(source).encode(), source.name.encode())
     for check in checks:
@@ -5837,7 +5837,7 @@ def test_tar_lzma_create_all_levels_and_7zip(writer_lib, peare_lib, tmp_path):
     payload_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     replacement = ROOT / "AGENTS.md"
     addition = ROOT / "THIRDPARTY.md"
-    assert writer_lib.peare_writer_create_format_count() == 33
+    assert writer_lib.peare_writer_create_format_count() == 35
     assert writer_lib.peare_writer_create_variant_count(b"tar-lzma") == 9
     item = _WriterInputFile(str(source).encode(), source.name.encode())
     for level in range(1, 10):
@@ -6099,7 +6099,7 @@ def test_lzip_writer_all_levels_and_winrar(
     source = ROOT / "README.md"
     expected = source.read_bytes()
     expected_hash = hashlib.sha256(expected).hexdigest()
-    assert writer_lib.peare_writer_create_format_count() == 33
+    assert writer_lib.peare_writer_create_format_count() == 35
     assert writer_lib.peare_writer_create_variant_count(b"lzip") == 10
     variants = []
     for index in range(10):
@@ -6216,8 +6216,8 @@ def test_lzip_writer_concatenates_selected_inputs(writer_lib, peare_lib, tmp_pat
     "classic", "classic-encoded-name", "base64", "base64-encoded-name"])
 def test_uuencode_writer_roundtrip_all_headers(
         writer_lib, peare_lib, peare_gui_path, tmp_path, variant):
-    assert writer_lib.peare_writer_create_format_count() == 33
-    formats = (_WriterFormat * 30)()
+    assert writer_lib.peare_writer_create_format_count() == 35
+    formats = (_WriterFormat * 35)()
     assert all(writer_lib.peare_writer_get_create_format(
         index, C.byref(formats[index])) == 0 for index in range(len(formats)))
     assert {item.id for item in formats} >= {b"uuencode", b"ihex"}
@@ -9237,6 +9237,8 @@ def test_writer_create_format_through_gui_dialog(
         ("fat", "README.md"), ("floppy", "README.md"),
         ("raw-disk", "README.md"), ("vhd", "README.md"),
         ("vhdx", "README.md"), ("vmdk", "README.md"),
+        ("quake-pak", "tests/formats/quake_pak/fixtures/payloads/repeated.txt"),
+        ("narc", "tests/formats/narc/fixtures/payloads/root.txt"),
     ]
     format_info = _WriterFormat()
     formats = {}
@@ -12336,7 +12338,7 @@ def test_rar_create_variants_gui_persistent(
 
 
 def test_rar_create_query_and_add_files_to_abi(writer_lib, peare_lib, tmp_path):
-    assert writer_lib.peare_writer_create_format_count() == 33
+    assert writer_lib.peare_writer_create_format_count() == 35
     assert writer_lib.peare_writer_create_variant_count(b"rar") == 18
     found_rar = False
     for index in range(writer_lib.peare_writer_create_format_count()):
@@ -18713,6 +18715,23 @@ def _quake_wad_lumps(path):
     return data[:4], lumps
 
 
+def _quake_pak_entries(path):
+    data = Path(path).read_bytes()
+    assert data[:4] == b"PACK"
+    directory, directory_size = struct.unpack_from("<II", data, 4)
+    assert directory >= 12 and directory_size % 64 == 0
+    assert directory + directory_size <= len(data)
+    entries = []
+    for offset in range(directory, directory + directory_size, 64):
+        record = data[offset:offset + 64]
+        raw_name = record[:56].split(b"\0", 1)[0]
+        payload_offset, payload_size = struct.unpack_from("<II", record, 56)
+        assert raw_name and payload_offset + payload_size <= len(data)
+        entries.append((raw_name.decode("ascii"),
+                        data[payload_offset:payload_offset + payload_size]))
+    return entries
+
+
 def _create_test_wad(writer_lib, path, variant, members):
     writer = _HANDLE()
     assert writer_lib.peare_writer_create(C.byref(writer)) == 0
@@ -18907,6 +18926,289 @@ def test_quake_wad_duplicate_lumps_use_entry_ids(
             payload.read_bytes()).hexdigest()
         assert rows["RENAMED"]["sha256"] == hashlib.sha256(
             b"second").hexdigest()
+
+
+def test_quake_pak_create_and_complete_cud(writer_lib, peare_lib, tmp_path):
+    assert writer_lib.peare_writer_create_variant_count(b"quake-pak") == 1
+    variant = _WriterVariant()
+    assert writer_lib.peare_writer_get_create_variant(
+        b"quake-pak", 0, C.byref(variant)) == 0
+    assert variant.id == b"standard"
+    create_caps = C.c_uint32()
+    assert writer_lib.peare_writer_get_create_capabilities(
+        b"quake-pak", b"standard", C.byref(create_caps)) == 0
+    assert create_caps.value == 0x7
+
+    empty_archive = tmp_path / "empty.pak"
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        assert writer_lib.peare_writer_create_begin_variant(
+            writer, b"quake-pak", b"standard", str(empty_archive).encode()) == 0
+        assert writer_lib.peare_writer_finish(writer) == 0, \
+            writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+    assert _quake_pak_entries(empty_archive) == []
+
+    archive = tmp_path / "created.pak"
+    first = tmp_path / "first.txt"
+    second = tmp_path / "second.txt"
+    replacement = tmp_path / "replacement.txt"
+    addition = tmp_path / "addition.txt"
+    first.write_bytes(b"first nested payload")
+    second.write_bytes(b"second nested payload")
+    replacement.write_bytes(b"replacement payload")
+    addition.write_bytes(b"added payload")
+
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        assert writer_lib.peare_writer_create_begin_variant(
+            writer, b"quake-pak", b"standard", str(archive).encode()) == 0
+        assert writer_lib.peare_writer_create_file(
+            writer, str(first).encode(), b"textures/a.txt") == 0
+        assert writer_lib.peare_writer_create_file(
+            writer, str(second).encode(), b"textures/sub/b.txt") == 0
+        assert writer_lib.peare_writer_create_file(
+            writer, str(addition).encode(), b"keep.txt") == 0
+        assert writer_lib.peare_writer_finish(writer) == 0, \
+            writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    assert _quake_pak_entries(archive) == [
+        ("textures/a.txt", first.read_bytes()),
+        ("textures/sub/b.txt", second.read_bytes()),
+        ("keep.txt", addition.read_bytes()),
+    ]
+    caps = C.c_uint32()
+    assert writer_lib.peare_writer_get_update_capabilities(
+        str(archive).encode(), 0, C.byref(caps)) == 0
+    assert caps.value == 0x3B
+
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        assert writer_lib.peare_writer_update_begin(
+            writer, str(archive).encode()) == 0, writer_lib.peare_writer_last_error(writer)
+        assert writer_lib.peare_writer_add_file(
+            writer, str(addition).encode(), b"textures/new.txt") == 0
+        assert writer_lib.peare_writer_create_empty_file(
+            writer, b"textures/empty.txt") == 0
+        assert writer_lib.peare_writer_replace_file(
+            writer, str(replacement).encode(), b"textures/a.txt") == 0
+        assert writer_lib.peare_writer_rename_entry(
+            writer, b"keep.txt", b"renamed.txt") == 0
+        assert writer_lib.peare_writer_rename_entry(
+            writer, b"textures", b"assets") == 0
+        assert writer_lib.peare_writer_delete_entry(
+            writer, b"assets", 0) == 1
+        assert writer_lib.peare_writer_delete_entry(
+            writer, b"assets", 1) == 0
+        assert writer_lib.peare_writer_delete_entry(
+            writer, b"renamed.txt", 0) == 0
+        assert writer_lib.peare_writer_update_finish(writer) == 0, \
+            writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    assert _quake_pak_entries(archive) == []
+    with peare_lib.open_file(str(archive)) as opener:
+        assert opener.container_format() == "QUAKE_PAK"
+        assert opener.normalized_tree() == []
+
+
+def test_quake_pak_recursive_directory_input(writer_lib, peare_lib, tmp_path):
+    root = tmp_path / "source-tree"
+    nested = root / "nested"
+    empty = root / "empty"
+    nested.mkdir(parents=True)
+    empty.mkdir()
+    (root / "root.txt").write_bytes(b"root payload")
+    (nested / "child.txt").write_bytes(b"nested payload")
+    archive = tmp_path / "folder-input.pak"
+    options = _WriterCreateOptions(b"quake-pak", b"standard", None)
+    inputs = (_WriterInputFile * 1)(
+        _WriterInputFile(str(root).encode(), b"ROOT"))
+    progress_type = C.CFUNCTYPE(
+        C.c_int, C.c_void_p, C.c_int, C.c_char_p, C.c_size_t, C.c_size_t)
+    progress = progress_type(lambda *_: 1)
+    add_paths = writer_lib.peare_writer_add_paths_to_ex
+    add_paths.argtypes = [
+        _HANDLE, C.c_char_p, C.POINTER(_WriterCreateOptions), C.c_size_t,
+        C.POINTER(_WriterInputFile), C.c_size_t, progress_type, C.c_void_p]
+    add_paths.restype = C.c_int
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        status = add_paths(
+            writer, str(archive).encode(), C.byref(options), 0,
+            inputs, len(inputs), progress, None)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    assert dict(_quake_pak_entries(archive)) == {
+        "ROOT/root.txt": b"root payload",
+        "ROOT/nested/child.txt": b"nested payload",
+    }
+    with peare_lib.open_file(str(archive)) as opener:
+        rows = {row["path"]: row["sha256"] for row in opener.normalized_tree()}
+    assert rows["ROOT/root.txt"] == hashlib.sha256(b"root payload").hexdigest()
+    assert rows["ROOT/nested/child.txt"] == hashlib.sha256(
+        b"nested payload").hexdigest()
+
+
+def test_quake_pak_implicit_directory_rename_and_delete(writer_lib, peare_lib, tmp_path):
+    archive = tmp_path / "implicit-directories.pak"
+    payloads = {
+        "tree/keep.txt": b"keep",
+        "tree/sub/remove.txt": b"remove",
+    }
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        assert writer_lib.peare_writer_create_begin_variant(
+            writer, b"quake-pak", b"standard", str(archive).encode()) == 0
+        for name, payload in payloads.items():
+            source = tmp_path / (name.rsplit("/", 1)[-1])
+            source.write_bytes(payload)
+            assert writer_lib.peare_writer_create_file(
+                writer, str(source).encode(), name.encode()) == 0
+        assert writer_lib.peare_writer_finish(writer) == 0
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        assert writer_lib.peare_writer_update_begin(
+            writer, str(archive).encode()) == 0
+        assert writer_lib.peare_writer_rename_entry(
+            writer, b"tree", b"renamed") == 0
+        assert writer_lib.peare_writer_delete_entry(
+            writer, b"renamed/sub", 0) == 1
+        assert writer_lib.peare_writer_delete_entry(
+            writer, b"renamed/sub", 1) == 0
+        assert writer_lib.peare_writer_update_finish(writer) == 0
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    assert _quake_pak_entries(archive) == [("renamed/keep.txt", b"keep")]
+    with peare_lib.open_file(str(archive)) as opener:
+        rows = {row["path"]: row["sha256"] for row in opener.normalized_tree()}
+    assert rows == {"renamed/keep.txt": hashlib.sha256(b"keep").hexdigest()}
+
+
+def test_quake_pak_updates_independent_sample_transactionally(
+        writer_lib, peare_lib, tmp_path):
+    sample = ROOT / "tests/formats/quake_pak/fixtures/quake-pak.pak"
+    original_hash = _sha256_file(sample)
+    archive = tmp_path / "sample-copy.pak"
+    shutil.copyfile(sample, archive)
+    addition = tmp_path / "pak-added.txt"
+    addition.write_bytes(b"added to an independent PAK sample")
+
+    caps = C.c_uint32()
+    assert writer_lib.peare_writer_get_update_capabilities(
+        str(archive).encode(), 0, C.byref(caps)) == 0
+    assert caps.value == 0x3B
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        assert writer_lib.peare_writer_update_begin(
+            writer, str(archive).encode()) == 0, \
+            writer_lib.peare_writer_last_error(writer)
+        assert writer_lib.peare_writer_add_file(
+            writer, str(addition).encode(), b"new/added.txt") == 0
+        assert writer_lib.peare_writer_replace_file(
+            writer, str(addition).encode(), b"nested/repeated.txt") == 0
+        assert writer_lib.peare_writer_rename_entry(
+            writer, b"nested/repeated.txt", b"renamed/repeated.txt") == 0
+        assert writer_lib.peare_writer_create_empty_file(
+            writer, b"empty-created.bin") == 0
+        assert writer_lib.peare_writer_delete_entry(
+            writer, b"payloads/empty.bin", 0) == 0
+        assert writer_lib.peare_writer_update_finish(writer) == 0, \
+            writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    assert _sha256_file(sample) == original_hash
+    rows = dict(_quake_pak_entries(archive))
+    assert rows == {
+        "renamed/repeated.txt": addition.read_bytes(),
+        "new/added.txt": addition.read_bytes(),
+        "empty-created.bin": b"",
+    }
+    with peare_lib.open_file(str(archive)) as opener:
+        opened = {row["path"]: row["sha256"] for row in opener.normalized_tree()}
+    assert opened == {
+        "renamed/repeated.txt": hashlib.sha256(addition.read_bytes()).hexdigest(),
+        "new/added.txt": hashlib.sha256(addition.read_bytes()).hexdigest(),
+        "empty-created.bin": "",
+    }
+
+
+@pytest.mark.parametrize("view", ["tree", "details"])
+def test_quake_pak_gui_create_and_cud_in_persistent_process(
+        writer_lib, peare_lib, peare_gui_path, tmp_path, view):
+    sample = ROOT / "tests/formats/quake_pak/fixtures/quake-pak.pak"
+    source = tmp_path / "GUI_SOURCE.txt"
+    addition = tmp_path / "GUI_ADDED.txt"
+    replacement = tmp_path / "GUI_REPLACEMENT.txt"
+    source.write_bytes(b"Initial Quake PAK payload.\n")
+    addition.write_bytes(b"Added Quake PAK payload.\n")
+    replacement.write_bytes(b"Replaced Quake PAK payload.\n")
+    destination = tmp_path / "gui-created.pak"
+    operations = [
+        {"type": "create_container", "test_id": "create-standard",
+         "format": "quake-pak", "variant": "standard",
+         "destination": str(destination), "sources": [str(source)],
+         "expect_present": source.name},
+        {"type": "create_file", "test_id": "create-empty",
+         "name": "empty.bin", "expect_present": "empty.bin"},
+        {"type": "add_files", "test_id": "add-file",
+         "sources": [str(addition)], "destination": "",
+         "expect_present": addition.name},
+        {"type": "replace", "test_id": "replace-file",
+         "path": source.name, "source": str(replacement),
+         "expect_present": source.name},
+        {"type": "rename", "test_id": "rename-file",
+         "path": source.name, "name": "RENAMED.txt",
+         "expect_present": "RENAMED.txt", "expect_absent": source.name},
+        {"type": "delete", "test_id": "delete-empty",
+         "path": "empty.bin", "expect_absent": "empty.bin"},
+        {"type": "delete", "test_id": "delete-added",
+         "path": addition.name, "expect_absent": addition.name},
+    ]
+    scenario = tmp_path / "quake-pak-create-cud.json"
+    scenario.write_text(json.dumps({"view": view, "operations": operations}),
+                        encoding="utf-8")
+    output_dir = tmp_path / f"quake-pak-cud-{view}"
+    result = subprocess.run([
+        sys.executable, str(ROOT / "tests" / "run_gui_writer_tests.py"),
+        "--exe", str(peare_gui_path), "--image", str(sample),
+        "--scenario", str(scenario), "--output-dir", str(output_dir),
+        "--timeout", "180",
+    ], capture_output=True, text=True, timeout=210)
+    assert result.returncode == 0, result.stdout + result.stderr
+    report = json.loads((output_dir / "writer-test-report.json").read_text(
+        encoding="utf-8"))
+    assert report["stage"] == "complete"
+    assert len(report["operations"]) == len(operations)
+    assert all(operation["passed"] for operation in report["operations"])
+    memory = json.loads((output_dir / "writer-test-memory.json").read_text(
+        encoding="utf-8"))
+    assert len(memory["samples"]) >= 2
+    assert memory["peak"]
+    assert _quake_pak_entries(destination) == [
+        ("RENAMED.txt", replacement.read_bytes())]
+    with peare_lib.open_file(str(destination)) as opener:
+        rows = {row["path"]: row["sha256"] for row in opener.normalized_tree()}
+    assert rows == {"RENAMED.txt": hashlib.sha256(
+        replacement.read_bytes()).hexdigest()}
 
 
 @pytest.mark.parametrize("view", ["tree", "details"])
@@ -19687,3 +19989,185 @@ def test_fat32_large_add_latency_and_sleuthkit_readback(
     assert max(row["seconds"][1] for row in measurements) < 5.0
     assert max(row["seconds"][2] for row in measurements) < 10.0
     assert _sha256_file(sample) == source_hash
+
+
+@pytest.mark.parametrize(("variant", "marker"), [
+    ("little-endian", b"\xff\xfe\x01\x00"),
+    ("alternate-beginning", b"\xfe\xff\x00\x01"),
+])
+def test_narc_writer_create_and_full_cud(writer_lib, peare_lib, tmp_path,
+                                         variant, marker):
+    empty_archive = tmp_path / f"empty-{variant}.narc"
+    empty_handle = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(empty_handle)) == 0
+    try:
+        assert writer_lib.peare_writer_create_begin_variant(
+            empty_handle, b"narc", variant.encode(), str(empty_archive).encode()) == 0
+        assert writer_lib.peare_writer_finish(empty_handle) == 0, \
+            writer_lib.peare_writer_last_error(empty_handle)
+    finally:
+        writer_lib.peare_writer_destroy(empty_handle)
+    with peare_lib.open_file(str(empty_archive)) as opener:
+        assert opener.container_format() == "NARC"
+        assert opener.normalized_tree() == []
+
+    archive = tmp_path / f"created-{variant}.narc"
+    source = tmp_path / "source.bin"
+    replacement = tmp_path / "replacement.bin"
+    unicode_source = tmp_path / "unicode.bin"
+    source.write_bytes(b"Nintendo DS NARC payload\x00")
+    replacement.write_bytes(b"replaced NARC payload")
+    unicode_source.write_bytes(b"Shift-JIS entry path")
+    handle = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(handle)) == 0
+    try:
+        assert writer_lib.peare_writer_create_variant_count(b"narc") == 2
+        assert writer_lib.peare_writer_create_begin_variant(
+            handle, b"narc", variant.encode(), str(archive).encode()) == 0
+        assert writer_lib.peare_writer_create_directory(handle, b"folder") == 0
+        assert writer_lib.peare_writer_create_directory(handle, b"empty-folder") == 0
+        assert writer_lib.peare_writer_create_file(
+            handle, str(source).encode(), b"folder/original.bin") == 0
+        assert writer_lib.peare_writer_create_file(
+            handle, str(source).encode(), b"implicit/child.bin") == 0
+        assert writer_lib.peare_writer_create_file(
+            handle, str(unicode_source).encode(), "日本語/文書.txt".encode()) == 0
+        assert writer_lib.peare_writer_create_empty_file(handle, b"zero.bin") == 0
+        assert writer_lib.peare_writer_replace_entry_by_id(
+            handle, str(replacement).encode(), b"folder/original.bin", 0) == 0
+        assert writer_lib.peare_writer_rename_entry_by_id(
+            handle, b"folder/original.bin", b"folder/renamed.bin", 0) == 0
+        assert writer_lib.peare_writer_delete_entry_by_id(
+            handle, b"implicit", 1, 0) == 0
+        status = writer_lib.peare_writer_finish(handle)
+        assert status == 0, writer_lib.peare_writer_last_error(handle)
+    finally:
+        writer_lib.peare_writer_destroy(handle)
+
+    assert archive.read_bytes()[4:8] == marker
+    archive_bytes = archive.read_bytes()
+    empty_folder_name = "empty-folder".encode("shift_jis")
+    assert bytes([0x80 | len(empty_folder_name)]) + empty_folder_name in archive_bytes
+    with peare_lib.open_file(str(archive)) as opener:
+        assert opener.container_format() == "NARC"
+        rows = {row["path"]: row for row in opener.normalized_tree()}
+        assert rows["folder/renamed.bin"]["sha256"] == hashlib.sha256(
+            replacement.read_bytes()).hexdigest()
+        assert rows["日本語/文書.txt"]["sha256"] == hashlib.sha256(
+            unicode_source.read_bytes()).hexdigest()
+        assert rows["zero.bin"]["size"] == 0
+        assert "empty-folder" in rows
+        assert "implicit/child.bin" not in rows
+
+
+def test_narc_writer_update_fixture_full_cud_is_transactional(
+        writer_lib, peare_lib, tmp_path):
+    fixture = ROOT / "tests/formats/narc/fixtures/narc-little-endian.narc"
+    archive = tmp_path / fixture.name
+    shutil.copyfile(fixture, archive)
+    original_hash = _sha256_file(fixture)
+    source = tmp_path / "added.txt"
+    replacement = tmp_path / "replacement.txt"
+    source.write_bytes(b"new archive member")
+    replacement.write_bytes(b"updated root payload")
+
+    assert writer_lib.peare_writer_can_add_files(str(archive).encode()) == 1
+    assert writer_lib.peare_writer_update_target_count(str(archive).encode()) == 1
+    capabilities = C.c_uint32()
+    assert writer_lib.peare_writer_get_update_capabilities(
+        str(archive).encode(), 0, C.byref(capabilities)) == 0
+    required = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5)
+    assert capabilities.value & required == required
+
+    collision_archive = tmp_path / "rename-collision.narc"
+    shutil.copyfile(fixture, collision_archive)
+    collision_hash = _sha256_file(collision_archive)
+    handle = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(handle)) == 0
+    try:
+        assert writer_lib.peare_writer_update_begin(
+            handle, str(collision_archive).encode()) == 0
+        assert writer_lib.peare_writer_create_directory(handle, b"existing") == 0
+        assert writer_lib.peare_writer_rename_entry(
+            handle, b"nested", b"existing") != 0
+    finally:
+        writer_lib.peare_writer_destroy(handle)
+    assert _sha256_file(collision_archive) == collision_hash
+
+    handle = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(handle)) == 0
+    try:
+        assert writer_lib.peare_writer_update_begin_target(
+            handle, str(archive).encode(), 0) == 0
+        assert writer_lib.peare_writer_add_file(
+            handle, str(source).encode(), b"new/added.txt") == 0
+        assert writer_lib.peare_writer_create_empty_file(handle, b"new/empty") == 0
+        assert writer_lib.peare_writer_replace_file(
+            handle, str(replacement).encode(), b"root.txt") == 0
+        assert writer_lib.peare_writer_rename_entry(
+            handle, b"nested", b"moved") == 0
+        assert writer_lib.peare_writer_delete_entry(handle, b"moved/empty.bin", 0) == 0
+        status = writer_lib.peare_writer_update_finish(handle)
+        assert status == 0, writer_lib.peare_writer_last_error(handle)
+    finally:
+        writer_lib.peare_writer_destroy(handle)
+
+    with peare_lib.open_file(str(archive)) as opener:
+        rows = {row["path"]: row for row in opener.normalized_tree()}
+        assert rows["root.txt"]["sha256"] == hashlib.sha256(
+            replacement.read_bytes()).hexdigest()
+        assert rows["new/added.txt"]["sha256"] == hashlib.sha256(
+            source.read_bytes()).hexdigest()
+        assert "moved/leaf.txt" in rows
+        assert "moved/empty.bin" not in rows
+    assert _sha256_file(fixture) == original_hash
+
+    archive_hash = _sha256_file(archive)
+    handle = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(handle)) == 0
+    try:
+        assert writer_lib.peare_writer_update_begin(handle, str(archive).encode()) == 0
+        status = writer_lib.peare_writer_add_file(
+            handle, str(source).encode(), b"../escape.txt")
+        assert status != 0
+    finally:
+        writer_lib.peare_writer_destroy(handle)
+    assert _sha256_file(archive) == archive_hash
+
+
+def test_narc_writer_directory_input_creation(writer_lib, peare_lib, tmp_path):
+    source_dir = tmp_path / "source-tree"
+    (source_dir / "nested").mkdir(parents=True)
+    (source_dir / "empty-directory").mkdir()
+    (source_dir / "root.txt").write_bytes(b"root from directory input")
+    (source_dir / "nested" / "leaf.txt").write_bytes(b"nested payload")
+    archive = tmp_path / "directory-input.narc"
+    options = _WriterCreateOptions(b"narc", b"little-endian", None)
+    input_dir = _WriterInputFile(str(source_dir).encode(), b"imported")
+    inputs = (_WriterInputFile * 1)(input_dir)
+    progress_type = C.CFUNCTYPE(
+        C.c_int, C.c_void_p, C.c_int, C.c_char_p, C.c_size_t, C.c_size_t)
+    progress = progress_type(lambda *_: 1)
+    add_paths = writer_lib.peare_writer_add_paths_to_ex
+    add_paths.argtypes = [
+        _HANDLE, C.c_char_p, C.POINTER(_WriterCreateOptions), C.c_size_t,
+        C.POINTER(_WriterInputFile), C.c_size_t, progress_type, C.c_void_p]
+    add_paths.restype = C.c_int
+    handle = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(handle)) == 0
+    try:
+        status = add_paths(
+            handle, str(archive).encode(), C.byref(options), 0,
+            inputs, len(inputs), progress, None)
+        assert status == 0, writer_lib.peare_writer_last_error(handle)
+    finally:
+        writer_lib.peare_writer_destroy(handle)
+    empty_directory_name = b"empty-directory"
+    empty_directory_record = bytes([0x80 | len(empty_directory_name)]) + empty_directory_name
+    assert empty_directory_record in archive.read_bytes()
+    with peare_lib.open_file(str(archive)) as opener:
+        rows = {row["path"]: row for row in opener.normalized_tree()}
+        assert rows["imported/root.txt"]["sha256"] == hashlib.sha256(
+            b"root from directory input").hexdigest()
+        assert rows["imported/nested/leaf.txt"]["sha256"] == hashlib.sha256(
+            b"nested payload").hexdigest()

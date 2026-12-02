@@ -1,0 +1,12 @@
+{
+  "container_format": "BINHEX",
+  "tree": [
+    {
+      "path": "Header",
+      "size": 37,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "2554641feee0927adad303974bf7c8c2a8c08946cc9634f68f195719e9c24e9b"
+    }
+  ]
+}

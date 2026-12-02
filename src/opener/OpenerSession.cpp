@@ -123,6 +123,12 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::PARALLELS_HDD:
     case ModuleFormat::PS2_ROMDIR:
     case ModuleFormat::MAC_RESOURCE_FORK:
+    case ModuleFormat::APPLE_SINGLE:
+    case ModuleFormat::APPLE_DOUBLE:
+    case ModuleFormat::MAC_BINARY:
+    case ModuleFormat::BINHEX:
+    case ModuleFormat::QUAKE_PAK:
+    case ModuleFormat::NARC:
         return ResourcePlatform::Other;
     case ModuleFormat::MSI:
     case ModuleFormat::MSG:
@@ -542,6 +548,16 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("UUE_FILE") ||
             entry.type == QStringLiteral("LHA_FILE") ||
             entry.type == QStringLiteral("UNREAL_PAK_FILE") ||
+            entry.type == QStringLiteral("QUAKE_PAK_ENTRY") ||
+            entry.type == QStringLiteral("NARC_FILE") ||
+            entry.type == QStringLiteral("APPLE_SINGLE_ENTRY") ||
+            entry.type == QStringLiteral("APPLE_DOUBLE_ENTRY") ||
+            entry.type == QStringLiteral("MACBINARY_HEADER") ||
+            entry.type == QStringLiteral("MACBINARY_SECONDARY_HEADER") ||
+            entry.type == QStringLiteral("MACBINARY_DATA_FORK") ||
+            entry.type == QStringLiteral("MACBINARY_RESOURCE_FORK") ||
+            entry.type == QStringLiteral("MACBINARY_COMMENT") ||
+            entry.type == QStringLiteral("MACBINARY_TRAILING") ||
             entry.type == QStringLiteral("RAR4_FILE") ||
             entry.type == QStringLiteral("RAR5_FILE") ||
             entry.type == QStringLiteral("LHA_DIR") ||

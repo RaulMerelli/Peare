@@ -1,0 +1,33 @@
+{
+  "container_format": "APPLE_SINGLE",
+  "tree": [
+    {
+      "path": "Data Fork",
+      "size": 28,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "File Info",
+      "size": 16,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "7cecf76ec17b712f30ecdcacc3e5fd08f2c45c0f7a4b73f6a214d43021e5a556"
+    },
+    {
+      "path": "Real Name",
+      "size": 12,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "715fe3a57eccd41cf2660c378d37b756843a2a0e6a71a80f36a406cb7de93a32"
+    },
+    {
+      "path": "Resource Fork",
+      "size": 25,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "ad3f61a078f9c4d3e45520983aff7ce94e9b6c25a63ac740c5bd01453c1eb17b"
+    }
+  ]
+}

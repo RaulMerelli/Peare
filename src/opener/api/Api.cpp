@@ -256,6 +256,12 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::MSI: return PEARE_CONTAINER_MSI;
     case peare::ModuleFormat::MSG: return PEARE_CONTAINER_MSG;
     case peare::ModuleFormat::MAC_RESOURCE_FORK: return PEARE_CONTAINER_RESOURCE_FORK;
+    case peare::ModuleFormat::APPLE_SINGLE: return PEARE_CONTAINER_APPLE_SINGLE;
+    case peare::ModuleFormat::APPLE_DOUBLE: return PEARE_CONTAINER_APPLE_DOUBLE;
+    case peare::ModuleFormat::MAC_BINARY: return PEARE_CONTAINER_MAC_BINARY;
+    case peare::ModuleFormat::BINHEX: return PEARE_CONTAINER_BINHEX;
+    case peare::ModuleFormat::QUAKE_PAK: return PEARE_CONTAINER_QUAKE_PAK;
+    case peare::ModuleFormat::NARC: return PEARE_CONTAINER_NARC;
     case peare::ModuleFormat::WPI: return PEARE_CONTAINER_WPI;
     case peare::ModuleFormat::APPX: return PEARE_CONTAINER_APPX;
     case peare::ModuleFormat::MSIX: return PEARE_CONTAINER_MSIX;

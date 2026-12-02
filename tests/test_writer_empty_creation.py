@@ -26,10 +26,11 @@ from test_gui_creation import run_creation, ROOT
 EMPTY_FORMATS = (
     "zip", "tar", "cpio", "ar", "fat", "floppy", "raw-disk", "vhd", "vhdx", "vmdk", "wad",
     "tar-gzip", "tar-bzip2", "tar-zstd", "tar-unix-compress", "tar-xz", "tar-lzma",
-    "deb", "rpm", "xar", "iso", "rar", "7z", "wim",
+    "deb", "rpm", "xar", "iso", "rar", "7z", "wim", "quake-pak", "narc",
 )
 INPUT_REQUIRED = ("gzip", "bzip2", "zstd", "xz", "lzma", "unix-compress", "lzip", "uuencode", "ihex")
 EMPTY_HINTS = {
+    "quake-pak": ".pak", "narc": ".narc",
     "tar": ".tar", "tar-bzip2": ".tar.bz2;.tbz;.tbz2;.tar.bz;.tar.bzip2",
     "tar-zstd": ".tar.zst;.tzst;.tar.zstd", "tar-unix-compress": ".taz;.tar.z",
     "tar-xz": ".txz;.tar.xz", "tar-lzma": ".tar.lzma",

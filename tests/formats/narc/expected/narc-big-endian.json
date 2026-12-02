@@ -1,0 +1,33 @@
+{
+  "container_format": "NARC",
+  "tree": [
+    {
+      "path": "nested",
+      "size": 0,
+      "is_container": false,
+      "format": "NARC",
+      "sha256": ""
+    },
+    {
+      "path": "nested/empty.bin",
+      "size": 0,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": ""
+    },
+    {
+      "path": "nested/leaf.txt",
+      "size": 31,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "c5118172688cab2d58683f472a77f6bc8259ecb9111306681b383432526aabcd"
+    },
+    {
+      "path": "root.txt",
+      "size": 29,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "9736574df658a0c49a917be0c7f50071392e57a8d6038e1a4934410273558e86"
+    }
+  ]
+}

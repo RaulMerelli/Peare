@@ -1,0 +1,26 @@
+{
+  "container_format": "MAC_BINARY",
+  "tree": [
+    {
+      "path": "Data Fork",
+      "size": 28,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "71f3bcea0d23bd37b4551952d7880c152a073cbfcdeb928be92eb20508da5ecf"
+    },
+    {
+      "path": "Header",
+      "size": 128,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "3cdd9d90d2b35a0bbd3bfd0773d364ec7baaeabadc0e5c909046cadb51c5c6bd"
+    },
+    {
+      "path": "Trailing Data",
+      "size": 1,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "container_format": "BINHEX",
+  "tree": [
+    {
+      "path": "Header",
+      "size": 37,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "84e3ab922da49f4365a18f111df476220327dc71f3c200257d29c78e4e7adad5"
+    },
+    {
+      "path": "Resource Fork",
+      "size": 28,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "a578379d8f6396077aa2616fe438c85f20baa0fbfa7898771adee36e009af963"
+    }
+  ]
+}

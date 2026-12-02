@@ -82,6 +82,9 @@ enum class ModuleFormat {
     MSI,
     MSG,
     MAC_RESOURCE_FORK,
+    APPLE_SINGLE,
+    APPLE_DOUBLE,
+    MAC_BINARY,
     WPI,
     BZIP2,
     AR,
@@ -113,7 +116,10 @@ enum class ModuleFormat {
     ANDROID_APK,
     TIBX,
     TIB,
-    UNREAL_PAK
+    UNREAL_PAK,
+    BINHEX,
+    QUAKE_PAK,
+    NARC
 };
 
 struct ModuleFormatInfo {

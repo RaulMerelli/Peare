@@ -109,11 +109,17 @@ package-specific limits on ZIP-based files.
 | `.zipx` | WinZip extension archive | XZ, Zstandard, PPMd, WavPack, MP3, and JPEG compression; Writer method coverage is tracked in [ZIP package compatibility](formats/ZIP_PACKAGE_COMPATIBILITY.md) | Yes | Yes |
 | `.7z` | 7-Zip | 7z archives | Yes | Yes |
 | `.pak` | Unreal Engine PAK | Reader variants, encrypted-key syntax, codec coverage, and limits are listed in [Unreal PAK Reader](formats/UNREAL_PAK.md). | Yes | No |
+| `.pak` | Quake PAK | `PACK` directory archive; entries are exposed as uncompressed byte ranges. See [Quake PAK](formats/QUAKE_PAK.md). | Yes | Yes |
+| `.narc` | Nintendo DS NARC | Nitro FATB/FNTB/FIMG archive; named and unnamed file entries. See [NARC](formats/NARC.md). | Yes | Yes |
 | `.exe` | NSIS | Nullsoft Scriptable Install System installers | Yes | No |
 | `.rar` | Version 4 archive | RAR 4.x format | Yes | Yes |
 | `.rar` | Version 5 archive | RAR 5 format, algorithm version 0 | Yes | Yes |
 | `.rar` | Version 7 archive | RAR 5 format, algorithm version 1 | Yes | Yes |
 | `.nup` | Nintendo Switch content package | Base, update, and add-on trees; raw and Zstandard file payloads | Yes | No |
+| `.as` (common) | AppleSingle file | Versions 1 and 2; entry payloads are exposed unchanged. See [AppleSingle](formats/APPLE_SINGLE.md). | Yes | No |
+| `-` | AppleDouble header | Versions 1 and 2; exposes embedded metadata/resource fork entries, not the companion data fork. See [AppleDouble](formats/APPLE_DOUBLE.md). | Yes | No |
+| `.bin`, `.macbin` | MacBinary | Versions I, II, and III; exposes header, forks, optional headers/comments, and trailing data. See [MacBinary](formats/MAC_BINARY.md). | Yes | No |
+| `.hqx` | BinHex 4.0 | Decodes the text encoding and RLE; validates header and fork CRCs; exposes header, data fork, and resource fork. See [BinHex](formats/BINHEX.md). | Yes | No |
 | `.apk` | Android package | ZIP package contents and v2/v3/v3.1 signer leaf-certificate metadata | Yes | Yes |
 | `.tar` | Uncompressed archive | V7 and USTAR | Yes | Yes |
 | `.tar.gz`, `.tgz` | GZIP-compressed archive | USTAR archive in an RFC 1952 stream | Yes | Yes |

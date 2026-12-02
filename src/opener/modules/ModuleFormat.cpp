@@ -12,6 +12,11 @@
 #include "MsgModule.h"
 #include "AsarModule.h"
 #include "ResourceForkModule.h"
+#include "AppleForkModule.h"
+#include "MacBinaryModule.h"
+#include "BinHexModule.h"
+#include "QuakePakModule.h"
+#include "NarcModule.h"
 #include "UuencodeModule.h"
 #include "IhexModule.h"
 #include "LhaModule.h"
@@ -876,6 +881,10 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     const fs::ByteStorePtr pakStore = std::make_shared<fs::QFileByteStore>(filePath);
     if (pakStore->validate() && UnrealPakModule::hasFooter(*pakStore))
         return {ModuleFormat::UNREAL_PAK, 0, QStringLiteral("Unreal Engine PAK archive"), {}};
+    if (file.peek(4) == QByteArrayLiteral("PACK"))
+        return {ModuleFormat::QUAKE_PAK, 0, QStringLiteral("Quake PAK archive"), {}};
+    if (file.peek(4) == QByteArrayLiteral("NARC"))
+        return {ModuleFormat::NARC, 0, QStringLiteral("Nintendo DS NARC archive"), {}};
     if (isTibxContinuation(filePath))
         return {ModuleFormat::TIBX, 0, QStringLiteral("Acronis TIBX backup"), {}};
     if (hasTibLegacyHeader(file.peek(12)))
@@ -892,6 +901,17 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::FLOPPY_IMAGE, 0, QStringLiteral("Amiga ADF floppy image"), {}};
     }
     file.seek(0);
+    if (AppleForkModule::hasHeader(file.peek(26)))
+        return {ModuleFormat::APPLE_SINGLE, 0, QStringLiteral("AppleSingle file"), {}};
+    if (AppleForkModule::hasDoubleHeader(file.peek(26)))
+        return {ModuleFormat::APPLE_DOUBLE, 0, QStringLiteral("AppleDouble header file"), {}};
+    file.seek(0);
+    if (MacBinaryModule::hasHeader(file.peek(128), file.size()))
+        return {ModuleFormat::MAC_BINARY, 0, QStringLiteral("MacBinary file"), {}};
+    file.seek(0);
+    if (BinHexModule::hasHeader(file.peek(4096)))
+        return {ModuleFormat::BINHEX, 0, QStringLiteral("BinHex 4.0 file"), {}};
+
     const QByteArray xnbHeader = file.read(10);
     if (xnbHeader.startsWith("XDBF"))
         return {ModuleFormat::XDBF, 0, QStringLiteral("Xbox 360 Database (XDBF/GPD)"), {}};
@@ -1892,11 +1912,25 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         static_cast<unsigned char>(data[3]) == 0xBE)
         return {ModuleFormat::WPI, 0, QStringLiteral("OS/2 WarpIN package"), {}};
 
+    if (data.size() >= 4 && data.startsWith(QByteArrayLiteral("PACK")))
+        return {ModuleFormat::QUAKE_PAK, 0, QStringLiteral("Quake PAK archive"), {}};
+    if (NarcModule::hasHeader(data))
+        return {ModuleFormat::NARC, 0, QStringLiteral("Nintendo DS NARC archive"), {}};
+
     if (hasLzipHeader(data))
         return {ModuleFormat::LZIP, 0, QStringLiteral("Lzip compressed stream"), {}};
 
     if (hasZstdHeader(data))
         return {ModuleFormat::ZSTD, 0, QStringLiteral("Zstandard compressed stream"), {}};
+
+    if (AppleForkModule::hasHeader(data))
+        return {ModuleFormat::APPLE_SINGLE, 0, QStringLiteral("AppleSingle file"), {}};
+    if (AppleForkModule::hasDoubleHeader(data))
+        return {ModuleFormat::APPLE_DOUBLE, 0, QStringLiteral("AppleDouble header file"), {}};
+    if (MacBinaryModule::hasHeader(data))
+        return {ModuleFormat::MAC_BINARY, 0, QStringLiteral("MacBinary file"), {}};
+    if (BinHexModule::hasHeader(data))
+        return {ModuleFormat::BINHEX, 0, QStringLiteral("BinHex 4.0 file"), {}};
 
     if (ResourceForkModule::hasHeader(data))
         return {ModuleFormat::MAC_RESOURCE_FORK, 0, QStringLiteral("Apple resource fork"), {}};
@@ -2270,11 +2304,25 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         static_cast<unsigned char>(data[3]) == 0xBE)
         return {ModuleFormat::WPI, 0, QStringLiteral("OS/2 WarpIN package"), {}};
 
+    if (data.size() >= 4 && data.startsWith(QByteArrayLiteral("PACK")))
+        return {ModuleFormat::QUAKE_PAK, 0, QStringLiteral("Quake PAK archive"), {}};
+    if (NarcModule::hasHeader(data))
+        return {ModuleFormat::NARC, 0, QStringLiteral("Nintendo DS NARC archive"), {}};
+
     if (hasLzipHeader(data))
         return {ModuleFormat::LZIP, 0, QStringLiteral("Lzip compressed stream"), {}};
 
     if (hasZstdHeader(data))
         return {ModuleFormat::ZSTD, 0, QStringLiteral("Zstandard compressed stream"), {}};
+
+    if (AppleForkModule::hasHeader(data))
+        return {ModuleFormat::APPLE_SINGLE, 0, QStringLiteral("AppleSingle file"), {}};
+    if (AppleForkModule::hasDoubleHeader(data))
+        return {ModuleFormat::APPLE_DOUBLE, 0, QStringLiteral("AppleDouble header file"), {}};
+    if (MacBinaryModule::hasHeader(data))
+        return {ModuleFormat::MAC_BINARY, 0, QStringLiteral("MacBinary file"), {}};
+    if (BinHexModule::hasHeader(data))
+        return {ModuleFormat::BINHEX, 0, QStringLiteral("BinHex 4.0 file"), {}};
 
     if (ResourceForkModule::hasHeader(data))
         return {ModuleFormat::MAC_RESOURCE_FORK, 0, QStringLiteral("Apple resource fork"), {}};
@@ -2545,6 +2593,12 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::MSI: return QStringLiteral("MSI");
     case ModuleFormat::MSG: return QStringLiteral("MSG");
     case ModuleFormat::MAC_RESOURCE_FORK: return QStringLiteral("RESOURCE_FORK");
+    case ModuleFormat::APPLE_SINGLE: return QStringLiteral("AppleSingle");
+    case ModuleFormat::APPLE_DOUBLE: return QStringLiteral("AppleDouble");
+    case ModuleFormat::MAC_BINARY: return QStringLiteral("MacBinary");
+    case ModuleFormat::BINHEX: return QStringLiteral("BinHex 4.0");
+    case ModuleFormat::QUAKE_PAK: return QStringLiteral("Quake PAK");
+    case ModuleFormat::NARC: return QStringLiteral("NARC");
     case ModuleFormat::WPI: return QStringLiteral("OS/2 WarpIN");
     case ModuleFormat::Unknown: return QStringLiteral("Unknown");
     }

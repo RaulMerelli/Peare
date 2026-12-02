@@ -6,6 +6,7 @@
 #include "formats/RarArchiveWriter.h"
 #include "formats/SevenZipArchiveWriter.h"
 #include "formats/WimImageWriter.h"
+#include "formats/NarcArchiveWriter.h"
 #include "formats/WinZipJpegEncoder.h"
 #include "../third_party/miniz/miniz.h"
 #include "../third_party/bzip2/bzlib.h"
@@ -270,7 +271,7 @@ struct CpioEntry {
 
 enum class CpioFormat { Newc, Crc, Odc, AfioLarge, BinaryLe, BinaryBe };
 enum class ArFormat { Gnu, Bsd };
-enum class WadFormat { Iwad, Pwad, Wad2, Wad3 };
+enum class WadFormat { Iwad, Pwad, Wad2, Wad3, QuakePak };
 
 } // namespace
 
@@ -309,6 +310,7 @@ struct peare_writer_handle_s {
     std::unique_ptr<peare::writer::RarArchiveWriter> rarArchive;
     std::unique_ptr<peare::writer::SevenZipArchiveWriter> sevenZipArchive;
     std::unique_ptr<peare::writer::WimImageWriter> wimImage;
+    std::unique_ptr<peare::writer::NarcArchiveWriter> narcArchive;
     QString password;
     std::vector<Entry> entries;
     std::vector<TarEntry> tarEntries;
@@ -379,7 +381,8 @@ struct peare_writer_handle_s {
                       TarBzip2Create, TarZstdCreate, TarUnixCompressCreate,
                       TarXzCreate, TarLzmaCreate,
                       FatCreate, DiskUpdate, RarCreate, RarUpdate,
-                      SevenZipCreate, SevenZipUpdate, WimCreate, WimUpdate } mode = Mode::None;
+                      SevenZipCreate, SevenZipUpdate, WimCreate, WimUpdate,
+                      NarcCreate, NarcUpdate } mode = Mode::None;
 };
 
 namespace {
@@ -422,11 +425,15 @@ peare_writer_status fail(peare_writer_handle_s* writer, peare_writer_status stat
             writer->cpioStage.reset();
             writer->arStage.reset();
             writer->wadStage.reset();
+            writer->wadEntries.clear();
+            writer->names.clear();
             writer->debStage.reset();
             writer->rpmStage.reset();
             writer->xarStage.reset();
             writer->isoStage.reset();
             writer->uueStage.reset();
+            if (writer->narcArchive) writer->narcArchive->abort();
+            writer->narcArchive.reset();
             if (writer->rarArchive) writer->rarArchive->abort();
             writer->rarArchive.reset();
             if (writer->sevenZipArchive) writer->sevenZipArchive->abort();
@@ -621,6 +628,8 @@ bool tarZeroTail(QFile* input, qint64 offset) {
 
 const char* emptyCreationExtensions(const char* format) {
     if (!format) return "";
+    if (std::strcmp(format, "quake-pak") == 0) return ".pak";
+    if (std::strcmp(format, "narc") == 0) return ".narc";
     if (std::strcmp(format, "tar") == 0) return ".tar";
     if (std::strcmp(format, "tar-bzip2") == 0) return ".tar.bz2;.tbz;.tbz2;.tar.bz;.tar.bzip2";
     if (std::strcmp(format, "tar-zstd") == 0) return ".tar.zst;.tzst;.tar.zstd";
@@ -1593,26 +1602,41 @@ bool wadName(const char* utf8, bool quakeWad, QByteArray* name) {
     return true;
 }
 
+bool quakePakName(const char* utf8, QByteArray* name) {
+    QByteArray normalized;
+    if (!normalizedEntryName(utf8, false, &normalized) || normalized.size() > 56)
+        return false;
+    for (unsigned char c : normalized)
+        if (c < 0x20 || c > 0x7e) return false;
+    *name = normalized;
+    return true;
+}
+
 peare_writer_status loadExistingWad(peare_writer_handle_s* writer, QFile* input) {
     if (!input || input->size() < 12) return PEARE_WRITER_INVALID_ARGUMENT;
     QByteArray header;
     if (!readAt(input, 0, 12, &header)) return PEARE_WRITER_INVALID_ARGUMENT;
     const QByteArray signature = header.left(4);
     if (signature != "IWAD" && signature != "PWAD" &&
-        signature != "WAD2" && signature != "WAD3")
+        signature != "WAD2" && signature != "WAD3" && signature != "PACK")
         return PEARE_WRITER_INVALID_ARGUMENT;
+    const bool quakePak = signature == "PACK";
     const bool quakeWad = signature == "WAD2" || signature == "WAD3";
-    const quint32 count = read32(header.constData() + 4);
-    const quint32 directory = read32(header.constData() + 8);
-    const quint32 recordSize = quakeWad ? kQuakeWadDirectoryEntrySize
+    const quint32 field1 = read32(header.constData() + 4);
+    const quint32 field2 = read32(header.constData() + 8);
+    const quint32 recordSize = quakePak ? 64 : quakeWad ? kQuakeWadDirectoryEntrySize
                                         : kWadDirectoryEntrySize;
-    const quint64 directoryBytes = quint64(count) * recordSize;
+    const quint32 directory = quakePak ? field1 : field2;
+    const quint32 count = quakePak ? field2 / recordSize : field1;
+    const quint64 directoryBytes = quakePak ? quint64(field2) : quint64(count) * recordSize;
     if (directory < 12 || count > kMaxZipEntries || directory > quint64(input->size()) ||
+        (quakePak && field2 % recordSize != 0) ||
         directoryBytes > quint64(input->size()) - directory)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("The WAD directory is invalid."), false);
     writer->wadEntries.clear();
-    writer->wadFormat = signature == "IWAD" ? WadFormat::Iwad :
+    writer->wadFormat = quakePak ? WadFormat::QuakePak :
+                        signature == "IWAD" ? WadFormat::Iwad :
                         signature == "PWAD" ? WadFormat::Pwad :
                         signature == "WAD2" ? WadFormat::Wad2 : WadFormat::Wad3;
     writer->wadStage.reset(new (std::nothrow) QTemporaryFile);
@@ -1626,15 +1650,46 @@ peare_writer_status loadExistingWad(peare_writer_handle_s* writer, QFile* input)
                     recordSize, &record))
             return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                         QStringLiteral("The WAD directory is truncated."), false);
-        const quint32 offset = read32(record.constData());
-        const quint32 size = read32(record.constData() + 4);
+        const quint32 offset = quakePak ? read32(record.constData() + 56)
+                                        : read32(record.constData());
+        const quint32 size = quakePak ? read32(record.constData() + 60)
+                                      : read32(record.constData() + 4);
         if (offset > quint64(input->size()) || size > quint64(input->size()) - offset)
             return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                         QStringLiteral("A WAD lump is out of range."), false);
         WadEntry entry;
-        entry.name = record.mid(quakeWad ? 16 : 8, quakeWad ? 16 : 8);
-        while (entry.name.endsWith('\0')) entry.name.chop(1);
-        entry.size = size;
+        if (quakePak) {
+            int nameSize = 0;
+            while (nameSize < 56 && record.at(nameSize) != '\0') ++nameSize;
+            entry.name = record.left(nameSize);
+            const quint32 pakOffset = offset;
+            const quint32 pakSize = size;
+            if (entry.name.isEmpty() || pakOffset > quint64(input->size()) ||
+                pakSize > quint64(input->size()) - pakOffset ||
+                (pakSize && (pakOffset < 12 ||
+                 (quint64(pakOffset) < quint64(directory) + directoryBytes &&
+                  quint64(pakOffset) + pakSize > directory))))
+                return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                            QStringLiteral("A Quake PAK entry is out of range."), false);
+            QByteArray checkedName;
+            if (!quakePakName(entry.name.constData(), &checkedName) || checkedName != entry.name ||
+                writer->names.contains(QString::fromLatin1(entry.name)))
+                return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                            QStringLiteral("A Quake PAK entry name is invalid or duplicated."), false);
+            const QString candidate = QString::fromLatin1(entry.name);
+            for (const WadEntry& previous : writer->wadEntries) {
+                const QString existing = QString::fromLatin1(previous.name);
+                if (candidate.startsWith(existing + QLatin1Char('/')) ||
+                    existing.startsWith(candidate + QLatin1Char('/')))
+                    return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                                QStringLiteral("Quake PAK file and directory paths conflict."), false);
+            }
+            entry.size = pakSize;
+        } else {
+            entry.name = record.mid(quakeWad ? 16 : 8, quakeWad ? 16 : 8);
+            while (entry.name.endsWith('\0')) entry.name.chop(1);
+            entry.size = size;
+        }
         if (quakeWad) {
             entry.unpackedSize = read32(record.constData() + 8);
             entry.type = quint8(record.at(12));
@@ -1645,12 +1700,14 @@ peare_writer_status loadExistingWad(peare_writer_handle_s* writer, QFile* input)
                             QStringLiteral("A Quake WAD lump has invalid compression metadata."),
                             false);
         }
+        const quint32 sourceOffset = quakePak ? read32(record.constData() + 56) : offset;
+        const quint32 sourceSize = quakePak ? read32(record.constData() + 60) : size;
         entry.dataOffset = writer->wadStage->size();
-        if (size) {
-            if (!input->seek(offset))
+        if (sourceSize) {
+            if (!input->seek(sourceOffset))
                 return fail(writer, PEARE_WRITER_IO_ERROR, input->errorString(), false);
             std::vector<char> buffer(kChunkSize);
-            quint64 remaining = size;
+            quint64 remaining = sourceSize;
             while (remaining) {
                 const qint64 request = qint64(std::min<quint64>(remaining, buffer.size()));
                 const qint64 read = input->read(buffer.data(), request);
@@ -1660,6 +1717,7 @@ peare_writer_status loadExistingWad(peare_writer_handle_s* writer, QFile* input)
                 remaining -= quint64(read);
             }
         }
+        if (quakePak) writer->names.insert(QString::fromLatin1(entry.name));
         writer->wadEntries.push_back(std::move(entry));
     }
     return PEARE_WRITER_OK;
@@ -1671,12 +1729,28 @@ peare_writer_status appendWadFile(peare_writer_handle_s* writer,
     QByteArray name;
     const bool quakeWad = writer->wadFormat == WadFormat::Wad2 ||
                           writer->wadFormat == WadFormat::Wad3;
-    if (!wadName(entryNameUtf8, quakeWad, &name))
+    const bool quakePak = writer->wadFormat == WadFormat::QuakePak;
+    if (quakePak ? !quakePakName(entryNameUtf8, &name) : !wadName(entryNameUtf8, quakeWad, &name))
         return fail(writer, PEARE_WRITER_INVALID_ENTRY_NAME,
                     quakeWad
                         ? QStringLiteral("Quake WAD lump names must contain 1 to 16 printable ASCII characters.")
-                        : QStringLiteral("WAD lump names must contain 1 to 8 printable ASCII characters."),
+                        : quakePak
+                            ? QStringLiteral("Quake PAK paths must be safe printable ASCII and fit its 56-byte field.")
+                            : QStringLiteral("WAD lump names must contain 1 to 8 printable ASCII characters."),
                     false);
+    if (quakePak && writer->names.contains(QString::fromLatin1(name)))
+        return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY,
+                    QStringLiteral("The Quake PAK path already exists."), false);
+    if (quakePak) {
+        const QString candidate = QString::fromLatin1(name);
+        for (const WadEntry& existingEntry : writer->wadEntries) {
+            const QString existing = QString::fromLatin1(existingEntry.name);
+            if (candidate.startsWith(existing + QLatin1Char('/')) ||
+                existing.startsWith(candidate + QLatin1Char('/')))
+                return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY,
+                            QStringLiteral("The Quake PAK path conflicts with a file or directory."), false);
+        }
+    }
     QFile source(QString::fromUtf8(sourcePathUtf8));
     if (!source.open(QIODevice::ReadOnly) || source.size() < 0)
         return fail(writer, PEARE_WRITER_IO_ERROR, source.errorString(), false);
@@ -1702,6 +1776,7 @@ peare_writer_status appendWadFile(peare_writer_handle_s* writer,
     WadEntry entry(name, copied, offset);
     if (quakeWad) entry.unpackedSize = quint32(copied);
     writer->wadEntries.push_back(std::move(entry));
+    if (quakePak) writer->names.insert(QString::fromLatin1(name));
     writer->archiveDirty = true;
     return PEARE_WRITER_OK;
 }
@@ -1722,6 +1797,123 @@ qint64 findWadEntry(const peare_writer_handle_s* writer, const char* entryNameUt
         match = qint64(i);
     }
     return match;
+}
+
+peare_writer_status renameQuakePakPath(peare_writer_handle_s* writer,
+                                       const char* oldNameUtf8,
+                                       const char* newNameUtf8) {
+    QByteArray oldName;
+    QByteArray newName;
+    if (!quakePakName(oldNameUtf8, &oldName) || !quakePakName(newNameUtf8, &newName))
+        return fail(writer, PEARE_WRITER_INVALID_ENTRY_NAME,
+                    QStringLiteral("Quake PAK paths must be safe printable ASCII and fit its 56-byte field."), false);
+    const QString oldPath = QString::fromLatin1(oldName);
+    const QString newPath = QString::fromLatin1(newName);
+    if (oldPath == newPath) return PEARE_WRITER_OK;
+    const QString oldPrefix = oldPath + QLatin1Char('/');
+    bool exact = false;
+    bool children = false;
+    for (const WadEntry& entry : writer->wadEntries) {
+        const QString path = QString::fromLatin1(entry.name);
+        exact = exact || path == oldPath;
+        children = children || path.startsWith(oldPrefix);
+    }
+    if (!exact && !children)
+        return fail(writer, PEARE_WRITER_ENTRY_NOT_FOUND,
+                    QStringLiteral("The Quake PAK path was not found."), false);
+    if (children && newPath.startsWith(oldPrefix))
+        return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                    QStringLiteral("A Quake PAK directory cannot be moved inside itself."), false);
+
+    QSet<QString> planned;
+    for (const WadEntry& entry : writer->wadEntries) {
+        const QString path = QString::fromLatin1(entry.name);
+        if (path == oldPath || path.startsWith(oldPrefix)) continue;
+        planned.insert(path);
+    }
+    std::vector<QByteArray> renamed;
+    renamed.reserve(writer->wadEntries.size());
+    for (const WadEntry& entry : writer->wadEntries) {
+        const QString path = QString::fromLatin1(entry.name);
+        if (path != oldPath && !path.startsWith(oldPrefix)) continue;
+        const QString mapped = path == oldPath ? newPath : newPath + path.mid(oldPath.size());
+        const QByteArray encoded = mapped.toLatin1();
+        if (encoded.size() > 56 || planned.contains(mapped))
+            return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY,
+                        QStringLiteral("The destination Quake PAK path already exists or is too long."), false);
+        for (const QString& other : planned)
+            if (mapped.startsWith(other + QLatin1Char('/')) ||
+                other.startsWith(mapped + QLatin1Char('/')))
+                return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY,
+                            QStringLiteral("The destination Quake PAK path conflicts with a file or directory."), false);
+        planned.insert(mapped);
+        renamed.push_back(encoded);
+    }
+    size_t renameIndex = 0;
+    for (WadEntry& entry : writer->wadEntries) {
+        const QString path = QString::fromLatin1(entry.name);
+        if (path == oldPath || path.startsWith(oldPrefix))
+            entry.name = renamed[renameIndex++];
+    }
+    writer->names.clear();
+    for (const WadEntry& entry : writer->wadEntries)
+        writer->names.insert(QString::fromLatin1(entry.name));
+    writer->archiveDirty = true;
+    return PEARE_WRITER_OK;
+}
+
+peare_writer_status deleteQuakePakPath(peare_writer_handle_s* writer,
+                                       const char* pathUtf8, int recursive) {
+    QByteArray encoded;
+    if (!quakePakName(pathUtf8, &encoded))
+        return fail(writer, PEARE_WRITER_INVALID_ENTRY_NAME,
+                    QStringLiteral("The Quake PAK path is invalid or unsafe."), false);
+    const QString path = QString::fromLatin1(encoded);
+    const QString prefix = path + QLatin1Char('/');
+    bool exact = false;
+    bool children = false;
+    for (const WadEntry& entry : writer->wadEntries) {
+        const QString candidate = QString::fromLatin1(entry.name);
+        exact = exact || candidate == path;
+        children = children || candidate.startsWith(prefix);
+    }
+    if (!exact && !children)
+        return fail(writer, PEARE_WRITER_ENTRY_NOT_FOUND,
+                    QStringLiteral("The Quake PAK path was not found."), false);
+    if (children && !recursive)
+        return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                    QStringLiteral("The Quake PAK directory is not empty."), false);
+    writer->wadEntries.erase(std::remove_if(writer->wadEntries.begin(), writer->wadEntries.end(),
+        [&](const WadEntry& entry) {
+            const QString candidate = QString::fromLatin1(entry.name);
+            return candidate == path || (recursive && candidate.startsWith(prefix));
+        }), writer->wadEntries.end());
+    writer->names.clear();
+    for (const WadEntry& entry : writer->wadEntries)
+        writer->names.insert(QString::fromLatin1(entry.name));
+    writer->archiveDirty = true;
+    return PEARE_WRITER_OK;
+}
+
+peare_writer_status acceptQuakePakDirectoryInput(peare_writer_handle_s* writer,
+                                                 const char* pathUtf8) {
+    QByteArray path;
+    if (!normalizedEntryName(pathUtf8, true, &path))
+        return fail(writer, PEARE_WRITER_INVALID_ENTRY_NAME,
+                    QStringLiteral("The Quake PAK directory path is invalid or unsafe."), false);
+    while (path.endsWith('/')) path.chop(1);
+    QByteArray checked;
+    if (path.isEmpty() || !quakePakName(path.constData(), &checked) || checked != path)
+        return fail(writer, PEARE_WRITER_INVALID_ENTRY_NAME,
+                    QStringLiteral("The Quake PAK directory path is invalid or too long."), false);
+    const QString directory = QString::fromLatin1(path);
+    for (const WadEntry& entry : writer->wadEntries) {
+        const QString existing = QString::fromLatin1(entry.name);
+        if (existing == directory || directory.startsWith(existing + QLatin1Char('/')))
+            return fail(writer, PEARE_WRITER_DUPLICATE_ENTRY,
+                        QStringLiteral("The Quake PAK directory conflicts with a file."), false);
+    }
+    return PEARE_WRITER_OK;
 }
 
 peare_writer_status replaceWadEntry(peare_writer_handle_s* writer, qint64 index,
@@ -1763,6 +1955,7 @@ peare_writer_status replaceWadEntry(peare_writer_handle_s* writer, qint64 index,
 }
 
 peare_writer_status finishWad(peare_writer_handle_s* writer) {
+    const bool quakePak = writer->wadFormat == WadFormat::QuakePak;
     if (writer->mode == peare_writer_handle_s::Mode::WadUpdate && !writer->archiveDirty)
         return finishNoOpArchiveUpdate(writer);
     if (writer->wadEntries.size() > kMaxZipEntries || !writer->wadStage ||
@@ -1778,22 +1971,25 @@ peare_writer_status finishWad(peare_writer_handle_s* writer) {
     }
     const bool quakeWad = writer->wadFormat == WadFormat::Wad2 ||
                           writer->wadFormat == WadFormat::Wad3;
-    const quint32 recordSize = quakeWad ? kQuakeWadDirectoryEntrySize
+    const quint32 recordSize = quakePak ? 64 : quakeWad ? kQuakeWadDirectoryEntrySize
                                         : kWadDirectoryEntrySize;
     const quint64 directoryOffset64 = 12 + quint64(writer->wadStage->size());
     const quint64 directoryEnd = directoryOffset64 +
                                  quint64(writer->wadEntries.size()) * recordSize;
-    if (directoryEnd > 0xffffffffull)
+    if (directoryEnd > 0xffffffffull ||
+        (quakePak && quint64(writer->wadEntries.size()) * recordSize > 0xffffffffull))
         return fail(writer, PEARE_WRITER_UNSUPPORTED_LIMIT,
                     QStringLiteral("The WAD directory exceeds its 32-bit offset limit."));
     const quint32 directoryOffset = quint32(directoryOffset64);
     QByteArray header;
-    const char* signature = writer->wadFormat == WadFormat::Iwad ? "IWAD" :
+    const char* signature = quakePak ? "PACK" :
+                            writer->wadFormat == WadFormat::Iwad ? "IWAD" :
                             writer->wadFormat == WadFormat::Pwad ? "PWAD" :
                             writer->wadFormat == WadFormat::Wad2 ? "WAD2" : "WAD3";
     header.append(signature, 4);
-    append32(&header, quint32(writer->wadEntries.size()));
-    append32(&header, directoryOffset);
+    append32(&header, quakePak ? directoryOffset : quint32(writer->wadEntries.size()));
+    append32(&header, quakePak
+        ? quint32(quint64(writer->wadEntries.size()) * recordSize) : directoryOffset);
     if (!writeAll(writer->output.get(), header.constData(), header.size()) ||
         !writer->wadStage->seek(0))
         return fail(writer, PEARE_WRITER_IO_ERROR, writer->output->errorString());
@@ -1807,12 +2003,20 @@ peare_writer_status finishWad(peare_writer_handle_s* writer) {
     for (const WadEntry& entry : writer->wadEntries) {
         const quint64 offset = 12 + quint64(entry.dataOffset);
         if (offset > 0xffffffffull || entry.size > 0xffffffffull ||
-            entry.name.size() > (quakeWad ? 16 : 8))
+            (!quakePak && entry.name.size() > (quakeWad ? 16 : 8)) ||
+            (quakePak && entry.name.size() > 56))
             return fail(writer, PEARE_WRITER_UNSUPPORTED_LIMIT,
                         QStringLiteral("A WAD lump exceeds the format limits."));
         QByteArray record;
-        append32(&record, quint32(offset));
-        append32(&record, quint32(entry.size));
+        if (quakePak) {
+            record.append(entry.name);
+            record.append(QByteArray(56 - entry.name.size(), '\0'));
+            append32(&record, quint32(offset));
+            append32(&record, quint32(entry.size));
+        } else {
+            append32(&record, quint32(offset));
+            append32(&record, quint32(entry.size));
+        }
         if (quakeWad) {
             append32(&record, entry.unpackedSize);
             record.append(char(entry.type));
@@ -1820,7 +2024,7 @@ peare_writer_status finishWad(peare_writer_handle_s* writer) {
             record.append("\0\0", 2);
             record.append(entry.name);
             record.append(QByteArray(16 - entry.name.size(), '\0'));
-        } else {
+        } else if (!quakePak) {
             record.append(entry.name);
             record.append(QByteArray(8 - entry.name.size(), '\0'));
         }
@@ -1832,6 +2036,7 @@ peare_writer_status finishWad(peare_writer_handle_s* writer) {
     writer->output.reset();
     writer->wadStage.reset();
     writer->wadEntries.clear();
+    writer->names.clear();
     writer->active = false;
     writer->updateMode = false;
     writer->archiveDirty = false;
@@ -7674,7 +7879,7 @@ peare_writer_status peare_writer_set_password(peare_writer_handle writer,
     return PEARE_WRITER_OK;
 }
 
-size_t peare_writer_create_format_count(void) { return 33; }
+size_t peare_writer_create_format_count(void) { return 35; }
 
 peare_writer_status peare_writer_get_create_format(size_t index,
                                                     peare_writer_format* outFormat) {
@@ -7712,7 +7917,9 @@ peare_writer_status peare_writer_get_create_format(size_t index,
         {"iso", "ISO 9660 image", "iso"},
         {"rar", "RAR archive", "rar"},
         {"7z", "7-Zip archive", "7z"},
-        {"wim", "Windows Imaging Format", "wim"}
+        {"wim", "Windows Imaging Format", "wim"},
+        {"quake-pak", "Quake PAK archive", "pak"},
+        {"narc", "Nintendo DS NARC archive", "narc"}
     };
     if (index >= sizeof(formats) / sizeof(formats[0]))
         return PEARE_WRITER_INVALID_ARGUMENT;
@@ -7749,6 +7956,8 @@ size_t peare_writer_create_variant_count(const char* formatIdUtf8) {
     if (std::strcmp(formatIdUtf8, "cpio") == 0) return 6;
     if (std::strcmp(formatIdUtf8, "ar") == 0) return 2;
     if (std::strcmp(formatIdUtf8, "wad") == 0) return 4;
+    if (std::strcmp(formatIdUtf8, "quake-pak") == 0) return 1;
+    if (std::strcmp(formatIdUtf8, "narc") == 0) return 2;
     if (std::strcmp(formatIdUtf8, "fat") == 0) return 3;
     if (std::strcmp(formatIdUtf8, "floppy") == 0) return 13;
     if (std::strcmp(formatIdUtf8, "raw-disk") == 0) return 2;
@@ -7978,6 +8187,13 @@ peare_writer_status peare_writer_get_create_variant(const char* formatIdUtf8,
         {"wad2", "Quake WAD2"},
         {"wad3", "Half-Life WAD3"}
     };
+    static const peare_writer_variant quakePakVariants[] = {
+        {"standard", "Quake PAK"}
+    };
+    static const peare_writer_variant narcVariants[] = {
+        {"little-endian", "Little-endian beginning"},
+        {"alternate-beginning", "Alternate beginning"}
+    };
     static const peare_writer_variant fatVariants[] = {
         {"fat12", "FAT12 (1.44 MiB)"},
         {"fat16", "FAT16 (32 MiB)"},
@@ -8129,6 +8345,14 @@ peare_writer_status peare_writer_get_create_variant(const char* formatIdUtf8,
         *outVariant = wadVariants[index];
         return PEARE_WRITER_OK;
     }
+    if (std::strcmp(formatIdUtf8, "quake-pak") == 0 && index == 0) {
+        *outVariant = quakePakVariants[index];
+        return PEARE_WRITER_OK;
+    }
+    if (std::strcmp(formatIdUtf8, "narc") == 0 && index < 2) {
+        *outVariant = narcVariants[index];
+        return PEARE_WRITER_OK;
+    }
     if (std::strcmp(formatIdUtf8, "fat") == 0 && index < 3) {
         *outVariant = fatVariants[index];
         return PEARE_WRITER_OK;
@@ -8184,9 +8408,9 @@ peare_writer_status peare_writer_get_create_capabilities(
         if (status != PEARE_WRITER_OK) return status;
         static const char* formats[] = {
             "zip", "tar", "cpio", "ar", "fat", "floppy", "raw-disk", "vhd",
-            "vhdx", "vmdk", "wad", "tar-gzip", "tar-bzip2", "tar-zstd",
+            "vhdx", "vmdk", "wad", "quake-pak", "tar-gzip", "tar-bzip2", "tar-zstd",
             "tar-unix-compress", "tar-xz", "tar-lzma", "deb", "rpm", "xar",
-            "iso", "rar", "7z", "wim"
+            "iso", "rar", "7z", "wim", "narc"
         };
         for (const char* format : formats)
             if (std::strcmp(formatIdUtf8, format) == 0) {
@@ -8954,6 +9178,68 @@ peare_writer_status peare_writer_create_begin_variant(peare_writer_handle writer
             return PEARE_WRITER_OK;
         });
     }
+    if (std::strcmp(formatIdUtf8, "quake-pak") == 0) {
+        if (variant && std::strcmp(variant, "standard") != 0)
+            return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                        QStringLiteral("The requested Quake PAK variant is not supported."), false);
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            if (writer->active)
+                return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                            QStringLiteral("A writer operation is already active."), false);
+            writer->error.clear();
+            writer->errorUtf8.clear();
+            writer->wadEntries.clear();
+            writer->names.clear();
+            writer->wadFormat = WadFormat::QuakePak;
+            writer->wadStage.reset(new (std::nothrow) QTemporaryFile);
+            if (!writer->wadStage || !writer->wadStage->open())
+                return fail(writer, PEARE_WRITER_IO_ERROR,
+                    writer->wadStage ? writer->wadStage->errorString()
+                                     : QStringLiteral("Could not allocate Quake PAK staging."), false);
+            writer->output.reset(new (std::nothrow) QSaveFile(QString::fromUtf8(outputPathUtf8)));
+            if (!writer->output || !writer->output->open(QIODevice::WriteOnly)) {
+                const QString error = writer->output ? writer->output->errorString()
+                    : QStringLiteral("Could not allocate Quake PAK output.");
+                writer->output.reset();
+                writer->wadStage.reset();
+                return fail(writer, PEARE_WRITER_IO_ERROR, error, false);
+            }
+            writer->active = true;
+            writer->updateMode = false;
+            writer->archiveDirty = true;
+            writer->mode = peare_writer_handle_s::Mode::WadCreate;
+            return PEARE_WRITER_OK;
+        });
+    }
+    if (std::strcmp(formatIdUtf8, "narc") == 0) {
+        if (variant && std::strcmp(variant, "little-endian") != 0 &&
+            std::strcmp(variant, "alternate-beginning") != 0)
+            return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                        QStringLiteral("The requested NARC variant is not supported."), false);
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            if (writer->active)
+                return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                            QStringLiteral("A writer operation is already active."), false);
+            writer->error.clear();
+            writer->errorUtf8.clear();
+            writer->narcArchive.reset(new (std::nothrow) peare::writer::NarcArchiveWriter);
+            if (!writer->narcArchive)
+                return fail(writer, PEARE_WRITER_ALLOCATION_FAILED,
+                            QStringLiteral("Could not allocate the NARC writer."), false);
+            QString error;
+            if (!writer->narcArchive->beginCreate(QString::fromUtf8(outputPathUtf8),
+                    variant && std::strcmp(variant, "alternate-beginning") == 0,
+                                                   &error)) {
+                writer->narcArchive.reset();
+                return fail(writer, PEARE_WRITER_IO_ERROR, error, false);
+            }
+            writer->active = true;
+            writer->updateMode = false;
+            writer->archiveDirty = true;
+            writer->mode = peare_writer_handle_s::Mode::NarcCreate;
+            return PEARE_WRITER_OK;
+        });
+    }
     if (std::strcmp(formatIdUtf8, "fat") == 0) {
         if (!variant)
             return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
@@ -9200,6 +9486,8 @@ peare_writer_status peare_writer_finish(peare_writer_handle writer);
 int peare_writer_can_add_files(const char* containerPathUtf8) {
     if (!containerPathUtf8 || !*containerPathUtf8) return 0;
     try {
+        if (peare::writer::NarcArchiveWriter::canUpdate(
+                QString::fromUtf8(containerPathUtf8))) return 1;
         if (peare::writer::SevenZipArchiveWriter::canUpdate(
                 QString::fromUtf8(containerPathUtf8))) return 1;
         if (peare::writer::WimImageWriter::canUpdate(
@@ -9391,6 +9679,14 @@ peare_writer_status peare_writer_get_update_capabilities(
     *outCapabilities = PEARE_WRITER_CAP_CREATE_FILE |
                        PEARE_WRITER_CAP_CREATE_EMPTY_FILE;
     try {
+        if (peare::writer::NarcArchiveWriter::canUpdate(
+                QString::fromUtf8(containerPathUtf8))) {
+            *outCapabilities |= PEARE_WRITER_CAP_CREATE_DIRECTORY |
+                                PEARE_WRITER_CAP_UPDATE_FILE |
+                                PEARE_WRITER_CAP_RENAME_ENTRY |
+                                PEARE_WRITER_CAP_DELETE_ENTRY;
+            return PEARE_WRITER_OK;
+        }
         peare_writer_handle_s probe;
         QFile input(QString::fromUtf8(containerPathUtf8));
         if (!input.open(QIODevice::ReadOnly)) return PEARE_WRITER_OK;
@@ -9603,6 +9899,24 @@ peare_writer_status peare_writer_add_files_begin(peare_writer_handle writer,
             writer->archiveDirty = true;
             writer->updatePath = QString::fromUtf8(containerPathUtf8);
             writer->mode = peare_writer_handle_s::Mode::WimUpdate;
+            return PEARE_WRITER_OK;
+        }
+        if (peare::writer::NarcArchiveWriter::canUpdate(
+                QString::fromUtf8(containerPathUtf8))) {
+            writer->narcArchive.reset(new (std::nothrow) peare::writer::NarcArchiveWriter);
+            if (!writer->narcArchive)
+                return fail(writer, PEARE_WRITER_ALLOCATION_FAILED,
+                            QStringLiteral("Could not allocate the NARC update backend."), false);
+            QString error;
+            if (!writer->narcArchive->beginUpdate(QString::fromUtf8(containerPathUtf8), &error)) {
+                writer->narcArchive.reset();
+                return fail(writer, PEARE_WRITER_IO_ERROR, error, false);
+            }
+            writer->active = true;
+            writer->updateMode = true;
+            writer->archiveDirty = false;
+            writer->updatePath = QString::fromUtf8(containerPathUtf8);
+            writer->mode = peare_writer_handle_s::Mode::NarcUpdate;
             return PEARE_WRITER_OK;
         }
         const size_t diskTargetCount = peare_writer_add_target_count(containerPathUtf8);
@@ -9977,6 +10291,7 @@ peare_writer_status peare_writer_add_files_begin(peare_writer_handle writer,
         if (mode == peare_writer_handle_s::Mode::ArUpdate && writer->arStage &&
             !writer->arStage->seek(writer->arStage->size()))
             return fail(writer, PEARE_WRITER_IO_ERROR, writer->arStage->errorString());
+        physicalInput.close();
         return PEARE_WRITER_OK;
     });
 }
@@ -10046,6 +10361,20 @@ peare_writer_status peare_writer_add_file(peare_writer_handle writer,
     if (!writer->active)
         return fail(writer, PEARE_WRITER_NOT_ACTIVE,
                     QStringLiteral("No container write is active."), false);
+    if (writer->mode == peare_writer_handle_s::Mode::NarcCreate ||
+        writer->mode == peare_writer_handle_s::Mode::NarcUpdate)
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            if (!sourcePathUtf8 || !*sourcePathUtf8 || !entryNameUtf8 || !*entryNameUtf8)
+                return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
+                            QStringLiteral("A source file and NARC path are required."));
+            QString error;
+            if (!writer->narcArchive->addFile(QString::fromUtf8(sourcePathUtf8),
+                                               QByteArray(entryNameUtf8), &error))
+                return fail(writer, error.contains(QStringLiteral("exists"))
+                    ? PEARE_WRITER_DUPLICATE_ENTRY : PEARE_WRITER_IO_ERROR, error);
+            writer->archiveDirty = true;
+            return PEARE_WRITER_OK;
+        });
     if (writer->mode == peare_writer_handle_s::Mode::WimCreate ||
         writer->mode == peare_writer_handle_s::Mode::WimUpdate)
         return cBoundary(writer, [&]() -> peare_writer_status {
@@ -10452,6 +10781,22 @@ peare_writer_status peare_writer_create_directory(peare_writer_handle writer,
     if (!entryNameUtf8 || !*entryNameUtf8)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("An entry name is required."));
+    if (writer->mode == peare_writer_handle_s::Mode::NarcCreate ||
+        writer->mode == peare_writer_handle_s::Mode::NarcUpdate)
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            QString error;
+            if (!writer->narcArchive->addDirectory(QByteArray(entryNameUtf8), &error))
+                return fail(writer, error.contains(QStringLiteral("exists"))
+                    ? PEARE_WRITER_DUPLICATE_ENTRY : PEARE_WRITER_INVALID_ENTRY_NAME, error);
+            writer->archiveDirty = true;
+            return PEARE_WRITER_OK;
+        });
+    if ((writer->mode == peare_writer_handle_s::Mode::WadCreate ||
+         writer->mode == peare_writer_handle_s::Mode::WadUpdate) &&
+        writer->wadFormat == WadFormat::QuakePak)
+        return cBoundary(writer, [&] {
+            return acceptQuakePakDirectoryInput(writer, entryNameUtf8);
+        });
     if (writer->mode == peare_writer_handle_s::Mode::WimCreate ||
         writer->mode == peare_writer_handle_s::Mode::WimUpdate)
         return cBoundary(writer, [&]() -> peare_writer_status {
@@ -10595,6 +10940,17 @@ peare_writer_status peare_writer_replace_file(peare_writer_handle writer,
     if (!sourcePathUtf8 || !*sourcePathUtf8 || !entryNameUtf8 || !*entryNameUtf8)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("A source path and entry name are required."));
+    if (writer->mode == peare_writer_handle_s::Mode::NarcCreate ||
+        writer->mode == peare_writer_handle_s::Mode::NarcUpdate)
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            QString error;
+            if (!writer->narcArchive->replaceFile(QString::fromUtf8(sourcePathUtf8),
+                                                   QByteArray(entryNameUtf8), &error))
+                return fail(writer, error.contains(QStringLiteral("not found"))
+                    ? PEARE_WRITER_ENTRY_NOT_FOUND : PEARE_WRITER_IO_ERROR, error);
+            writer->archiveDirty = true;
+            return PEARE_WRITER_OK;
+        });
     if (writer->mode == peare_writer_handle_s::Mode::WimCreate ||
         writer->mode == peare_writer_handle_s::Mode::WimUpdate)
         return cBoundary(writer, [&]() -> peare_writer_status {
@@ -10942,6 +11298,17 @@ peare_writer_status peare_writer_rename_entry(peare_writer_handle writer,
     if (!entryNameUtf8 || !*entryNameUtf8 || !newEntryNameUtf8 || !*newEntryNameUtf8)
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("Source and destination entry names are required."));
+    if (writer->mode == peare_writer_handle_s::Mode::NarcCreate ||
+        writer->mode == peare_writer_handle_s::Mode::NarcUpdate)
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            QString error;
+            if (!writer->narcArchive->renameEntry(QByteArray(entryNameUtf8),
+                    QByteArray(newEntryNameUtf8), &error))
+                return fail(writer, error.contains(QStringLiteral("not found"))
+                    ? PEARE_WRITER_ENTRY_NOT_FOUND : PEARE_WRITER_INVALID_ARGUMENT, error);
+            writer->archiveDirty = true;
+            return PEARE_WRITER_OK;
+        });
     if (writer->mode == peare_writer_handle_s::Mode::WimCreate ||
         writer->mode == peare_writer_handle_s::Mode::WimUpdate)
         return cBoundary(writer, [&]() -> peare_writer_status {
@@ -11137,6 +11504,10 @@ peare_writer_status peare_writer_rename_entry(peare_writer_handle writer,
             return PEARE_WRITER_OK;
         });
     if (writer->mode == peare_writer_handle_s::Mode::WadUpdate) {
+        if (writer->wadFormat == WadFormat::QuakePak)
+            return cBoundary(writer, [&] {
+                return renameQuakePakPath(writer, entryNameUtf8, newEntryNameUtf8);
+            });
         const qint64 index = findWadEntry(writer, entryNameUtf8);
         if (index < 0)
             return fail(writer, index == -2 ? PEARE_WRITER_INVALID_ARGUMENT
@@ -11401,6 +11772,11 @@ peare_writer_status peare_writer_rename_entry_by_id(peare_writer_handle writer,
         if (entryId < 0 || quint64(entryId) >= writer->wadEntries.size())
             return fail(writer, PEARE_WRITER_ENTRY_NOT_FOUND,
                         QStringLiteral("The WAD lump ID was not found."), false);
+        if (writer->wadFormat == WadFormat::QuakePak)
+            return cBoundary(writer, [&] {
+                const QByteArray oldName = writer->wadEntries[size_t(entryId)].name;
+                return renameQuakePakPath(writer, oldName.constData(), newEntryNameUtf8);
+            });
         QByteArray name;
         const bool quakeWad = writer->wadFormat == WadFormat::Wad2 ||
                               writer->wadFormat == WadFormat::Wad3;
@@ -11427,6 +11803,17 @@ peare_writer_status peare_writer_delete_entry(peare_writer_handle writer,
     if (!entryNameUtf8 || !*entryNameUtf8 || (recursive != 0 && recursive != 1))
         return fail(writer, PEARE_WRITER_INVALID_ARGUMENT,
                     QStringLiteral("A valid entry name and recursive flag are required."));
+    if (writer->mode == peare_writer_handle_s::Mode::NarcCreate ||
+        writer->mode == peare_writer_handle_s::Mode::NarcUpdate)
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            QString error;
+            if (!writer->narcArchive->deleteEntry(QByteArray(entryNameUtf8), recursive != 0,
+                                                   &error))
+                return fail(writer, error.contains(QStringLiteral("not found"))
+                    ? PEARE_WRITER_ENTRY_NOT_FOUND : PEARE_WRITER_INVALID_ARGUMENT, error);
+            writer->archiveDirty = true;
+            return PEARE_WRITER_OK;
+        });
     if (writer->mode == peare_writer_handle_s::Mode::WimCreate ||
         writer->mode == peare_writer_handle_s::Mode::WimUpdate)
         return cBoundary(writer, [&]() -> peare_writer_status {
@@ -11553,6 +11940,10 @@ peare_writer_status peare_writer_delete_entry(peare_writer_handle writer,
             return PEARE_WRITER_OK;
         });
     if (writer->mode == peare_writer_handle_s::Mode::WadUpdate) {
+        if (writer->wadFormat == WadFormat::QuakePak)
+            return cBoundary(writer, [&] {
+                return deleteQuakePakPath(writer, entryNameUtf8, recursive);
+            });
         const qint64 index = findWadEntry(writer, entryNameUtf8);
         if (index < 0)
             return fail(writer, index == -2 ? PEARE_WRITER_INVALID_ARGUMENT
@@ -11719,11 +12110,20 @@ peare_writer_status peare_writer_delete_entry_by_id(peare_writer_handle writer,
                                                      const char* entryNameUtf8,
                                                      int recursive, int64_t entryId) {
     if (writer && writer->active && writer->mode == peare_writer_handle_s::Mode::WadUpdate) {
+        if (writer->wadFormat == WadFormat::QuakePak)
+            return cBoundary(writer, [&] {
+                return deleteQuakePakPath(writer, entryNameUtf8, recursive);
+            });
         if ((recursive != 0 && recursive != 1) || entryId < 0 ||
             quint64(entryId) >= writer->wadEntries.size())
             return fail(writer, PEARE_WRITER_ENTRY_NOT_FOUND,
                         QStringLiteral("The WAD lump ID was not found."), false);
         writer->wadEntries.erase(writer->wadEntries.begin() + entryId);
+        if (writer->wadFormat == WadFormat::QuakePak) {
+            writer->names.clear();
+            for (const WadEntry& entry : writer->wadEntries)
+                writer->names.insert(QString::fromLatin1(entry.name));
+        }
         writer->archiveDirty = true;
         return PEARE_WRITER_OK;
     }
@@ -11743,6 +12143,7 @@ peare_writer_status peare_writer_update_finish(peare_writer_handle writer) {
         writer->mode != peare_writer_handle_s::Mode::IsoUpdate &&
         writer->mode != peare_writer_handle_s::Mode::SevenZipUpdate &&
         writer->mode != peare_writer_handle_s::Mode::WimUpdate &&
+        writer->mode != peare_writer_handle_s::Mode::NarcUpdate &&
         writer->mode != peare_writer_handle_s::Mode::DiskUpdate)
         return fail(writer, PEARE_WRITER_NOT_ACTIVE,
                     QStringLiteral("No container update is active."), false);
@@ -11793,6 +12194,22 @@ peare_writer_status peare_writer_finish(peare_writer_handle writer) {
             writer->wimImage.reset();
             writer->active = false;
             writer->updateMode = false;
+            writer->mode = peare_writer_handle_s::Mode::None;
+            writer->error.clear();
+            writer->errorUtf8.clear();
+            return PEARE_WRITER_OK;
+        });
+    if (writer->mode == peare_writer_handle_s::Mode::NarcCreate ||
+        writer->mode == peare_writer_handle_s::Mode::NarcUpdate)
+        return cBoundary(writer, [&]() -> peare_writer_status {
+            QString error;
+            if (!writer->narcArchive || !writer->narcArchive->finish(&error))
+                return fail(writer, PEARE_WRITER_IO_ERROR, error);
+            writer->narcArchive.reset();
+            writer->active = false;
+            writer->updateMode = false;
+            writer->archiveDirty = false;
+            writer->updatePath.clear();
             writer->mode = peare_writer_handle_s::Mode::None;
             writer->error.clear();
             writer->errorUtf8.clear();
@@ -12730,6 +13147,10 @@ void peare_writer_abort(peare_writer_handle writer) {
     if (writer->wimImage) {
         writer->wimImage->abort();
         writer->wimImage.reset();
+    }
+    if (writer->narcArchive) {
+        writer->narcArchive->abort();
+        writer->narcArchive.reset();
     }
     if (writer->output) {
         writer->output->cancelWriting();

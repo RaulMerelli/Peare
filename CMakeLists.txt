@@ -595,6 +595,16 @@ add_library(PeareOpener SHARED
     src/opener/modules/MsiModule.cpp
     src/opener/modules/ResourceForkModule.h
     src/opener/modules/ResourceForkModule.cpp
+    src/opener/modules/AppleForkModule.h
+    src/opener/modules/AppleForkModule.cpp
+    src/opener/modules/MacBinaryModule.h
+    src/opener/modules/MacBinaryModule.cpp
+    src/opener/modules/BinHexModule.h
+    src/opener/modules/BinHexModule.cpp
+    src/opener/modules/QuakePakModule.h
+    src/opener/modules/QuakePakModule.cpp
+    src/opener/modules/NarcModule.h
+    src/opener/modules/NarcModule.cpp
     src/opener/modules/MsgModule.h
     src/opener/modules/MsgModule.cpp
     src/opener/modules/VhdxModule.h
@@ -903,6 +913,8 @@ add_library(PeareWriter SHARED
     src/writer/formats/SevenZipArchiveWriter.cpp
     src/writer/formats/WimImageWriter.h
     src/writer/formats/WimImageWriter.cpp
+    src/writer/formats/NarcArchiveWriter.h
+    src/writer/formats/NarcArchiveWriter.cpp
     src/opener/fs/XpressDecoder.cpp
     src/opener/compression/peare/LzxDecoder.cpp
     src/common/rar/Rar5Crypto.h
@@ -1115,7 +1127,7 @@ target_include_directories(PeareWriter
         ${CMAKE_CURRENT_SOURCE_DIR}/src/opener/compression/third_party/wavpack/include
         ${CMAKE_CURRENT_SOURCE_DIR}/src/opener/compression/third_party/wavpack/src
 )
-target_link_libraries(PeareWriter PRIVATE ${PEARE_QT_CORE})
+target_link_libraries(PeareWriter PRIVATE ${PEARE_QT_CORE} ${PEARE_QT_CORE5COMPAT})
 set_target_properties(PeareWriter PROPERTIES
     C_STANDARD 11
     C_STANDARD_REQUIRED ON

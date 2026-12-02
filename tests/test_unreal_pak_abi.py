@@ -190,7 +190,11 @@ def test_unreal_pak_opens_when_nested_in_zip(peare_lib, tmp_path):
     with peare_lib.open_file(str(wrapper)) as opener:
         rows = opener.normalized_tree(max_depth=3)
         files = {row["path"]: (row["size"], row["sha256"]) for row in rows if row["sha256"]}
+        rows_by_path = {row["path"]: row for row in rows}
         assert len(files) == len(UE58_V12_EXPECTED)
+        for name in ("TestSimpleCurveTable.uexp", "testrCurveTable.uexp"):
+            entry = rows_by_path[f"nested/game.pak/{name}"]
+            assert not entry["is_container"]
         assert files["nested/game.pak/DT_ParserWeapon.uasset"] == UE58_V12_EXPECTED[
             "DT_ParserWeapon.uasset"
         ]

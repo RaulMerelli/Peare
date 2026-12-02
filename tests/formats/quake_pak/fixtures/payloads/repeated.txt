@@ -1,0 +1,1 @@
+Quake PAK reader test payload with a repeated run: AAAAAAAAAAAAAAAAAAAAAAAA

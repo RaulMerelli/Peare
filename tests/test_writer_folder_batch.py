@@ -20,7 +20,7 @@ from test_writer_empty_creation import EMPTY_FORMATS, decoded_tar_payload, check
 from test_gui_creation import run_creation, ROOT
 from test_gui_selection import run_selection
 
-FOLDER_FORMATS = [value for value in EMPTY_FORMATS if value not in {"ar", "wad"}]
+FOLDER_FORMATS = [value for value in EMPTY_FORMATS if value not in {"ar", "wad", "quake-pak"}]
 PROGRESS = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_int, C.c_char_p, C.c_size_t, C.c_size_t)
 
 def source_tree(tmp_path, name="ROOT"):

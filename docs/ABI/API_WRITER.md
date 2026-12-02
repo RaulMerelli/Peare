@@ -66,8 +66,8 @@ peare_writer_status peare_writer_finish(peare_writer_handle writer);
 ```
 
 The create backends include ZIP, GZIP, BZIP2, XZ, Zstandard, TAR, CPIO, ar,
-WAD, UUencode, Intel HEX, standalone FAT, floppy images, disk images, Debian
-packages, RPM packages, and XAR archives. They also include Unix compress,
+WAD, Quake PAK, Nintendo DS NARC, UUencode, Intel HEX, standalone FAT, floppy images, disk images,
+Debian packages, RPM packages, and XAR archives. They also include Unix compress,
 LZMA-alone, Lzip, ISO 9660 Joliet and Level 1, TAR.GZ, TAR.BZ2, TAR.ZST, TAR.Z,
 TAR.XZ, and TAR.LZMA.
 The CPIO backend supports `newc`, CRC, `odc`, afio large ASCII, and binary
@@ -81,6 +81,20 @@ for replacements. These are flat lump collections, so directory creation is
 not applicable; file addition, empty lumps, replacement, rename, and deletion
 are supported. WAD3 creation writes raw, untyped lumps; it does not encode or
 validate GoldSrc miptex, palette, font, or decal payloads.
+
+Quake PAK creation uses the `standard` variant and writes the `PACK` signature
+with 64-byte directory records. It supports empty and populated creation,
+directory-input creation, file addition, empty files, replacement, rename, and
+deletion. Directory paths are implicit: creating an empty directory is not
+applicable, while recursive input and directory-prefix rename or deletion
+operate on their contained files. Empty source directories cannot be retained.
+Paths must be safe printable ASCII and fit the 56-byte name field.
+
+Nintendo DS NARC creation supports both the standard and alternate header
+beginning. Names must round-trip through Shift-JIS. The Writer supports create,
+add file, add empty file, add directory, replace, rename, and delete, including
+recursive directory deletion. Updates rebuild the FNT and may change numeric
+file IDs; applications that store file IDs externally must be checked after edits.
 
 Format descriptors and their strings remain valid for the process lifetime.
 The creation-capability query accepts a format and optional variant ID.
