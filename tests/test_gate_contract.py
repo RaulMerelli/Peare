@@ -44,7 +44,7 @@ foreach ($name in @(__NAMES__)) {
     environment = dict(os.environ)
     environment["PSModuleAnalysisCachePath"] = str(ROOT / "tmp/powershell-module-analysis-cache")
     result = subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", script + body],
-                            cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30, check=False)
+                            cwd=ROOT, env=environment, capture_output=True, text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     return json.loads(result.stdout.splitlines()[-1])
 

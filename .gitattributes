@@ -4,3 +4,7 @@ tests/formats/unreal-pak/fixtures/*.pak binary
 tests/formats/unreal-pak/fixtures/encrypted/*.pak binary
 tests/formats/7z/fixtures/README.md eol=lf
 tests/formats/tar/fixtures/README.md eol=lf
+tests/formats/apple_single/fixtures/*.txt -text
+tests/formats/binhex/fixtures/*.txt -text
+tests/formats/narc/fixtures/payloads/*.txt -text
+tests/formats/quake_pak/fixtures/payloads/*.txt -text
