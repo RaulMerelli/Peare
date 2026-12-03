@@ -448,7 +448,8 @@ def test_preloaded_local_details_publication(peare_gui_path, tmp_path, action):
     source = tmp_path / "source"
     child = source / "folder"
     child.mkdir(parents=True)
-    for index in range(1024):
+    entry_count = 8192
+    for index in range(entry_count):
         (child / f"entry-{index:04}.txt").write_text("unchanged payload\n", encoding="ascii")
     destination = tmp_path / "destination"
     destination.mkdir()
@@ -462,12 +463,12 @@ def test_preloaded_local_details_publication(peare_gui_path, tmp_path, action):
     assert report["stable_after_workers"]
     if action == "cancel":
         assert report["summary"].startswith("Stopped") and "items shown" in report["summary"]
-        assert 0 < report["details_count"] < 1024
-        assert report["recovered_details_count"] == 1024 and not report["recovered_error"]
+        assert 0 < report["details_count"] < entry_count
+        assert report["recovered_details_count"] == entry_count and not report["recovered_error"]
     elif action == "switch":
         assert report["switched"] and report["names"] == ["latest.txt"] and report["details_count"] == 1
     else:
-        assert report["details_count"] == 1024 and not report["summary_error"]
+        assert report["details_count"] == entry_count and not report["summary_error"]
 
 
 @pytest.fixture(scope="module")

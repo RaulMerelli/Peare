@@ -1,0 +1,12 @@
+{
+  "container_format": "XXE",
+  "tree": [
+    {
+      "path": "payload.txt",
+      "size": 1155,
+      "is_container": false,
+      "format": "XXE",
+      "sha256": "a4adce0451504433597c9a3ea3e0259f4ff0f978f084ce7fa17f89527f88e294"
+    }
+  ]
+}

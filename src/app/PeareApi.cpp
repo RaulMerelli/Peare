@@ -151,6 +151,10 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_BINHEX: return QStringLiteral("BinHex 4.0");
     case PEARE_CONTAINER_QUAKE_PAK: return QStringLiteral("Quake PAK");
     case PEARE_CONTAINER_NARC: return QStringLiteral("NARC");
+    case PEARE_CONTAINER_XXE: return QStringLiteral("XXencode");
+    case PEARE_CONTAINER_YENC: return QStringLiteral("yEnc");
+    case PEARE_CONTAINER_MOTOROLA_SREC: return QStringLiteral("Motorola S-Record");
+    case PEARE_CONTAINER_TI_TXT: return QStringLiteral("TI-TXT");
     case PEARE_CONTAINER_WPI: return QStringLiteral("OS/2 WarpIN");
     case PEARE_CONTAINER_BZIP2: return QStringLiteral("BZIP2");
     case PEARE_CONTAINER_AR: return QStringLiteral("ar");
@@ -158,6 +162,8 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_UNIX_COMPRESS: return QStringLiteral("compress (.Z)");
       case PEARE_CONTAINER_LZIP: return QStringLiteral("Lzip");
     case PEARE_CONTAINER_ZSTD: return QStringLiteral("Zstandard");
+    case PEARE_CONTAINER_BROTLI: return QStringLiteral("Brotli");
+    case PEARE_CONTAINER_LZ4: return QStringLiteral("LZ4");
     case PEARE_CONTAINER_ARJ: return QStringLiteral("ARJ");
     case PEARE_CONTAINER_XAR: return QStringLiteral("XAR");
     case PEARE_CONTAINER_LZMA: return QStringLiteral("LZMA");

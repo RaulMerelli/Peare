@@ -4,6 +4,10 @@ tests/formats/unreal-pak/fixtures/*.pak binary
 tests/formats/unreal-pak/fixtures/encrypted/*.pak binary
 tests/formats/7z/fixtures/README.md eol=lf
 tests/formats/tar/fixtures/README.md eol=lf
+docs/formats/LZ4_STREAM.md eol=lf
+tests/formats/lz4/fixtures/README.md eol=lf
+tests/formats/quoted_printable/fixtures/*.qp binary
+tests/formats/yenc/fixtures/*.yenc binary
 tests/formats/apple_single/fixtures/*.txt -text
 tests/formats/binhex/fixtures/*.txt -text
 tests/formats/narc/fixtures/payloads/*.txt -text

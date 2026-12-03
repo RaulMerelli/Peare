@@ -1,0 +1,12 @@
+{
+  "container_format": "LZ4",
+  "tree": [
+    {
+      "path": "uncompressed-block",
+      "size": 22168,
+      "is_container": false,
+      "format": "LZ4",
+      "sha256": "dbbc856ea9ad71b977c9a089d62898defd493a950502be888216d7fae16f7125"
+    }
+  ]
+}

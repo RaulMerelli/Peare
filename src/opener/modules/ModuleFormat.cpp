@@ -18,7 +18,18 @@
 #include "QuakePakModule.h"
 #include "NarcModule.h"
 #include "UuencodeModule.h"
+#include "YencModule.h"
+#include "XxencodeModule.h"
 #include "IhexModule.h"
+#include "SrecModule.h"
+#include "TiTxtModule.h"
+#include "TekHexModule.h"
+#include "Ascii85Module.h"
+#include "AsciiHexModule.h"
+#include "Base64Module.h"
+#include "Base32Module.h"
+#include "Base16Module.h"
+#include "QuotedPrintableModule.h"
 #include "LhaModule.h"
 #include "UnrealPakModule.h"
 #include "../fs/QFileByteStore.h"
@@ -195,6 +206,14 @@ bool hasZstdHeader(const QByteArray& data)
         return true;
     return (bytes[0] & 0xF0u) == 0x50u && bytes[1] == 0x2A &&
         bytes[2] == 0x4D && bytes[3] == 0x18;
+}
+
+bool hasLz4Header(const QByteArray& data)
+{
+    if (data.size() < 4) return false;
+    const quint32 magic = readLe32(data, 0);
+    return magic == 0x184D2204u || magic == 0x184C2102u ||
+           (magic & 0xFFFFFFF0u) == 0x184D2A50u;
 }
 
 bool hasCramFsHeader(const QByteArray& data)
@@ -999,6 +1018,11 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (hasZstdHeader(zstdHead))
         return {ModuleFormat::ZSTD, 0, QStringLiteral("Zstandard compressed stream"), {}};
 
+    const QByteArray lz4Head = file.read(4);
+    file.seek(0);
+    if (hasLz4Header(lz4Head))
+        return {ModuleFormat::LZ4, 0, QStringLiteral("LZ4 compressed stream"), {}};
+
     const QByteArray gzipHead = file.read(3);
     file.seek(0);
     if (gzipHead.size() == 3 && uchar(gzipHead.at(0)) == 0x1F &&
@@ -1051,12 +1075,32 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     }
 
     file.seek(0);
-    if (UuencodeModule::hasHeader(file.read(64 * 1024)))
+    const QByteArray textEncodedHeader = file.read(64 * 1024);
+    if (XxencodeModule::hasHeader(textEncodedHeader) ||
+        ((QFileInfo(filePath).suffix().compare(QStringLiteral("xxe"), Qt::CaseInsensitive) == 0 ||
+          QFileInfo(filePath).suffix().compare(QStringLiteral("xx"), Qt::CaseInsensitive) == 0) &&
+         XxencodeModule::hasHeader(textEncodedHeader, false)))
+        return {ModuleFormat::XXE, 0, QStringLiteral("XXencoded file"), {}};
+    if (UuencodeModule::hasHeader(textEncodedHeader))
         return {ModuleFormat::UUE, 0, QStringLiteral("UUencoded file"), {}};
+    if (Ascii85Module::hasHeader(textEncodedHeader))
+        return {ModuleFormat::ASCII85, 0, QStringLiteral("Adobe ASCII85 encoded data"), {}};
+    if (YencModule::hasHeader(textEncodedHeader))
+        return {ModuleFormat::YENC, 0, QStringLiteral("yEnc encoded data"), {}};
 
     file.seek(0);
     if (IhexModule::hasHeader(file.read(64 * 1024)))
         return {ModuleFormat::INTEL_HEX, 0, QStringLiteral("Intel HEX firmware"), {}};
+    file.seek(0);
+    if (SrecModule::hasHeader(file.read(64 * 1024)))
+        return {ModuleFormat::MOTOROLA_SREC, 0, QStringLiteral("Motorola S-Record firmware"), {}};
+    file.seek(0);
+    if (TiTxtModule::hasHeader(file.read(64 * 1024)))
+        return {ModuleFormat::TI_TXT, 0, QStringLiteral("TI-TXT firmware"), {}};
+    file.seek(0);
+    if (TekHexModule::hasHeader(file.read(64 * 1024)))
+        return {ModuleFormat::TEKTRONIX_HEX, 0,
+                QStringLiteral("Tektronix Extended HEX firmware"), {}};
 
     file.seek(0);
     if (LhaModule::hasHeader(file.read(256 * 1024 + 512)))
@@ -1799,6 +1843,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (direct.format != ModuleFormat::Unknown) return direct;
 
     if (readLe16(data, 0) != 0x5A4D) {
+        if (QFileInfo(filePath).suffix().compare(QStringLiteral("br"), Qt::CaseInsensitive) == 0)
+            return {ModuleFormat::BROTLI, 0, QStringLiteral("Brotli compressed stream"), {}};
         return {ModuleFormat::Unknown, 0, {}, QStringLiteral("Firma MZ, NE, LE, LX, XBEH, XEX1 o XEX2 assente")};
     }
 
@@ -1923,6 +1969,9 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
     if (hasZstdHeader(data))
         return {ModuleFormat::ZSTD, 0, QStringLiteral("Zstandard compressed stream"), {}};
 
+    if (hasLz4Header(data))
+        return {ModuleFormat::LZ4, 0, QStringLiteral("LZ4 compressed stream"), {}};
+
     if (AppleForkModule::hasHeader(data))
         return {ModuleFormat::APPLE_SINGLE, 0, QStringLiteral("AppleSingle file"), {}};
     if (AppleForkModule::hasDoubleHeader(data))
@@ -1957,11 +2006,25 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
     if (data.size() >= 3 && uchar(data.at(0)) == 0x1f && uchar(data.at(1)) == 0x9d)
         return {ModuleFormat::UNIX_COMPRESS, 0, QStringLiteral("Unix compress (.Z) stream"), {}};
 
+    if (XxencodeModule::hasHeader(data))
+        return {ModuleFormat::XXE, 0, QStringLiteral("XXencoded file"), {}};
+
     if (UuencodeModule::hasHeader(data))
         return {ModuleFormat::UUE, 0, QStringLiteral("UUencoded file"), {}};
+    if (Ascii85Module::hasHeader(data))
+        return {ModuleFormat::ASCII85, 0, QStringLiteral("Adobe ASCII85 encoded data"), {}};
+    if (YencModule::hasHeader(data))
+        return {ModuleFormat::YENC, 0, QStringLiteral("yEnc encoded data"), {}};
 
     if (IhexModule::hasHeader(data))
         return {ModuleFormat::INTEL_HEX, 0, QStringLiteral("Intel HEX firmware"), {}};
+    if (SrecModule::hasHeader(data))
+        return {ModuleFormat::MOTOROLA_SREC, 0, QStringLiteral("Motorola S-Record firmware"), {}};
+    if (TiTxtModule::hasHeader(data))
+        return {ModuleFormat::TI_TXT, 0, QStringLiteral("TI-TXT firmware"), {}};
+    if (TekHexModule::hasHeader(data))
+        return {ModuleFormat::TEKTRONIX_HEX, 0,
+                QStringLiteral("Tektronix Extended HEX firmware"), {}};
 
     if (LhaModule::hasHeader(data))
         return {ModuleFormat::LHA, 0, QStringLiteral("LHA / LZH archive"), {}};
@@ -2349,11 +2412,25 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
     if (data.size() >= 3 && uchar(data.at(0)) == 0x1f && uchar(data.at(1)) == 0x9d)
         return {ModuleFormat::UNIX_COMPRESS, 0, QStringLiteral("Unix compress (.Z) stream"), {}};
 
+    if (XxencodeModule::hasHeader(data))
+        return {ModuleFormat::XXE, 0, QStringLiteral("XXencoded file"), {}};
+
     if (UuencodeModule::hasHeader(data))
         return {ModuleFormat::UUE, 0, QStringLiteral("UUencoded file"), {}};
+    if (Ascii85Module::hasHeader(data))
+        return {ModuleFormat::ASCII85, 0, QStringLiteral("Adobe ASCII85 encoded data"), {}};
+    if (YencModule::hasHeader(data))
+        return {ModuleFormat::YENC, 0, QStringLiteral("yEnc encoded data"), {}};
 
     if (IhexModule::hasHeader(data))
         return {ModuleFormat::INTEL_HEX, 0, QStringLiteral("Intel HEX firmware"), {}};
+    if (SrecModule::hasHeader(data))
+        return {ModuleFormat::MOTOROLA_SREC, 0, QStringLiteral("Motorola S-Record firmware"), {}};
+    if (TiTxtModule::hasHeader(data))
+        return {ModuleFormat::TI_TXT, 0, QStringLiteral("TI-TXT firmware"), {}};
+    if (TekHexModule::hasHeader(data))
+        return {ModuleFormat::TEKTRONIX_HEX, 0,
+                QStringLiteral("Tektronix Extended HEX firmware"), {}};
 
     if (LhaModule::hasHeader(data))
         return {ModuleFormat::LHA, 0, QStringLiteral("LHA / LZH archive"), {}};
@@ -2525,6 +2602,19 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");
     case ModuleFormat::LZIP: return QStringLiteral("LZIP");
     case ModuleFormat::ZSTD: return QStringLiteral("ZSTD");
+    case ModuleFormat::BROTLI: return QStringLiteral("Brotli");
+    case ModuleFormat::LZ4: return QStringLiteral("LZ4");
+    case ModuleFormat::XXE: return QStringLiteral("XXE");
+    case ModuleFormat::YENC: return QStringLiteral("yEnc");
+    case ModuleFormat::MOTOROLA_SREC: return QStringLiteral("SREC");
+    case ModuleFormat::TI_TXT: return QStringLiteral("TI_TXT");
+    case ModuleFormat::TEKTRONIX_HEX: return QStringLiteral("TEKTRONIX_HEX");
+    case ModuleFormat::ASCII85: return QStringLiteral("ASCII85");
+    case ModuleFormat::ASCIIHEX: return QStringLiteral("ASCIIHEX");
+    case ModuleFormat::BASE64: return QStringLiteral("BASE64");
+    case ModuleFormat::BASE32: return QStringLiteral("BASE32");
+    case ModuleFormat::BASE16: return QStringLiteral("BASE16");
+    case ModuleFormat::QUOTED_PRINTABLE: return QStringLiteral("QUOTED_PRINTABLE");
     case ModuleFormat::ARJ: return QStringLiteral("ARJ");
     case ModuleFormat::XAR: return QStringLiteral("XAR");
     case ModuleFormat::LZMA: return QStringLiteral("LZMA");

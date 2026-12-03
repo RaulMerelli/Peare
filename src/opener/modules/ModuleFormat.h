@@ -119,7 +119,20 @@ enum class ModuleFormat {
     UNREAL_PAK,
     BINHEX,
     QUAKE_PAK,
-    NARC
+    NARC,
+    BROTLI,
+    LZ4,
+    XXE,
+    YENC,
+    MOTOROLA_SREC,
+    TI_TXT,
+    TEKTRONIX_HEX,
+    ASCII85,
+    ASCIIHEX,
+    BASE64,
+    BASE32,
+    BASE16,
+    QUOTED_PRINTABLE
 };
 
 struct ModuleFormatInfo {

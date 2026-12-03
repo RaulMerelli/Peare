@@ -1,0 +1,19 @@
+{
+  "container_format": "ZIP",
+  "tree": [
+    {
+      "path": "README.md.br",
+      "size": 2063,
+      "is_container": true,
+      "format": "BROTLI",
+      "sha256": ""
+    },
+    {
+      "path": "README.md.br/README.md",
+      "size": 4949,
+      "is_container": false,
+      "format": "BROTLI",
+      "sha256": "cb26445c5ad58f77fbe608eb9cea38af725b8d5d1e79661553c8722e5f016d47"
+    }
+  ]
+}

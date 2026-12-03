@@ -1,0 +1,12 @@
+{
+  "container_format": "BROTLI",
+  "tree": [
+    {
+      "path": "ModuleFormat.cpp",
+      "size": 122736,
+      "is_container": false,
+      "format": "BROTLI",
+      "sha256": "26147b1d5ee6c4bf5270975a1cbb781a84d87f4528dac781f3af9832103777eb"
+    }
+  ]
+}

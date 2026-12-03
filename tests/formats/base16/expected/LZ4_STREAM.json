@@ -1,0 +1,12 @@
+{
+  "container_format": "BASE16",
+  "tree": [
+    {
+      "path": "decoded.bin",
+      "size": 1155,
+      "is_container": false,
+      "format": "BASE16",
+      "sha256": "a4adce0451504433597c9a3ea3e0259f4ff0f978f084ce7fa17f89527f88e294"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "container_format": "ZIP",
+  "tree": [
+    {
+      "path": "LZ4_STREAM.qp",
+      "size": 1469,
+      "is_container": true,
+      "format": "QUOTED_PRINTABLE",
+      "sha256": ""
+    },
+    {
+      "path": "LZ4_STREAM.qp/decoded.bin",
+      "size": 1174,
+      "is_container": false,
+      "format": "QUOTED_PRINTABLE",
+      "sha256": "d74e968d876611339286c45de6707e7e75981fbe0b985d2b512c92b5a75eabbb"
+    }
+  ]
+}

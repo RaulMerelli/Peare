@@ -1,0 +1,26 @@
+{
+  "container_format": "MOTOROLA_SREC",
+  "tree": [
+    {
+      "path": "0x00000000.bin",
+      "size": 1155,
+      "is_container": false,
+      "format": "MOTOROLA_SREC",
+      "sha256": "a4adce0451504433597c9a3ea3e0259f4ff0f978f084ce7fa17f89527f88e294"
+    },
+    {
+      "path": "S9 entry point 0x00000000",
+      "size": 2,
+      "is_container": false,
+      "format": "MOTOROLA_SREC",
+      "sha256": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"
+    },
+    {
+      "path": "header-1.bin",
+      "size": 40,
+      "is_container": false,
+      "format": "MOTOROLA_SREC",
+      "sha256": "dd206b3c56691ba9d916c662f94a2728d06ba2361bce874f91cb64facc4e05c8"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "container_format": "LZ4",
+  "tree": [
+    {
+      "path": "legacy",
+      "size": 5254,
+      "is_container": false,
+      "format": "LZ4",
+      "sha256": "6111db384a88d6e0513eba4bac8d74ba75f738aa5dd302dc41e3ecdc0bd90c59"
+    }
+  ]
+}

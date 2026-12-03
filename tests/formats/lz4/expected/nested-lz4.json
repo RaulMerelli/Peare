@@ -1,0 +1,19 @@
+{
+  "container_format": "ZIP",
+  "tree": [
+    {
+      "path": "payload.lz4",
+      "size": 34916,
+      "is_container": true,
+      "format": "LZ4",
+      "sha256": ""
+    },
+    {
+      "path": "payload.lz4/payload",
+      "size": 123146,
+      "is_container": false,
+      "format": "LZ4",
+      "sha256": "548f3da3e7319579acf6727c1f1304d2a6b829943af5889cbe835717cc6615f0"
+    }
+  ]
+}

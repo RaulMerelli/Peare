@@ -1,0 +1,12 @@
+{
+  "container_format": "BROTLI",
+  "tree": [
+    {
+      "path": "empty",
+      "size": 0,
+      "is_container": false,
+      "format": "BROTLI",
+      "sha256": ""
+    }
+  ]
+}

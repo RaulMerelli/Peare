@@ -1,0 +1,75 @@
+{
+  "container_format": "TEKTRONIX_HEX",
+  "tree": [
+    {
+      "path": "*ABS*",
+      "size": 34,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "9b8787b9285707a6029aaf23f7155e2c98edcc5b304e9d91137d83386f72f2ce"
+    },
+    {
+      "path": "*ABS*::_binary_docs_for (scalar)",
+      "size": 0,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": ""
+    },
+    {
+      "path": ".data",
+      "size": 1155,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": ""
+    },
+    {
+      "path": ".data (2)",
+      "size": 19,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "0bb10f9f2d1fe1f9514afa551873999b70f0626de94d0056234d10aff37031d3"
+    },
+    {
+      "path": ".data (3)",
+      "size": 32,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "f78c2bdd7a0d5d1504d3f477b8fdb20c1aa2bf14a4397d88d574a7c496530c88"
+    },
+    {
+      "path": ".data (4)",
+      "size": 34,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "43afaa6121e324a4d91fcf5080362dcae7ae4b1923159d2ad69525c8b500aa84"
+    },
+    {
+      "path": ".data::_binary_docs_for (data address)",
+      "size": 0,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": ""
+    },
+    {
+      "path": ".data::_binary_docs_for (data address) (2)",
+      "size": 0,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": ""
+    },
+    {
+      "path": "0x0000000000000000",
+      "size": 0,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": ""
+    },
+    {
+      "path": "0x0000000000000000.bin",
+      "size": 1155,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "a4adce0451504433597c9a3ea3e0259f4ff0f978f084ce7fa17f89527f88e294"
+    }
+  ]
+}

@@ -369,6 +369,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/LzmaModule.cpp
     src/opener/modules/ZstdModule.h
     src/opener/modules/ZstdModule.cpp
+    src/opener/modules/BrotliModule.h
+    src/opener/modules/BrotliModule.cpp
+    src/opener/modules/Lz4FrameModule.h
+    src/opener/modules/Lz4FrameModule.cpp
     src/opener/modules/Bzip2Module.h
     src/opener/modules/Bzip2Module.cpp
     src/opener/modules/ArModule.h
@@ -387,6 +391,24 @@ add_library(PeareOpener SHARED
     src/opener/modules/UnixCompressModule.cpp
     src/opener/modules/IhexModule.h
     src/opener/modules/IhexModule.cpp
+    src/opener/modules/SrecModule.h
+    src/opener/modules/SrecModule.cpp
+    src/opener/modules/TiTxtModule.h
+    src/opener/modules/TiTxtModule.cpp
+      src/opener/modules/TekHexModule.h
+      src/opener/modules/TekHexModule.cpp
+      src/opener/modules/Ascii85Module.h
+      src/opener/modules/Ascii85Module.cpp
+      src/opener/modules/AsciiHexModule.h
+      src/opener/modules/AsciiHexModule.cpp
+      src/opener/modules/Base64Module.h
+      src/opener/modules/Base64Module.cpp
+      src/opener/modules/Base32Module.h
+      src/opener/modules/Base32Module.cpp
+      src/opener/modules/Base16Module.h
+      src/opener/modules/Base16Module.cpp
+      src/opener/modules/QuotedPrintableModule.h
+      src/opener/modules/QuotedPrintableModule.cpp
     src/opener/modules/LhaModule.h
     src/opener/modules/LhaModule.cpp
     src/opener/modules/SevenZipModule.h
@@ -401,6 +423,10 @@ add_library(PeareOpener SHARED
     src/common/rar/Rar5Crypto.cpp
     src/opener/modules/UuencodeModule.h
     src/opener/modules/UuencodeModule.cpp
+    src/opener/modules/XxencodeModule.h
+    src/opener/modules/XxencodeModule.cpp
+    src/opener/modules/YencModule.h
+    src/opener/modules/YencModule.cpp
     src/opener/modules/ResxModule.h
     src/opener/modules/ResxModule.cpp
     src/opener/modules/CueBinModule.h
@@ -727,7 +753,7 @@ target_include_directories(PeareOpener
         ${CMAKE_CURRENT_SOURCE_DIR}/src/opener/compression/third_party/wavpack/src
 )
 target_link_libraries(PeareOpener PRIVATE
-    ${PEARE_QT_CORE} ${PEARE_QT_CORE5COMPAT})
+    ${PEARE_QT_CORE} ${PEARE_QT_CORE5COMPAT} PeareBrotliDecoder)
 if(WIN32)
     target_link_libraries(PeareOpener PRIVATE bcrypt)
 endif()

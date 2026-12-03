@@ -4,11 +4,15 @@
 
 namespace peare {
 
-bool appendLz4Block(const std::uint8_t* input, std::size_t inputSize,
-                    std::vector<std::uint8_t>* output, std::size_t outputSize) {
+namespace {
+
+bool appendBlock(const std::uint8_t* input, std::size_t inputSize,
+                 std::vector<std::uint8_t>* output, std::size_t maxOutputSize,
+                 bool exactOutputSize, std::size_t* outputBytes) {
     if (!output || (inputSize && !input)) return false;
-    if (outputSize > std::numeric_limits<std::size_t>::max() - output->size()) return false;
-    const std::size_t end = output->size() + outputSize;
+    if (maxOutputSize > std::numeric_limits<std::size_t>::max() - output->size()) return false;
+    const std::size_t start = output->size();
+    const std::size_t end = start + maxOutputSize;
     output->reserve(end);
     std::size_t in = 0;
     while (in < inputSize) {
@@ -19,7 +23,7 @@ bool appendLz4Block(const std::uint8_t* input, std::size_t inputSize,
             while (extension == 255) {
                 if (in >= inputSize) return false;
                 extension = input[in++];
-                if (literalLength > outputSize || extension > outputSize - literalLength)
+                if (literalLength > maxOutputSize || extension > maxOutputSize - literalLength)
                     return false;
                 literalLength += extension;
             }
@@ -40,7 +44,7 @@ bool appendLz4Block(const std::uint8_t* input, std::size_t inputSize,
             while (extension == 255) {
                 if (in >= inputSize) return false;
                 extension = input[in++];
-                if (matchLength > outputSize || extension > outputSize - matchLength)
+                if (matchLength > maxOutputSize || extension > maxOutputSize - matchLength)
                     return false;
                 matchLength += extension;
             }
@@ -49,7 +53,23 @@ bool appendLz4Block(const std::uint8_t* input, std::size_t inputSize,
         for (std::size_t i = 0; i < matchLength; ++i)
             output->push_back((*output)[output->size() - distance]);
     }
-    return output->size() == end;
+    const std::size_t produced = output->size() - start;
+    if (outputBytes) *outputBytes = produced;
+    return exactOutputSize ? produced == maxOutputSize : produced <= maxOutputSize;
+}
+
+}  // namespace
+
+bool appendLz4Block(const std::uint8_t* input, std::size_t inputSize,
+                    std::vector<std::uint8_t>* output, std::size_t outputSize) {
+    return appendBlock(input, inputSize, output, outputSize, true, nullptr);
+}
+
+bool appendLz4BlockBounded(const std::uint8_t* input, std::size_t inputSize,
+                           std::vector<std::uint8_t>* output,
+                           std::size_t maxOutputSize, std::size_t* outputBytes) {
+    if (outputBytes) *outputBytes = 0;
+    return appendBlock(input, inputSize, output, maxOutputSize, false, outputBytes);
 }
 
 bool decompressLz4Block(const std::uint8_t* input, std::size_t inputSize,

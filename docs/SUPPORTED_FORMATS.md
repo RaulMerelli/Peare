@@ -146,6 +146,8 @@ package-specific limits on ZIP-based files.
 | `.z` | Unix compress | LZW block and non-block modes, code widths 9-16 bits; one input file per stream | Yes | Yes |
 | `.lz`, `.tlz` | Lzip | Version 1 members, including concatenated members; Writer levels 0-9 | Yes | Yes |
 | `.zst` | Zstandard frame | Standard dictionary-free frames, including concatenated and checksummed frames; Writer levels -5 through 22 | Yes | Yes |
+| `.br` | Brotli stream | RFC 7932; standalone discovery requires `.br` because streams have no magic signature; trailing bytes are rejected; no stream checksum. See [Brotli Stream Reader](formats/BROTLI_STREAM.md). | Yes | No |
+| `.lz4` | LZ4 stream | Standard and legacy frames; linked/independent blocks, concatenated frames, skippable frames, and supported checksums. External dictionaries are not supported. See [LZ4 Stream Reader](formats/LZ4_STREAM.md). | Yes | No |
 | `.a` | Unix ar | GNU and BSD archives with short and extended member names; thin archives are not supported | Yes | Yes |
 | `.arj` | Compressed archive | Methods 0-4, legacy, GOST40, GOST256, and GOST256L password encryption, and split volumes | Yes | No |
 | `.xar` | Extensible archive | Version 1 with stored, zlib, or bzip2 file data | Yes | Yes |
@@ -168,6 +170,14 @@ package-specific limits on ZIP-based files.
 | Extension | Format | Description | Read | Write |
 |---|---|---|---:|---:|
 | `.uue`, `.uu`, `.b64` | UUencode | Classic and GNU Base64 blocks; flat member create and update | Yes | Yes |
+| `.xxe`, `.xx` | XXencode | Classic XX alphabet and translation-table blocks | Yes | No |
+| `.a85`, `.ascii85` | Adobe ASCII85 | PostScript/PDF ASCII85 data, wrapped or filter form; validates tuples and `~>` end marker | Yes | No |
+| `.ahx`, `.asciihex` | Adobe ASCIIHex | PostScript/PDF ASCIIHex stream; ignores Adobe whitespace and validates `>` end marker | Yes | No |
+| `.base64`, `.base64url` | Base64 | RFC 4648 standard and URL-safe alphabets; suffix fallback after full-stream validation | Yes | No |
+| `.base32`, `.base32hex` | Base32 | RFC 4648 standard and extended-hex alphabets; suffix selects alphabet and full-stream validation | Yes | No |
+| `.base16`, `.hexbytes` | Base16 | RFC 4648 hexadecimal alphabet; requires paired digits, without whitespace or terminator | Yes | No |
+| `.qp`, `.quoted-printable` | Quoted-Printable | RFC 2045 encoded bodies; validates CRLF, 76-character lines, escapes, and trailing whitespace | Yes | No |
+| varies | yEnc | Single-part and multipart blocks; validates declared sizes and CRC32 values | Yes | No |
 
 ### Binaries
 
@@ -181,6 +191,10 @@ package-specific limits on ZIP-based files.
 | varies | OS/2 LX executable | OS/2 LX | Yes | No |
 | `.xbe` | Xbox XBE executable | Original Xbox XBE | Yes | No |
 | `.xex` | Xbox 360 executable | XEX1 and XEX2 | Yes | No |
+| `.hex`, `.ihx` | Intel HEX firmware records | Record types 00-05, 32-bit extended addressing, checksums, and sparse data segments | Yes | No |
+| `.srec`, `.s19`, `.s28`, `.s37` | Motorola S-Record firmware | S0-S3 and S5-S9 records; validates checksums and optional record counts, preserves sparse addresses, rejects overlaps. See [Motorola S-Record Reader](formats/MOTOROLA_SREC.md). | Yes | No |
+| `.txt` | Texas Instruments TI-TXT firmware | 16-bit sections, sparse memory ranges, optional initial data at address zero, and mandatory `q` terminator. See [TI-TXT Reader](formats/TI_TXT.md). | Yes | No |
+| `.tek`, `.tekhex` | Tektronix Extended HEX firmware | Data, symbol, and termination records; variable-width 64-bit addresses, checksums, and sparse segments. See [Tektronix Extended HEX Reader](formats/TEKTRONIX_HEX.md). | Yes | No |
 | `.dxbc` | DirectX Shader Container | Version 1 containers; validated chunk table and lazy raw chunk access | Yes | No |
 | `.xdbf`, `.gpd` | Xbox 360 database | Version 1.0 records, title string, and image records | Yes | No |
 | `.xnb` | XNA / MonoGame content | Versions 4 and 5; uncompressed, LZX, and raw LZ4; metadata and serialized root asset, with Color Texture2D preview | Yes | No |

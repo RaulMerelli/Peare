@@ -1,0 +1,33 @@
+{
+  "container_format": "ZIP",
+  "tree": [
+    {
+      "path": "LZ4_STREAM.base32",
+      "size": 1848,
+      "is_container": true,
+      "format": "BASE32",
+      "sha256": ""
+    },
+    {
+      "path": "LZ4_STREAM.base32/decoded.bin",
+      "size": 1155,
+      "is_container": false,
+      "format": "BASE32",
+      "sha256": "a4adce0451504433597c9a3ea3e0259f4ff0f978f084ce7fa17f89527f88e294"
+    },
+    {
+      "path": "LZ4_STREAM.base32hex",
+      "size": 1848,
+      "is_container": true,
+      "format": "BASE32",
+      "sha256": ""
+    },
+    {
+      "path": "LZ4_STREAM.base32hex/decoded.bin",
+      "size": 1155,
+      "is_container": false,
+      "format": "BASE32",
+      "sha256": "a4adce0451504433597c9a3ea3e0259f4ff0f978f084ce7fa17f89527f88e294"
+    }
+  ]
+}

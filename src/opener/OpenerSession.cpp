@@ -4,6 +4,12 @@
 #include "modules/ModuleFactory.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
+#include "modules/BrotliModule.h"
+#include "modules/Base64Module.h"
+#include "modules/Base32Module.h"
+#include "modules/Base16Module.h"
+#include "modules/QuotedPrintableModule.h"
+#include "modules/Lz4FrameModule.h"
 #include "modules/Ps2RomdirParser.h"
 #include "modules/MsiModule.h"
 #include "modules/MsgModule.h"
@@ -15,6 +21,7 @@
 
 #include <QCryptographicHash>
 #include <QHash>
+#include <QFileInfo>
 #include <QSet>
 #include <algorithm>
 #include <utility>
@@ -74,6 +81,19 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::LZIP:
     case ModuleFormat::LZMA:
     case ModuleFormat::ZSTD:
+    case ModuleFormat::BROTLI:
+    case ModuleFormat::LZ4:
+    case ModuleFormat::XXE:
+    case ModuleFormat::YENC:
+    case ModuleFormat::MOTOROLA_SREC:
+    case ModuleFormat::TI_TXT:
+    case ModuleFormat::TEKTRONIX_HEX:
+    case ModuleFormat::ASCII85:
+    case ModuleFormat::ASCIIHEX:
+    case ModuleFormat::BASE64:
+    case ModuleFormat::BASE32:
+    case ModuleFormat::BASE16:
+    case ModuleFormat::QUOTED_PRINTABLE:
     case ModuleFormat::CAB:
     case ModuleFormat::SEVEN_ZIP:
     case ModuleFormat::ZIP:
@@ -434,6 +454,34 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile &&
             LzmaModule::hasExtension(entry.name))
             nestedFormat = ModuleFormat::LZMA;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile &&
+            BrotliModule::hasSupportedExtension(entry.name))
+            nestedFormat = ModuleFormat::BROTLI;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile) {
+            const QString suffix = QFileInfo(entry.name).suffix();
+            if (suffix.compare(QStringLiteral("a85"), Qt::CaseInsensitive) == 0 ||
+                suffix.compare(QStringLiteral("ascii85"), Qt::CaseInsensitive) == 0)
+                nestedFormat = ModuleFormat::ASCII85;
+            else if (suffix.compare(QStringLiteral("ahx"), Qt::CaseInsensitive) == 0 ||
+                     suffix.compare(QStringLiteral("asciihex"), Qt::CaseInsensitive) == 0)
+                nestedFormat = ModuleFormat::ASCIIHEX;
+            else if (Base64Module::hasExtension(entry.name))
+                nestedFormat = ModuleFormat::BASE64;
+            else if (Base32Module::hasExtension(entry.name))
+                nestedFormat = ModuleFormat::BASE32;
+            else if (Base16Module::hasExtension(entry.name))
+                nestedFormat = ModuleFormat::BASE16;
+            else if (QuotedPrintableModule::hasExtension(entry.name))
+                nestedFormat = ModuleFormat::QUOTED_PRINTABLE;
+        }
+        if (nestedFormat == ModuleFormat::DosMZ && entry.isEmbeddedFile &&
+            (Base64Module::hasExtension(entry.name) ||
+             Base32Module::hasExtension(entry.name) ||
+             QuotedPrintableModule::hasExtension(entry.name))) {
+            nestedFormat = Base64Module::hasExtension(entry.name)
+                ? ModuleFormat::BASE64 : Base32Module::hasExtension(entry.name)
+                    ? ModuleFormat::BASE32 : ModuleFormat::QUOTED_PRINTABLE;
+        }
 
         // Validate PS2 ROMDIR against the full lazy store, not a truncated prefix.
         // Restrict the scan to plausible image names and bounded file sizes.
@@ -545,7 +593,14 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("UNIX_COMPRESS_FILE") ||
             entry.type == QStringLiteral("LZIP_FILE") ||
             entry.type == QStringLiteral("ZSTD_FILE") ||
+            entry.type == QStringLiteral("BROTLI_FILE") ||
+            entry.type == QStringLiteral("LZ4_FILE") ||
             entry.type == QStringLiteral("UUE_FILE") ||
+            entry.type == QStringLiteral("XXE_FILE") ||
+            entry.type == QStringLiteral("YENC_FILE") ||
+            entry.type == QStringLiteral("SREC_DATA") ||
+            entry.type == QStringLiteral("TI_TXT_DATA") ||
+            entry.type == QStringLiteral("TEKHEX_DATA") ||
             entry.type == QStringLiteral("LHA_FILE") ||
             entry.type == QStringLiteral("UNREAL_PAK_FILE") ||
             entry.type == QStringLiteral("QUAKE_PAK_ENTRY") ||

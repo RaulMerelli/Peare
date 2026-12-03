@@ -1,0 +1,12 @@
+{
+  "container_format": "LZ4",
+  "tree": [
+    {
+      "path": "concatenated",
+      "size": 10203,
+      "is_container": false,
+      "format": "LZ4",
+      "sha256": "591f0c00ba67343ec0870c0c5dfdbfe038d6d2942b8f4a1f400e2d4f622e55ec"
+    }
+  ]
+}

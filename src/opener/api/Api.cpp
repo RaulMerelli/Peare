@@ -178,6 +178,8 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::XZ: return PEARE_CONTAINER_XZ;
     case peare::ModuleFormat::LZIP: return PEARE_CONTAINER_LZIP;
     case peare::ModuleFormat::ZSTD: return PEARE_CONTAINER_ZSTD;
+    case peare::ModuleFormat::BROTLI: return PEARE_CONTAINER_BROTLI;
+    case peare::ModuleFormat::LZ4: return PEARE_CONTAINER_LZ4;
     case peare::ModuleFormat::ARJ: return PEARE_CONTAINER_ARJ;
     case peare::ModuleFormat::XAR: return PEARE_CONTAINER_XAR;
     case peare::ModuleFormat::LZMA: return PEARE_CONTAINER_LZMA;
@@ -186,6 +188,17 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::CPIO: return PEARE_CONTAINER_CPIO;
     case peare::ModuleFormat::UNIX_COMPRESS: return PEARE_CONTAINER_UNIX_COMPRESS;
     case peare::ModuleFormat::UUE: return PEARE_CONTAINER_UUE;
+    case peare::ModuleFormat::XXE: return PEARE_CONTAINER_XXE;
+    case peare::ModuleFormat::YENC: return PEARE_CONTAINER_YENC;
+    case peare::ModuleFormat::MOTOROLA_SREC: return PEARE_CONTAINER_MOTOROLA_SREC;
+    case peare::ModuleFormat::TI_TXT: return PEARE_CONTAINER_TI_TXT;
+    case peare::ModuleFormat::TEKTRONIX_HEX: return PEARE_CONTAINER_TEKTRONIX_HEX;
+    case peare::ModuleFormat::ASCII85: return PEARE_CONTAINER_ASCII85;
+    case peare::ModuleFormat::ASCIIHEX: return PEARE_CONTAINER_ASCIIHEX;
+    case peare::ModuleFormat::BASE64: return PEARE_CONTAINER_BASE64;
+    case peare::ModuleFormat::BASE32: return PEARE_CONTAINER_BASE32;
+    case peare::ModuleFormat::BASE16: return PEARE_CONTAINER_BASE16;
+    case peare::ModuleFormat::QUOTED_PRINTABLE: return PEARE_CONTAINER_QUOTED_PRINTABLE;
     case peare::ModuleFormat::INTEL_HEX: return PEARE_CONTAINER_INTEL_HEX;
     case peare::ModuleFormat::DEB: return PEARE_CONTAINER_DEB;
     case peare::ModuleFormat::RPM: return PEARE_CONTAINER_RPM;

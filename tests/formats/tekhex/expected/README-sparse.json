@@ -1,0 +1,54 @@
+{
+  "container_format": "TEKTRONIX_HEX",
+  "tree": [
+    {
+      "path": ".sec1",
+      "size": 2062,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": ""
+    },
+    {
+      "path": ".sec1 (2)",
+      "size": 19,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "e1cb0a3bf5f013e68e6c8ef94f4e5c9c98fb45a701dfc354348351ba33c278d3"
+    },
+    {
+      "path": ".sec2",
+      "size": 2062,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": ""
+    },
+    {
+      "path": ".sec2 (2)",
+      "size": 27,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "1764ce6c20679678a2f4f244af29d82f97118fb1b10b9dc0c787fcb8dd6bff4b"
+    },
+    {
+      "path": "0x0000000000000000",
+      "size": 0,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": ""
+    },
+    {
+      "path": "0x0000000000000000.bin",
+      "size": 2062,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "84f1b1405488f766cfeae58d72cd7d73aef6d38654bb16887f13ef337fd659a0"
+    },
+    {
+      "path": "0x0000000000100000.bin",
+      "size": 2062,
+      "is_container": false,
+      "format": "TEKTRONIX_HEX",
+      "sha256": "84f1b1405488f766cfeae58d72cd7d73aef6d38654bb16887f13ef337fd659a0"
+    }
+  ]
+}

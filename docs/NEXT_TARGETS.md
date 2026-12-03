@@ -93,10 +93,29 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - Android APK signature verification. Peare reports v2/v3/v3.1 signer metadata
   and the v3 certificate lineage but does not verify signatures.
 - Android Binary XML manifest decoding is supported.
-- Add readers for ACE, ALZ, BlackHole (BH), Brotli streams (BR), DAA 1.0,
-  EGG, ISZ, PMA, PEA, XXE, and ZPAQ archives.
-- Add standalone LZ4 stream support. Keep this distinct from the raw LZ4
-  compression supported inside XNB files.
+- Add readers for ACE, ALZ, BlackHole (BH), DAA 1.0,
+  EGG, ISZ, PMA, PEA, and ZPAQ archives.
+- XXencode is a binary-to-text encoding, not an archive; it is listed in the
+  [format matrix](SUPPORTED_FORMATS.md).
+- Intel HEX and Motorola S-Record are address-aware firmware record formats,
+  not archives; both are listed in the [format matrix](SUPPORTED_FORMATS.md).
+- TI-TXT is an address-aware firmware text format, not an archive; it is listed
+  in the [format matrix](SUPPORTED_FORMATS.md).
+- yEnc is a binary-to-text encoding used in Usenet articles; the reader exposes
+  a reconstructed file only when all multipart byte ranges are present.
+- Adobe ASCII85 is supported as wrapped `<~...~>` data or a `.a85`/`.ascii85`
+  PostScript filter stream. btoa and Z85 remain separate encodings.
+- Adobe ASCIIHex is supported as a standalone `>`-terminated stream with the
+  `.ahx` or `.asciihex` suffix; hexadecimal digits in arbitrary text are not
+  detected as encoded data.
+- RFC 4648 Base64 and Base64url readers are supported through `.base64` and
+  `.base64url`; ambiguous text is not detected without these suffixes.
+- RFC 4648 Base32 and Base32hex readers are supported through `.base32` and
+  `.base32hex`; the suffix selects the alphabet.
+- RFC 4648 Base16 is supported through `.base16` and `.hexbytes`; even-length
+  digit pairs are required.
+- RFC 2045 Quoted-Printable bodies are supported through `.qp` and
+  `.quoted-printable`; MIME headers and multipart message parsing are separate.
 - Add support for generic self-extracting archive executables (SFX), including
   7-Zip SFX. NSIS installers are already supported; do not treat that as
   support for every EXE SFX layout.

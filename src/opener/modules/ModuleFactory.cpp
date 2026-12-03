@@ -23,6 +23,8 @@
 #include "LzipModule.h"
 #include "LzmaModule.h"
 #include "ZstdModule.h"
+#include "BrotliModule.h"
+#include "Lz4FrameModule.h"
 #include "ArModule.h"
 #include "DebModule.h"
 #include "RpmModule.h"
@@ -32,7 +34,18 @@
 #include "CpioModule.h"
 #include "UnixCompressModule.h"
 #include "UuencodeModule.h"
+#include "XxencodeModule.h"
+#include "YencModule.h"
 #include "IhexModule.h"
+#include "SrecModule.h"
+#include "TiTxtModule.h"
+#include "TekHexModule.h"
+#include "Ascii85Module.h"
+#include "AsciiHexModule.h"
+#include "Base64Module.h"
+#include "Base32Module.h"
+#include "Base16Module.h"
+#include "QuotedPrintableModule.h"
 #include "LhaModule.h"
 #include "SevenZipModule.h"
 #include "Rar4Module.h"
@@ -171,10 +184,21 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::CAB || format == ModuleFormat::LHA ||
         format == ModuleFormat::TAR || format == ModuleFormat::UNREAL_PAK ||
         format == ModuleFormat::UNIX_COMPRESS ||
+        format == ModuleFormat::MOTOROLA_SREC ||
+        format == ModuleFormat::TI_TXT ||
+        format == ModuleFormat::TEKTRONIX_HEX ||
+        format == ModuleFormat::ASCII85 ||
+        format == ModuleFormat::ASCIIHEX ||
+        format == ModuleFormat::BASE64 ||
+        format == ModuleFormat::BASE32 ||
+        format == ModuleFormat::BASE16 ||
+        format == ModuleFormat::QUOTED_PRINTABLE ||
         format == ModuleFormat::GZIP || format == ModuleFormat::XZ ||
         format == ModuleFormat::BZIP2 || format == ModuleFormat::LZIP ||
         format == ModuleFormat::LZMA ||
         format == ModuleFormat::ZSTD ||
+        format == ModuleFormat::BROTLI ||
+        format == ModuleFormat::LZ4 ||
         format == ModuleFormat::RPM ||
         format == ModuleFormat::WAD || format == ModuleFormat::WPI ||
         format == ModuleFormat::XNB ||
@@ -198,6 +222,42 @@ bool hasAdzExtension(const QString& sourceName)
                                                   Qt::CaseInsensitive) == 0;
 }
 
+bool hasAscii85Extension(const QString& sourceName)
+{
+    const QString suffix = QFileInfo(sourceName).suffix();
+    return suffix.compare(QStringLiteral("a85"), Qt::CaseInsensitive) == 0 ||
+           suffix.compare(QStringLiteral("ascii85"), Qt::CaseInsensitive) == 0;
+}
+
+bool hasAsciiHexExtension(const QString& sourceName)
+{
+    const QString suffix = QFileInfo(sourceName).suffix();
+    return suffix.compare(QStringLiteral("ahx"), Qt::CaseInsensitive) == 0 ||
+           suffix.compare(QStringLiteral("asciihex"), Qt::CaseInsensitive) == 0;
+}
+
+ModulePtr openTextEncodingIfValid(const fs::ByteStorePtr& source,
+                                  const QString& sourceName)
+{
+    if (Base64Module::hasExtension(sourceName)) {
+        ModulePtr module = Base64Module::open(source, sourceName);
+        if (module && module->info().isValid()) return module;
+    }
+    if (Base32Module::hasExtension(sourceName)) {
+        ModulePtr module = Base32Module::open(source, sourceName);
+        if (module && module->info().isValid()) return module;
+    }
+    if (Base16Module::hasExtension(sourceName)) {
+        ModulePtr module = Base16Module::open(source, sourceName);
+        if (module && module->info().isValid()) return module;
+    }
+    if (QuotedPrintableModule::hasExtension(sourceName)) {
+        ModulePtr module = QuotedPrintableModule::open(source, sourceName);
+        if (module && module->info().isValid()) return module;
+    }
+    return ModulePtr();
+}
+
 } // namespace
 
 ModulePtr ModuleFactory::open(const QString& filePath, const QByteArray& tibxPrivateKey,
@@ -212,7 +272,18 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
 {
     if (RpmModule::hasSupportedExtension(filePath)) return RpmModule::open(filePath);
     if (DebModule::hasSupportedExtension(filePath)) return DebModule::open(filePath);
+    ModulePtr encoded = openTextEncodingIfValid(
+        std::make_shared<fs::QFileByteStore>(filePath), filePath);
+    if (encoded) return encoded;
     ModuleInfo info = detect(filePath);
+    if (info.format == ModuleFormat::Unknown && hasAscii85Extension(filePath))
+        return Ascii85Module::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
+    if (info.format == ModuleFormat::Unknown && hasAsciiHexExtension(filePath))
+        return AsciiHexModule::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
+    if (info.format == ModuleFormat::Unknown && Base64Module::hasExtension(filePath))
+        return Base64Module::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
+    if (info.format == ModuleFormat::Unknown && Base32Module::hasExtension(filePath))
+        return Base32Module::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
     if (info.format == ModuleFormat::Unknown && TarModule::hasEmptyArchiveName(filePath)) {
         ModulePtr empty = TarModule::openEmpty(std::make_shared<fs::QFileByteStore>(filePath), filePath);
         if (empty) return empty;
@@ -238,6 +309,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
                                         filePath);
     if (info.format == ModuleFormat::Unknown && LzmaModule::hasExtension(filePath))
         return LzmaModule::open(filePath);
+    if (info.format == ModuleFormat::Unknown && BrotliModule::hasSupportedExtension(filePath))
+        return BrotliModule::open(filePath);
     if (!info.isValid()) return peare::makeUnique<DetectedModule>(std::move(info));
     if (info.format == ModuleFormat::RAR4) return Rar4Module::open(filePath, password);
     if (info.format == ModuleFormat::RAR5) return Rar5Module::open(filePath, password);
@@ -280,13 +353,26 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::LZIP) return LzipModule::open(filePath);
     if (info.format == ModuleFormat::LZMA) return LzmaModule::open(filePath);
     if (info.format == ModuleFormat::ZSTD) return ZstdModule::open(filePath);
+    if (info.format == ModuleFormat::BROTLI) return BrotliModule::open(filePath);
+    if (info.format == ModuleFormat::LZ4) return Lz4FrameModule::open(filePath);
     if (info.format == ModuleFormat::AR) return ArModule::open(filePath);
     if (info.format == ModuleFormat::ARJ) return ArjModule::open(filePath);
     if (info.format == ModuleFormat::XAR) return XarModule::open(filePath);
     if (info.format == ModuleFormat::CPIO) return CpioModule::open(filePath);
     if (info.format == ModuleFormat::UNIX_COMPRESS) return UnixCompressModule::open(filePath);
     if (info.format == ModuleFormat::UUE) return UuencodeModule::open(filePath);
+    if (info.format == ModuleFormat::XXE) return XxencodeModule::open(filePath);
+    if (info.format == ModuleFormat::YENC) return YencModule::open(filePath);
     if (info.format == ModuleFormat::INTEL_HEX) return IhexModule::open(filePath);
+    if (info.format == ModuleFormat::MOTOROLA_SREC) return SrecModule::open(filePath);
+    if (info.format == ModuleFormat::TI_TXT) return TiTxtModule::open(filePath);
+    if (info.format == ModuleFormat::TEKTRONIX_HEX) return TekHexModule::open(filePath);
+    if (info.format == ModuleFormat::ASCII85) return Ascii85Module::open(filePath);
+    if (info.format == ModuleFormat::ASCIIHEX) return AsciiHexModule::open(filePath);
+    if (info.format == ModuleFormat::BASE64) return Base64Module::open(filePath);
+    if (info.format == ModuleFormat::BASE32) return Base32Module::open(filePath);
+    if (info.format == ModuleFormat::BASE16) return Base16Module::open(filePath);
+    if (info.format == ModuleFormat::QUOTED_PRINTABLE) return QuotedPrintableModule::open(filePath);
     if (info.format == ModuleFormat::LHA) return LhaModule::open(filePath);
     if (info.format == ModuleFormat::SEVEN_ZIP) return SevenZipModule::open(filePath, password);
     if (info.format == ModuleFormat::RAR4) return Rar4Module::open(filePath, password);
@@ -388,6 +474,9 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return AdzModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::Unknown && LzmaModule::hasExtension(logicalName))
         return LzmaModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::Unknown &&
+        BrotliModule::hasSupportedExtension(logicalName))
+        return BrotliModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (QFileInfo(logicalName).suffix().compare(QStringLiteral("imz"), Qt::CaseInsensitive) == 0 &&
         (isZipFamily(detected.format) || detected.format == ModuleFormat::FLOPPY_IMAGE))
         return ImzModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
@@ -417,13 +506,26 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         detected.format != ModuleFormat::LZIP &&
         detected.format != ModuleFormat::LZMA &&
         detected.format != ModuleFormat::ZSTD &&
+        detected.format != ModuleFormat::BROTLI &&
+        detected.format != ModuleFormat::LZ4 &&
         detected.format != ModuleFormat::AR &&
         detected.format != ModuleFormat::ARJ &&
         detected.format != ModuleFormat::XAR &&
         detected.format != ModuleFormat::CPIO &&
         detected.format != ModuleFormat::UNIX_COMPRESS &&
         detected.format != ModuleFormat::UUE &&
+        detected.format != ModuleFormat::XXE &&
+        detected.format != ModuleFormat::YENC &&
         detected.format != ModuleFormat::INTEL_HEX &&
+        detected.format != ModuleFormat::MOTOROLA_SREC &&
+        detected.format != ModuleFormat::TI_TXT &&
+        detected.format != ModuleFormat::TEKTRONIX_HEX &&
+        detected.format != ModuleFormat::ASCII85 &&
+        detected.format != ModuleFormat::ASCIIHEX &&
+        detected.format != ModuleFormat::BASE64 &&
+        detected.format != ModuleFormat::BASE32 &&
+        detected.format != ModuleFormat::BASE16 &&
+        detected.format != ModuleFormat::QUOTED_PRINTABLE &&
         detected.format != ModuleFormat::LHA &&
         detected.format != ModuleFormat::SEVEN_ZIP &&
         detected.format != ModuleFormat::CAB &&
@@ -472,6 +574,10 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return LzmaModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::ZSTD)
         return ZstdModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::BROTLI)
+        return BrotliModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::LZ4)
+        return Lz4FrameModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::ARJ)
         return ArjModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName,
                                password);
@@ -486,6 +592,24 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
                                     logicalName, password);
     if (detected.format == ModuleFormat::INTEL_HEX)
         return IhexModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::MOTOROLA_SREC)
+        return SrecModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::TI_TXT)
+        return TiTxtModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::TEKTRONIX_HEX)
+        return TekHexModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::ASCII85)
+        return Ascii85Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::ASCIIHEX)
+        return AsciiHexModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::BASE64)
+        return Base64Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::BASE32)
+        return Base32Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::BASE16)
+        return Base16Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::QUOTED_PRINTABLE)
+        return QuotedPrintableModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
 
     const QByteArray data = file.readAll();
     if (detected.format == ModuleFormat::XBCOMPRESS)
@@ -514,6 +638,10 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return Bzip2Module::open(data, logicalName);
     if (detected.format == ModuleFormat::ZSTD)
         return ZstdModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::BROTLI)
+        return BrotliModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::LZ4)
+        return Lz4FrameModule::open(data, logicalName);
     if (detected.format == ModuleFormat::AR)
         return ArModule::open(data, logicalName);
     if (detected.format == ModuleFormat::ARJ)
@@ -526,8 +654,28 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return UnixCompressModule::open(data, logicalName);
     if (detected.format == ModuleFormat::UUE)
         return UuencodeModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::XXE)
+        return XxencodeModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::YENC)
+        return YencModule::open(data, logicalName);
     if (detected.format == ModuleFormat::INTEL_HEX)
         return IhexModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (detected.format == ModuleFormat::TI_TXT)
+        return TiTxtModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (detected.format == ModuleFormat::TEKTRONIX_HEX)
+        return TekHexModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (detected.format == ModuleFormat::ASCII85)
+        return Ascii85Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (detected.format == ModuleFormat::ASCIIHEX)
+        return AsciiHexModule::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
             logicalName);
     if (detected.format == ModuleFormat::LHA)
@@ -594,6 +742,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         info.error = QStringLiteral("Null byte source");
         return peare::makeUnique<DetectedModule>(std::move(info));
     }
+    ModulePtr encoded = openTextEncodingIfValid(disc, sourceName);
+    if (encoded) return encoded;
     if (disc->capacity() >= 901120 && disc->capacity() % 512 == 0) {
         std::vector<std::uint8_t> boot(12);
         if (!disc->readExactlyChecked(0, boot.data(), static_cast<int>(boot.size()))) {
@@ -639,6 +789,14 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     const QByteArray header(reinterpret_cast<const char*>(head.data()),
                             static_cast<int>(head.size()));
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(header);
+    if (detected.format == ModuleFormat::Unknown && hasAscii85Extension(sourceName))
+        return Ascii85Module::open(disc, sourceName);
+    if (detected.format == ModuleFormat::Unknown && hasAsciiHexExtension(sourceName))
+        return AsciiHexModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::Unknown && Base64Module::hasExtension(sourceName))
+        return Base64Module::open(disc, sourceName);
+    if (detected.format == ModuleFormat::Unknown && Base32Module::hasExtension(sourceName))
+        return Base32Module::open(disc, sourceName);
     if (detected.format == ModuleFormat::Unknown) {
         ModulePtr empty = TarModule::openEmpty(disc, sourceName, subPath);
         if (empty) return empty;
@@ -705,6 +863,9 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return XdbfModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::Unknown && LzmaModule::hasExtension(sourceName))
         return LzmaModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::Unknown &&
+        BrotliModule::hasSupportedExtension(sourceName))
+        return BrotliModule::open(disc, sourceName);
     if (QFileInfo(sourceName).suffix().compare(QStringLiteral("imz"), Qt::CaseInsensitive) == 0 &&
         isZipFamily(detected.format))
         return ImzModule::open(disc, sourceName, subPath);
@@ -768,6 +929,10 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return Bzip2Module::open(disc, sourceName);
     if (detected.format == ModuleFormat::ZSTD)
         return ZstdModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::BROTLI)
+        return BrotliModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::LZ4)
+        return Lz4FrameModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::LHA)
         return LhaModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::CAB)
@@ -852,8 +1017,44 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return UuencodeModule::open(
             QByteArray(reinterpret_cast<const char*>(all.data()), int(all.size())), sourceName);
     }
+    if (detected.format == ModuleFormat::XXE) {
+        if (disc->capacity() > std::numeric_limits<int>::max()) {
+            ModuleInfo info;
+            info.filePath = sourceName;
+            info.format = ModuleFormat::XXE;
+            info.description = QStringLiteral("XXencoded file");
+            info.error = QStringLiteral("XXencoded input is too large to materialise");
+            return peare::makeUnique<DetectedModule>(std::move(info));
+        }
+        const std::vector<std::uint8_t> all = disc->readAll();
+        return XxencodeModule::open(
+            QByteArray(reinterpret_cast<const char*>(all.data()), int(all.size())), sourceName);
+    }
+    if (detected.format == ModuleFormat::YENC) {
+        if (disc->capacity() > std::numeric_limits<int>::max()) {
+            ModuleInfo info;
+            info.filePath = sourceName;
+            info.format = ModuleFormat::YENC;
+            info.description = QStringLiteral("yEnc encoded data");
+            info.error = QStringLiteral("yEnc input is too large to materialise");
+            return peare::makeUnique<DetectedModule>(std::move(info));
+        }
+        const std::vector<std::uint8_t> all = disc->readAll();
+        return YencModule::open(
+            QByteArray(reinterpret_cast<const char*>(all.data()), int(all.size())), sourceName);
+    }
     if (detected.format == ModuleFormat::INTEL_HEX)
         return IhexModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::MOTOROLA_SREC)
+        return SrecModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::TI_TXT)
+        return TiTxtModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::TEKTRONIX_HEX)
+        return TekHexModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::ASCII85)
+        return Ascii85Module::open(disc, sourceName);
+    if (detected.format == ModuleFormat::ASCIIHEX)
+        return AsciiHexModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::LHA) {
         return LhaModule::open(disc, sourceName);
     }
@@ -987,7 +1188,27 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     // Strong signatures can be dispatched directly from memory. This is the
     // common path for an archive stored in a PE resource and avoids a temporary
     // file plus a second complete read.
+    const QString suffix = QFileInfo(logicalName).suffix();
+    if ((suffix.compare(QStringLiteral("xxe"), Qt::CaseInsensitive) == 0 ||
+         suffix.compare(QStringLiteral("xx"), Qt::CaseInsensitive) == 0) &&
+        XxencodeModule::hasHeader(data, false))
+        return XxencodeModule::open(data, logicalName);
+
     const ModuleFormatInfo direct = ModuleFormatDetector::detectNestedBuffer(data.left(0x14000));
+    if (direct.format == ModuleFormat::Unknown || direct.format == ModuleFormat::DosMZ) {
+        const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
+        ModulePtr encoded = openTextEncodingIfValid(source, logicalName);
+        if (encoded) return encoded;
+    }
+    if (direct.format == ModuleFormat::Unknown && Base64Module::hasExtension(logicalName))
+        return Base64Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::Unknown && Base32Module::hasExtension(logicalName))
+        return Base32Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
     if (direct.format == ModuleFormat::XNB)
         return XnbModule::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
@@ -1014,6 +1235,9 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     if (direct.format == ModuleFormat::CHM) return ChmModule::open(data, logicalName);
     if (direct.format == ModuleFormat::Unknown && LzmaModule::hasExtension(logicalName))
         return LzmaModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::Unknown &&
+        BrotliModule::hasSupportedExtension(logicalName))
+        return BrotliModule::open(data, logicalName);
     if (direct.format == ModuleFormat::WINCE_ROM)
         return WinceRomModule::open(data, logicalName);
     if (direct.format == ModuleFormat::WPI)
@@ -1068,12 +1292,54 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return LzmaModule::open(data, logicalName);
     if (direct.format == ModuleFormat::ZSTD)
         return ZstdModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::LZ4)
+        return Lz4FrameModule::open(data, logicalName);
     if (direct.format == ModuleFormat::XZ)
         return XzModule::open(data, logicalName);
     if (direct.format == ModuleFormat::UUE)
         return UuencodeModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::XXE)
+        return XxencodeModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::YENC)
+        return YencModule::open(data, logicalName);
     if (direct.format == ModuleFormat::INTEL_HEX)
         return IhexModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::MOTOROLA_SREC)
+        return SrecModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::TI_TXT)
+        return TiTxtModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::TEKTRONIX_HEX)
+        return TekHexModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::ASCII85)
+        return Ascii85Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::ASCIIHEX)
+        return AsciiHexModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::BASE64)
+        return Base64Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::BASE32)
+        return Base32Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::BASE16)
+        return Base16Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::QUOTED_PRINTABLE)
+        return QuotedPrintableModule::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
             logicalName);
     if (direct.format == ModuleFormat::LHA)
@@ -1134,6 +1400,9 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return ResxModule::open(data, logicalName);
 
     const ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(data);
+    if (detected.format == ModuleFormat::Unknown &&
+        BrotliModule::hasSupportedExtension(logicalName))
+        return BrotliModule::open(data, logicalName);
     if (detected.format == ModuleFormat::PE) {
         ModulePtr fileModule = PeFileModule::open(data, logicalName);
         if (fileModule->info().isValid()) return fileModule;
