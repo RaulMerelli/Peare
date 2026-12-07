@@ -1,0 +1,12 @@
+{
+  "container_format": "ZPAQ",
+  "tree": [
+    {
+      "path": "jDC20261206112233d0000000001",
+      "size": 79,
+      "is_container": false,
+      "format": "ZPAQ",
+      "sha256": "62a936aabb954dfcc5a6b4dacf15b22d5b00dfff7dbfbc6d139cf65f025c2481"
+    }
+  ]
+}

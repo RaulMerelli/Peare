@@ -24,10 +24,11 @@ RELEASE = C.CFUNCTYPE(None, C.c_void_p)
 
 
 class CallbackSource:
-    def __init__(self, lib, path, mode=None, name=None):
+    def __init__(self, lib, path, mode=None, name=None, offset=0, length=None):
         self.lib = lib
         self.file = path.open("rb")
-        self.size = path.stat().st_size
+        self.source_offset = offset
+        self.size = path.stat().st_size - offset if length is None else length
         self.lock = threading.Lock()
         self.mode = mode
         self.released = 0
@@ -58,8 +59,10 @@ class CallbackSource:
                 return 0
             if self.mode == "partial_then_error" and self.calls > 1:
                 return 13
-            self.file.seek(offset)
-            data = self.file.read(min(capacity, 1 if self.mode == "partial_then_error" else 127))
+            self.file.seek(self.source_offset + offset)
+            count = min(capacity, self.size - offset,
+                        1 if self.mode == "partial_then_error" else 127)
+            data = self.file.read(count)
             C.memmove(buffer, data, len(data))
             out_read[0] = len(data)
             return 0
@@ -115,6 +118,117 @@ def test_callback_parts_reject_empty_and_unsupported(peare_lib):
     finally:
         peare_lib._lib.peare_source_destroy(source.handle)
     assert source.released == 1
+
+
+def test_zpaq_callback_parts_concatenate_official_archive(peare_lib):
+    archive = Path(__file__).resolve().parent / "formats" / "zpaq" / "fixtures" / "stream-two-files-v1.zpaq"
+    size = archive.stat().st_size
+    cuts = (size // 3, (size * 2) // 3)
+    ranges = ((0, cuts[0]), (cuts[0], cuts[1] - cuts[0]),
+              (cuts[1], size - cuts[1]))
+    sources = [CallbackSource(peare_lib, archive, name="stream-two-files.zpaq.%03d" % index,
+                              offset=start, length=length)
+               for index, (start, length) in enumerate(ranges, 1)]
+    try:
+        status, opener = _open_parts(peare_lib, sources)
+        assert status == 0 and opener is not None
+        with opener:
+            assert opener.container_format() == "ZPAQ"
+            contents = {
+                "alpha.txt": (Path(__file__).resolve().parent / "formats" / "zpaq" / "fixtures" / "input-v1" / "alpha.txt").read_bytes(),
+                "beta.txt": (Path(__file__).resolve().parent / "formats" / "zpaq" / "fixtures" / "input-v2" / "beta.txt").read_bytes(),
+            }
+            tree = opener.normalized_tree()
+            assert {row["path"] for row in tree} == set(contents)
+            for row in tree:
+                assert row["sha256"] == hashlib.sha256(contents[row["path"]]).hexdigest()
+                assert opener.read_member_bytes(row["path"]) == contents[row["path"]]
+    finally:
+        for source in sources:
+            peare_lib._lib.peare_source_destroy(source.handle)
+
+
+def test_zpaq_callback_parts_reject_reordering(peare_lib):
+    archive = Path(__file__).resolve().parent / "formats" / "zpaq" / "fixtures" / "stream-two-files-v1.zpaq"
+    size = archive.stat().st_size
+    cuts = (size // 3, (size * 2) // 3)
+    ranges = ((0, cuts[0]), (cuts[0], cuts[1] - cuts[0]),
+              (cuts[1], size - cuts[1]))
+    sources = [CallbackSource(peare_lib, archive, name="stream-two-files.zpaq.%03d" % index,
+                              offset=start, length=length)
+               for index, (start, length) in enumerate(ranges, 1)]
+    try:
+        status, opener = _open_parts(peare_lib, list(reversed(sources)))
+        if opener is not None:
+            opener.close()
+        assert status != 0 and opener is None
+    finally:
+        for source in sources:
+            peare_lib._lib.peare_source_destroy(source.handle)
+
+
+def test_zpaq_original_multipart_journal_updates_preserve_history(peare_lib):
+    fixtures = Path(__file__).resolve().parent / "formats" / "zpaq" / "fixtures"
+    paths = [fixtures / "journal-multipart-update-1.zpaq",
+             fixtures / "journal-multipart-update-2.zpaq"]
+    sources = [CallbackSource(peare_lib, path) for path in paths]
+    try:
+        status, opener = _open_parts(peare_lib, sources)
+        assert status == 0 and opener is not None
+        with opener:
+            tree = opener.normalized_tree()
+            old_path = next(row["path"] for row in tree
+                            if row["path"].startswith("alpha.txt [version "))
+            old = (fixtures / "input-v1" / "alpha.txt").read_bytes()
+            latest = (fixtures / "input-v2" / "alpha.txt").read_bytes()
+            by_path = {row["path"]: row for row in tree}
+            assert by_path[old_path]["sha256"] == hashlib.sha256(old).hexdigest()
+            assert by_path["alpha.txt"]["sha256"] == hashlib.sha256(latest).hexdigest()
+            assert opener.read_member_bytes(old_path) == old
+            assert opener.read_member_bytes("alpha.txt") == latest
+    finally:
+        for source in sources:
+            peare_lib._lib.peare_source_destroy(source.handle)
+
+
+def test_zpaq_encrypted_callback_parts_share_one_keystream(peare_lib):
+    archive = Path(__file__).resolve().parent / "formats" / "zpaq" / "fixtures" / "encrypted-one-file.zpaq"
+    size = archive.stat().st_size
+    cut = size // 2
+    sources = [
+        CallbackSource(peare_lib, archive, name="encrypted.zpaq.001", offset=0, length=cut),
+        CallbackSource(peare_lib, archive, name="encrypted.zpaq.002",
+                       offset=cut, length=size - cut),
+    ]
+    try:
+        status, opener = _open_parts(peare_lib, sources, password="peare-fixture-test-key")
+        assert status == 0 and opener is not None
+        with opener:
+            expected = (Path(__file__).resolve().parent / "formats" / "zpaq" / "fixtures" / "input-v1" / "alpha.txt").read_bytes()
+            assert opener.read_member_bytes("encrypted.txt") == expected
+    finally:
+        for source in sources:
+            peare_lib._lib.peare_source_destroy(source.handle)
+
+
+def test_zpaq_encrypted_callback_parts_reject_missing_password_and_reordering(peare_lib):
+    archive = Path(__file__).resolve().parent / "formats" / "zpaq" / "fixtures" / "encrypted-one-file.zpaq"
+    size = archive.stat().st_size
+    cut = size // 2
+    sources = [
+        CallbackSource(peare_lib, archive, name="encrypted.zpaq.001", offset=0, length=cut),
+        CallbackSource(peare_lib, archive, name="encrypted.zpaq.002",
+                       offset=cut, length=size - cut),
+    ]
+    try:
+        status, opener = _open_parts(peare_lib, sources)
+        assert status == 14 and opener is None
+        status, opener = _open_parts(
+            peare_lib, list(reversed(sources)), password="peare-fixture-test-key")
+        assert status == 15 and opener is None
+    finally:
+        for source in sources:
+            peare_lib._lib.peare_source_destroy(source.handle)
 
 
 @requires_samples

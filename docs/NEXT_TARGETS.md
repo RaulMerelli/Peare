@@ -94,7 +94,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
   and the v3 certificate lineage but does not verify signatures.
 - Android Binary XML manifest decoding is supported.
 - Add readers for ACE, ALZ, BlackHole (BH), DAA 1.0,
-  EGG, ISZ, PMA, PEA, and ZPAQ archives.
+  EGG, ISZ, PMA, and PEA archives.
 - XXencode is a binary-to-text encoding, not an archive; it is listed in the
   [format matrix](SUPPORTED_FORMATS.md).
 - Intel HEX and Motorola S-Record are address-aware firmware record formats,

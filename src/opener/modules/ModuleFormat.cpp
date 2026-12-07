@@ -32,6 +32,7 @@
 #include "QuotedPrintableModule.h"
 #include "LhaModule.h"
 #include "UnrealPakModule.h"
+#include "ZpaqModule.h"
 #include "../fs/QFileByteStore.h"
 #include "../fs/PartitionTable.h"
 #include "../fs/UfsReader.h"
@@ -897,6 +898,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    if (ZpaqModule::hasHeader(file.peek(20), file.size()))
+        return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
     const fs::ByteStorePtr pakStore = std::make_shared<fs::QFileByteStore>(filePath);
     if (pakStore->validate() && UnrealPakModule::hasFooter(*pakStore))
         return {ModuleFormat::UNREAL_PAK, 0, QStringLiteral("Unreal Engine PAK archive"), {}};
@@ -1717,10 +1720,17 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         file.seek(0);
     }
 
+    if (QFileInfo(filePath).suffix().compare(QStringLiteral("zpaq"), Qt::CaseInsensitive) == 0 ||
+        (pakStore->validate() && ZpaqModule::hasHeader(pakStore)))
+        return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
+
     const QByteArray data = file.readAll();
     if (data.size() < 2) {
         return {ModuleFormat::Unknown, 0, {}, QStringLiteral("File troppo piccolo")};
     }
+
+    if (ZpaqModule::hasHeader(data, file.size()))
+        return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
 
 
     if (data.size() >= 64 && readLe32(data, data.size() - 4) == 0x03031998U) {
@@ -1891,6 +1901,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (ZpaqModule::hasHeader(data))
+        return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
     if (data.size() >= 24 && data.startsWith("XDBF"))
         return {ModuleFormat::XDBF, 0, QStringLiteral("Xbox 360 Database (XDBF/GPD)"), {}};
     if (data.startsWith("NUP\x01"))
@@ -2316,6 +2328,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (ZpaqModule::hasHeader(data))
+        return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
     if (data.size() >= 24 && data.startsWith("XDBF"))
         return {ModuleFormat::XDBF, 0, QStringLiteral("Xbox 360 Database (XDBF/GPD)"), {}};
     if (data.startsWith("NUP\x01"))
@@ -2615,6 +2629,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::BASE32: return QStringLiteral("BASE32");
     case ModuleFormat::BASE16: return QStringLiteral("BASE16");
     case ModuleFormat::QUOTED_PRINTABLE: return QStringLiteral("QUOTED_PRINTABLE");
+    case ModuleFormat::ZPAQ: return QStringLiteral("ZPAQ");
     case ModuleFormat::ARJ: return QStringLiteral("ARJ");
     case ModuleFormat::XAR: return QStringLiteral("XAR");
     case ModuleFormat::LZMA: return QStringLiteral("LZMA");

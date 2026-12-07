@@ -1,0 +1,26 @@
+{
+  "container_format": "ZPAQ",
+  "tree": [
+    {
+      "path": "alpha.txt",
+      "size": 79,
+      "is_container": false,
+      "format": "ZPAQ",
+      "sha256": "0a43b5aff286389b2816300773afd2e0f554f7ce3159e6c7c5de15e4b97dbc91"
+    },
+    {
+      "path": "alpha.txt [version 1]",
+      "size": 79,
+      "is_container": false,
+      "format": "ZPAQ",
+      "sha256": "62a936aabb954dfcc5a6b4dacf15b22d5b00dfff7dbfbc6d139cf65f025c2481"
+    },
+    {
+      "path": "beta.txt",
+      "size": 48,
+      "is_container": false,
+      "format": "ZPAQ",
+      "sha256": "9f22ef9b04dda1abc84bcb599d1120e724de96290d5d2c696bb6b673035d5643"
+    }
+  ]
+}

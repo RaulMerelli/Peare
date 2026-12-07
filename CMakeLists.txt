@@ -707,6 +707,12 @@ add_library(PeareOpener SHARED
     src/opener/modules/Ps3PupModule.cpp
     src/opener/modules/WadModule.h
     src/opener/modules/WadModule.cpp
+    src/opener/modules/ZpaqModule.h
+    src/opener/modules/ZpaqModule.cpp
+    src/opener/modules/ZpaqCrypto.h
+    src/opener/modules/ZpaqCrypto.cpp
+    src/opener/modules/ZpaqModel.h
+    src/opener/modules/ZpaqModel.cpp
     src/opener/modules/MtfModule.h
     src/opener/modules/MtfModule.cpp
     src/opener/modules/MdfMdsModule.h

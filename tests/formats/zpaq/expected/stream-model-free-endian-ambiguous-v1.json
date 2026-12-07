@@ -1,0 +1,12 @@
+{
+  "container_format": "ZPAQ",
+  "tree": [
+    {
+      "path": "input.bin",
+      "size": 65535,
+      "is_container": false,
+      "format": "ZPAQ",
+      "sha256": "5c54a46031bb1f8232c835eecff9e8474f54d5dc542c3b5d17f1ba84502be1bf"
+    }
+  ]
+}

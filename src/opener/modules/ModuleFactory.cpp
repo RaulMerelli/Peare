@@ -70,6 +70,7 @@
 #include "AsarModule.h"
 #include "Ps3PupModule.h"
 #include "WadModule.h"
+#include "ZpaqModule.h"
 #include "MtfModule.h"
 #include "MdfMdsModule.h"
 #include "ParallelsModule.h"
@@ -311,6 +312,9 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
         return LzmaModule::open(filePath);
     if (info.format == ModuleFormat::Unknown && BrotliModule::hasSupportedExtension(filePath))
         return BrotliModule::open(filePath);
+    if (info.format == ModuleFormat::Unknown &&
+        QFileInfo(filePath).suffix().compare(QStringLiteral("zpaq"), Qt::CaseInsensitive) == 0)
+        return ZpaqModule::open(filePath, password);
     if (!info.isValid()) return peare::makeUnique<DetectedModule>(std::move(info));
     if (info.format == ModuleFormat::RAR4) return Rar4Module::open(filePath, password);
     if (info.format == ModuleFormat::RAR5) return Rar5Module::open(filePath, password);
@@ -391,6 +395,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::ASAR) return AsarModule::open(filePath);
     if (info.format == ModuleFormat::PS3_PUP) return Ps3PupModule::open(filePath);
     if (info.format == ModuleFormat::WAD) return WadModule::open(filePath);
+    if (info.format == ModuleFormat::ZPAQ) return ZpaqModule::open(filePath, password);
     if (info.format == ModuleFormat::MTF) return MtfModule::open(filePath);
     if (info.format == ModuleFormat::MDF_MDS) return MdfMdsModule::open(filePath);
     if (info.format == ModuleFormat::PARALLELS_HDD) return ParallelsModule::open(filePath);
@@ -702,7 +707,7 @@ ModulePtr ModuleFactory::openParts(const std::vector<std::pair<fs::ByteStorePtr,
 {
     if (parts.empty() || !parts[0].first) return ModulePtr();
     if (parts.size() == 1) return open(parts[0].first, parts[0].second, QString(), password, tibxPrivateKey, tibxKeyPassphrase);
-    const std::vector<std::uint8_t> head = parts[0].first->readRange(0, 12);
+    const std::vector<std::uint8_t> head = parts[0].first->readRange(0, 20);
     const QByteArray header(reinterpret_cast<const char*>(head.data()), static_cast<int>(head.size()));
     const ModuleFormat format = ModuleFormatDetector::detectBuffer(header).format;
     if (format == ModuleFormat::WIM) {
@@ -711,6 +716,11 @@ ModulePtr ModuleFactory::openParts(const std::vector<std::pair<fs::ByteStorePtr,
         for (const auto& part : parts) stores.push_back(part.first);
         return WimModule::open(stores, parts[0].second);
     }
+    if (format == ModuleFormat::ZPAQ) return ZpaqModule::openParts(parts, password);
+    if (format == ModuleFormat::Unknown &&
+        (QFileInfo(parts[0].second).suffix().compare(QStringLiteral("zpaq"), Qt::CaseInsensitive) == 0 ||
+         parts[0].second.contains(QStringLiteral(".zpaq."), Qt::CaseInsensitive)))
+        return ZpaqModule::openParts(parts, password);
     if (format == ModuleFormat::TIBX)
         return TibxModule::openParts(parts, parts[0].second, password, tibxPrivateKey, tibxKeyPassphrase);
     if (format == ModuleFormat::TIB && parts.size() == 2 && head.size() >= 8 &&
@@ -1063,6 +1073,13 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::ASAR) return AsarModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::PS3_PUP) return Ps3PupModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::WAD) return WadModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::ZPAQ) {
+        return ZpaqModule::open(disc, sourceName, password);
+    }
+    if (detected.format == ModuleFormat::Unknown &&
+        QFileInfo(sourceName).suffix().compare(QStringLiteral("zpaq"), Qt::CaseInsensitive) == 0) {
+        return ZpaqModule::open(disc, sourceName, password);
+    }
     if (detected.format == ModuleFormat::QUAKE_PAK)
         return QuakePakModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::NARC) return NarcModule::open(disc, sourceName);
@@ -1259,6 +1276,11 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     }
     if (direct.format == ModuleFormat::QUAKE_PAK)
         return QuakePakModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::ZPAQ)
+        return ZpaqModule::open(data, logicalName, password);
+    if (direct.format == ModuleFormat::Unknown &&
+        QFileInfo(logicalName).suffix().compare(QStringLiteral("zpaq"), Qt::CaseInsensitive) == 0)
+        return ZpaqModule::open(data, logicalName, password);
     if (direct.format == ModuleFormat::NARC) return NarcModule::open(data, logicalName);
     if (direct.format == ModuleFormat::FFU)
         return FfuModule::open(std::make_shared<fs::MemoryStore>(

@@ -32,6 +32,10 @@ FORMATS = TESTS / "formats"
 # Add a fixture only when its origin is recorded in the fixture documentation.
 _SKIP_NAMES = ("-flat.vmdk", "store.bin")
 _SKIP_SUFFIXES = {".md", ".txt"}
+_SKIP_FORMAT_FIXTURES = {
+    ("zpaq", "input-endian-ambiguous-v1.bin"),
+    ("zpaq", "encrypted-one-file.zpaq"),
+}
 
 
 def _is_fixture(fx):
@@ -49,7 +53,7 @@ def _discover():
         if not fixtures.is_dir():
             continue
         for fx in sorted(fixtures.iterdir()):
-            if _is_fixture(fx):
+            if _is_fixture(fx) and (fmt_dir.name, fx.name) not in _SKIP_FORMAT_FIXTURES:
                 cases.append(pytest.param(fx, id=f"{fmt_dir.name}/{fx.name}"))
     return cases
 

@@ -1,0 +1,12 @@
+{
+  "container_format": "ZPAQ",
+  "tree": [
+    {
+      "path": "Users/sysware/AppData/Local/Temp/Peare-zpaq-next/beta.txt",
+      "size": 48,
+      "is_container": false,
+      "format": "ZPAQ",
+      "sha256": "9f22ef9b04dda1abc84bcb599d1120e724de96290d5d2c696bb6b673035d5643"
+    }
+  ]
+}

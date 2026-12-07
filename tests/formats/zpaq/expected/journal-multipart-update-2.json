@@ -1,0 +1,12 @@
+{
+  "container_format": "ZPAQ",
+  "tree": [
+    {
+      "path": "alpha.txt",
+      "size": 79,
+      "is_container": false,
+      "format": "ZPAQ",
+      "sha256": "0a43b5aff286389b2816300773afd2e0f554f7ce3159e6c7c5de15e4b97dbc91"
+    }
+  ]
+}
