@@ -93,7 +93,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - Android APK signature verification. Peare reports v2/v3/v3.1 signer metadata
   and the v3 certificate lineage but does not verify signatures.
 - Android Binary XML manifest decoding is supported.
-- Add readers for ALZ, BlackHole (BH), DAA 1.0, EGG, ISZ, PMA, and PEA
+- Add readers for BlackHole (BH), DAA 1.0, EGG, ISZ, PMA, and PEA
   archives.
 - XXencode is a binary-to-text encoding, not an archive; it is listed in the
   [format matrix](SUPPORTED_FORMATS.md).

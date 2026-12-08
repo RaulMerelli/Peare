@@ -1,0 +1,33 @@
+{
+  "container_format": "ALZ",
+  "tree": [
+    {
+      "path": "archive-alzip/India.txt",
+      "size": 25,
+      "is_container": false,
+      "format": "ALZ",
+      "sha256": "c15b38a4e9c0e652723a136d19df971d60f0a1dd3019f834266a4c92147e2e96"
+    },
+    {
+      "path": "archive-alzip/Star Names List.doc",
+      "size": 466432,
+      "is_container": false,
+      "format": "ALZ",
+      "sha256": "f498c9744baed0704566ec2b7e594bc71b72eff27713e35dc0b83073da1fcaef"
+    },
+    {
+      "path": "archive-alzip/Sub/Capital.txt",
+      "size": 48,
+      "is_container": false,
+      "format": "ALZ",
+      "sha256": "f6617f735c745a800a0ec59774454a49755525e0abb7ae048fb56746dfa94198"
+    },
+    {
+      "path": "archive-alzip/Sub/volcanoes.txt",
+      "size": 345,
+      "is_container": false,
+      "format": "ALZ",
+      "sha256": "9953b85935f2f3458dd8c46db6b4cb34aa0dcf917beef285b97f1b1cee576898"
+    }
+  ]
+}

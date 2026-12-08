@@ -266,7 +266,8 @@ void makeFixedTrees(HuffmanTree* literalLength, HuffmanTree* distance) {
 
 void readDynamicTrees(BitStream& input, HuffmanTree* literalLength,
                       HuffmanTree* distance, HuffmanTree* codeLengthTree,
-                      bool deflate64, DeflateWorkspace* workspace) {
+                      bool deflate64, bool alzObfuscated,
+                      std::size_t alzOrderSeed, DeflateWorkspace* workspace) {
     const unsigned literalCount = input.readBits(5) + 257;
     const unsigned distanceCount = input.readBits(5) + 1;
     const unsigned codeLengthCount = input.readBits(4) + 4;
@@ -274,10 +275,21 @@ void readDynamicTrees(BitStream& input, HuffmanTree* literalLength,
         distanceCount > (deflate64 ? 32U : 30U))
         throw DecodeFailure("invalid dynamic Huffman table size");
 
-    static const unsigned order[19] = {
+    static const unsigned standardOrder[19] = {
         16, 17, 18, 0, 8, 7, 9, 6, 10, 5,
         11, 4, 12, 3, 13, 2, 14, 1, 15
     };
+    unsigned obfuscatedOrder[19];
+    const unsigned* order = standardOrder;
+    if (alzObfuscated) {
+        for (unsigned index = 0; index < 19; ++index) obfuscatedOrder[index] = index;
+        for (unsigned index = 0; index < 19; ++index) {
+            unsigned other = 3U * (index % 6U) + unsigned(alzOrderSeed & 15U);
+            if (other > 18U) other %= 18U;
+            std::swap(obfuscatedOrder[index], obfuscatedOrder[other]);
+        }
+        order = obfuscatedOrder;
+    }
     std::vector<unsigned>& codeLengths = workspace->codeLengths;
     codeLengths.assign(19, 0);
     for (unsigned index = 0; index < codeLengthCount; ++index)
@@ -481,7 +493,7 @@ bool decodeRaw(InflateInput& source, std::size_t outputLimit,
                CompletionPolicy policy,
                const std::uint8_t* dictionary, std::size_t dictionarySize,
                std::size_t windowSize, bool deflate64, bool exactOutputSize,
-               Output* output) {
+               bool alzObfuscated, std::size_t alzOrderSeed, Output* output) {
     if (!output) throw DecodeFailure("null Deflate output");
     output->clear();
     if (policy == CompletionPolicy::StopAtOutputLimit && outputLimit == 0)
@@ -524,7 +536,7 @@ bool decodeRaw(InflateInput& source, std::size_t outputLimit,
             makeFixedTrees(&literalLength, &distance);
         else
             readDynamicTrees(input, &literalLength, &distance, &codeLength,
-                             deflate64, &workspace);
+                             deflate64, alzObfuscated, alzOrderSeed, &workspace);
 
         for (;;) {
             const unsigned symbol = literalLength.decode(input);
@@ -575,7 +587,8 @@ bool runRaw(InflateInput& input, std::size_t outputLimit,
             std::size_t windowSize, bool deflate64, bool exactOutputSize,
             std::vector<std::uint8_t>* output,
             std::string* error, std::uint8_t* outputBuffer = nullptr,
-            std::size_t* outputSize = nullptr) {
+            std::size_t* outputSize = nullptr, bool alzObfuscated = false,
+            std::size_t alzOrderSeed = 0) {
     if (error) error->clear();
     if (!output && !outputBuffer) {
         setError(error, "invalid Deflate output buffer");
@@ -590,7 +603,7 @@ bool runRaw(InflateInput& input, std::size_t outputLimit,
             const bool success = decodeRaw(input, outputLimit, policy,
                                            dictionary, dictionarySize,
                                            windowSize, deflate64, exactOutputSize,
-                                           output);
+                                           alzObfuscated, alzOrderSeed, output);
             if (outputSize) *outputSize = output->size();
             return success;
         }
@@ -598,7 +611,7 @@ bool runRaw(InflateInput& input, std::size_t outputLimit,
         const bool success = decodeRaw(input, outputLimit, policy,
                                        dictionary, dictionarySize,
                                        windowSize, deflate64, exactOutputSize,
-                                       &decoded);
+                                       alzObfuscated, alzOrderSeed, &decoded);
         if (outputSize) *outputSize = decoded.size();
         return success;
     } catch (const DecodeFailure& failure) {
@@ -749,6 +762,23 @@ bool inflateRawExact(const std::uint8_t* data, std::size_t size,
     return inflateRawExact(input, expected, dictionary, output, error);
 }
 
+bool inflateRawAlzObfuscatedExact(const std::uint8_t* data, std::size_t size,
+                                  std::size_t expected,
+                                  std::vector<std::uint8_t>* output,
+                                  std::string* error) {
+    MemoryInflateInput input(data, size);
+    if (!runRaw(input, expected, CompletionPolicy::RequireEndOfStream,
+                nullptr, 0, 32768, false, true, output, error,
+                nullptr, nullptr, true, expected & 15U))
+        return false;
+    if (!output || output->size() != expected) {
+        if (output) output->clear();
+        setError(error, "ALZ Obfuscated Deflate output size mismatch");
+        return false;
+    }
+    return true;
+}
+
 bool inflateZlib(const std::uint8_t* data, std::size_t size,
                  std::size_t maximum, std::vector<std::uint8_t>* output,
                  std::string* error) {
@@ -880,7 +910,7 @@ bool inflateRawStreaming(InflateInput& input,
         StreamingOutput output(sink);
         decodeRaw(input, std::numeric_limits<std::size_t>::max(),
                   CompletionPolicy::RequireEndOfStream, nullptr, 0,
-                  windowSize, false, false, &output);
+                  windowSize, false, false, false, 0, &output);
         *outputSize = output.size();
         return true;
     } catch (const DecodeFailure& failure) {
@@ -913,7 +943,8 @@ bool inflateZlibStreaming(InflateInput& input, std::size_t inputSize,
         StreamingOutput output(sink);
         decodeRaw(input, std::numeric_limits<std::size_t>::max(),
                   CompletionPolicy::RequireEndOfStream, nullptr, 0,
-                  std::size_t(1) << ((cmf >> 4) + 8), false, false, &output);
+                  std::size_t(1) << ((cmf >> 4) + 8), false, false,
+                  false, 0, &output);
         if (input.consumed() > end || end - input.consumed() != 4) {
             setError(error, "invalid zlib stream length");
             return false;

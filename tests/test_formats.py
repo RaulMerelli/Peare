@@ -93,6 +93,28 @@ def test_fixture_matches_golden(peare_lib, fixture):
     assert actual == expected
 
 
+def test_alz_detection_does_not_depend_on_filename_extension(peare_lib, tmp_path):
+    fixture = FORMATS / "alz" / "fixtures" / "nist-cfreds.alz"
+    image = tmp_path / "archive-without-extension"
+    image.write_bytes(fixture.read_bytes())
+
+    opener = peare_lib.open_file(str(image))
+    assert opener is not None, "content-based ALZ detection rejected the NIST sample"
+    try:
+        assert opener.container_format() == "ALZ"
+        india = opener.read_member_bytes("India.txt").lower()
+        assert all(term in india for term in (b"mumbai", b"kanpur", b"new delhi"))
+        capital = opener.read_member_bytes("Capital.txt").lower()
+        assert b"the capital of india is new delhi, not calcutta." in capital
+        assert opener.normalized_tree() == json.loads(
+            (FORMATS / "alz" / "expected" / "nist-cfreds.json").read_text(
+                encoding="utf-8"
+            )
+        )["tree"]
+    finally:
+        opener.close()
+
+
 def test_qemu_empty_stream_optimized_vmdk_is_readable(peare_lib, tmp_path):
     qemu_img = os.environ.get("PEARE_QEMU_IMG")
     if not qemu_img or not Path(qemu_img).is_file():

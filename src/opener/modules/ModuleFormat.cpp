@@ -926,6 +926,10 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     }
     if (ZpaqModule::hasHeader(file.peek(20), file.size()))
         return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
+    const QByteArray alzHeader = file.peek(8);
+    if (alzHeader.size() == 8 && alzHeader.startsWith(QByteArrayLiteral("ALZ\x01")) &&
+        alzHeader.at(7) == 0)
+        return {ModuleFormat::ALZ, 0, QStringLiteral("ALZ archive"), {}};
     const int aceHeader = findAceMainHeader(file.peek(1024 * 1024));
     if (aceHeader >= 0)
         return {ModuleFormat::ACE, quint32(aceHeader), QStringLiteral("ACE archive"), {}};
@@ -1930,6 +1934,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (data.size() >= 8 && data.startsWith(QByteArrayLiteral("ALZ\x01")) && data.at(7) == 0)
+        return {ModuleFormat::ALZ, 0, QStringLiteral("ALZ archive"), {}};
     const int aceHeader = findAceMainHeader(data);
     if (aceHeader >= 0)
         return {ModuleFormat::ACE, quint32(aceHeader), QStringLiteral("ACE archive"), {}};
@@ -2360,6 +2366,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (data.size() >= 8 && data.startsWith(QByteArrayLiteral("ALZ\x01")) && data.at(7) == 0)
+        return {ModuleFormat::ALZ, 0, QStringLiteral("ALZ archive"), {}};
     if (ZpaqModule::hasHeader(data))
         return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
     const int aceHeader = findAceMainHeader(data);
@@ -2613,6 +2621,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
 {
     switch (format) {
     case ModuleFormat::ACE: return QStringLiteral("ACE");
+    case ModuleFormat::ALZ: return QStringLiteral("ALZ");
     case ModuleFormat::DosMZ: return QStringLiteral("MZ");
     case ModuleFormat::PE: return QStringLiteral("PE");
     case ModuleFormat::NE: return QStringLiteral("NE");

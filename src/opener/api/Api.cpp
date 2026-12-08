@@ -201,6 +201,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::QUOTED_PRINTABLE: return PEARE_CONTAINER_QUOTED_PRINTABLE;
     case peare::ModuleFormat::ZPAQ: return PEARE_CONTAINER_ZPAQ;
     case peare::ModuleFormat::ACE: return PEARE_CONTAINER_ACE;
+    case peare::ModuleFormat::ALZ: return PEARE_CONTAINER_ALZ;
     case peare::ModuleFormat::INTEL_HEX: return PEARE_CONTAINER_INTEL_HEX;
     case peare::ModuleFormat::DEB: return PEARE_CONTAINER_DEB;
     case peare::ModuleFormat::RPM: return PEARE_CONTAINER_RPM;

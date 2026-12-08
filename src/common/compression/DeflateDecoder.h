@@ -79,6 +79,11 @@ bool inflateRawExact(const std::uint8_t* data, std::size_t size,
                      std::vector<std::uint8_t>* output,
                      std::string* error = nullptr);
 
+bool inflateRawAlzObfuscatedExact(const std::uint8_t* data, std::size_t size,
+                                  std::size_t expected,
+                                  std::vector<std::uint8_t>* output,
+                                  std::string* error = nullptr);
+
 bool inflateRawDeflate64Exact(const std::uint8_t* data, std::size_t size,
                               std::size_t expected,
                               std::vector<std::uint8_t>* output,
