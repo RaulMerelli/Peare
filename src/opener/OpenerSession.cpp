@@ -665,6 +665,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("SIEMENS_FWF_FILE") ||
             entry.type == QStringLiteral("SIEMENS_FSF_FILE") ||
             entry.type == QStringLiteral("ISO_FILE") ||
+            entry.type == QStringLiteral("ISZ_FILE") ||
             entry.type == QStringLiteral("WIM_FILE") ||
             entry.type == QStringLiteral("TIBX_VOLUME") ||
             entry.type == QStringLiteral("TIBX_FILE") ||

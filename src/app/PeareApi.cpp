@@ -168,6 +168,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_ACE: return QStringLiteral("ACE");
     case PEARE_CONTAINER_ALZ: return QStringLiteral("ALZ");
     case PEARE_CONTAINER_EGG: return QStringLiteral("EGG");
+    case PEARE_CONTAINER_ISZ: return QStringLiteral("ISZ");
     case PEARE_CONTAINER_XAR: return QStringLiteral("XAR");
     case PEARE_CONTAINER_LZMA: return QStringLiteral("LZMA");
     case PEARE_CONTAINER_UUE: return QStringLiteral("UUencode");

@@ -924,6 +924,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    if (file.peek(4) == QByteArrayLiteral("IsZ!"))
+        return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
     if (ZpaqModule::hasHeader(file.peek(20), file.size()))
         return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
     const QByteArray alzHeader = file.peek(8);
@@ -1936,6 +1938,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (data.startsWith(QByteArrayLiteral("IsZ!")))
+        return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
     if (data.startsWith(QByteArrayLiteral("EGGA")))
         return {ModuleFormat::EGG, 0, QStringLiteral("EGG archive"), {}};
     if (data.size() >= 8 && data.startsWith(QByteArrayLiteral("ALZ\x01")) && data.at(7) == 0)
@@ -2629,6 +2633,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::ACE: return QStringLiteral("ACE");
     case ModuleFormat::ALZ: return QStringLiteral("ALZ");
     case ModuleFormat::EGG: return QStringLiteral("EGG");
+    case ModuleFormat::ISZ: return QStringLiteral("ISZ");
     case ModuleFormat::DosMZ: return QStringLiteral("MZ");
     case ModuleFormat::PE: return QStringLiteral("PE");
     case ModuleFormat::NE: return QStringLiteral("NE");

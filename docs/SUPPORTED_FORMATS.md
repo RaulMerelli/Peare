@@ -100,6 +100,7 @@ package-specific limits on ZIP-based files.
 | `.img`, `.ima`, `.raw` | Raw MBR/GPT disk | MBR and GPT partitioned disks | Yes | Yes |
 | varies | Apple Partition Map | Partitioned disk images | Yes | No |
 | `.iso` | Optical-disc image | Reader: Joliet, standard, and raw Mode 2 images. Writer: create and update 2048-byte-sector Joliet and ISO 9660 Level 1 images. Level 1 accepts ASCII 8.3 names, stores them uppercase, and limits directory depth to eight. | Yes | Yes |
+| `.isz` | UltraISO compressed ISO image | ISZ version 1; stored, zlib, BZip2, zero chunks, AES-128/192/256, and split sets. Reserved legacy password mode ID 1 is rejected. See [ISZ Reader](formats/ISZ_READER.md). | Yes | No |
 | `.bin`, `.cue` | CDRWIN multi-track image | Multi-track optical-disc images | Yes | No |
 | `.mdf`, `.mds` | Alcohol disc image | MDF images with MDS descriptors | Yes | No |
 | `.dmg` | Apple disk image | UDIF disk images | Yes | No |

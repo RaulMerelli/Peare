@@ -1,0 +1,12 @@
+{
+  "container_format": "ISZ",
+  "tree": [
+    {
+      "path": "fixture-payload.txt",
+      "size": 52,
+      "is_container": false,
+      "format": "ISZ",
+      "sha256": "282e9b08768370ac16888f11974660e3471d26d4a2ff5c858434194d7a3fe6bd"
+    }
+  ]
+}

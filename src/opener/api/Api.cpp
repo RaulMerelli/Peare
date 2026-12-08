@@ -203,6 +203,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::ACE: return PEARE_CONTAINER_ACE;
     case peare::ModuleFormat::ALZ: return PEARE_CONTAINER_ALZ;
     case peare::ModuleFormat::EGG: return PEARE_CONTAINER_EGG;
+    case peare::ModuleFormat::ISZ: return PEARE_CONTAINER_ISZ;
     case peare::ModuleFormat::INTEL_HEX: return PEARE_CONTAINER_INTEL_HEX;
     case peare::ModuleFormat::DEB: return PEARE_CONTAINER_DEB;
     case peare::ModuleFormat::RPM: return PEARE_CONTAINER_RPM;

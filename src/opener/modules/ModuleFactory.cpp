@@ -94,6 +94,7 @@
 #include "SiemensFsfModule.h"
 #include "wince/WinceRomModule.h"
 #include "IsoModule.h"
+#include "IszModule.h"
 #include "WimModule.h"
 #include "TibxModule.h"
 #include "TibModule.h"
@@ -428,6 +429,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::SIEMENS_FWF) return SiemensFwfModule::open(filePath);
     if (info.format == ModuleFormat::SIEMENS_FSF) return SiemensFsfModule::open(filePath);
     if (info.format == ModuleFormat::ISO9660) return IsoModule::open(filePath);
+    if (info.format == ModuleFormat::ISZ) return IszModule::open(filePath, password);
     if (info.format == ModuleFormat::WIM) return WimModule::open(filePath);
     if (info.format == ModuleFormat::TIBX) return TibxModule::open(filePath, password, tibxPrivateKey, tibxKeyPassphrase);
     if (info.format == ModuleFormat::TIB) return TibModule::open(filePath, password);
@@ -735,6 +737,7 @@ ModulePtr ModuleFactory::openParts(const std::vector<std::pair<fs::ByteStorePtr,
         for (const auto& part : parts) stores.push_back(part.first);
         return WimModule::open(stores, parts[0].second);
     }
+    if (format == ModuleFormat::ISZ) return IszModule::openParts(parts, password);
     if (format == ModuleFormat::ZPAQ) return ZpaqModule::openParts(parts, password);
     if (format == ModuleFormat::Unknown &&
         (QFileInfo(parts[0].second).suffix().compare(QStringLiteral("zpaq"), Qt::CaseInsensitive) == 0 ||
@@ -1004,6 +1007,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (fs::hasDynamicDiskMetadata(disc)) return DynamicDiskModule::open(disc, sourceName);
     if (fs::hasLinuxRaidSuperblock(disc)) return LinuxRaidModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::ISO9660) return IsoModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::ISZ)
+        return IszModule::open(disc, sourceName, subPath, password);
     if (detected.format == ModuleFormat::RAR4)
         return Rar4Module::open(disc, sourceName, password);
     if (detected.format == ModuleFormat::RAR5)

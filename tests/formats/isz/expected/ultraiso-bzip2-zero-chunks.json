@@ -1,0 +1,12 @@
+{
+  "container_format": "ISZ",
+  "tree": [
+    {
+      "path": "zero.bin",
+      "size": 1048576,
+      "is_container": false,
+      "format": "ISZ",
+      "sha256": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+    }
+  ]
+}

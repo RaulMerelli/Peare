@@ -1,0 +1,12 @@
+{
+  "container_format": "ISZ",
+  "tree": [
+    {
+      "path": "random.bin",
+      "size": 800000,
+      "is_container": false,
+      "format": "ISZ",
+      "sha256": "35790be7bca8ff7f0b7073fa6848209f097dfa4fd3ddb82fe733800a9b59de2f"
+    }
+  ]
+}

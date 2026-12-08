@@ -210,7 +210,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_ZPAQ,
     PEARE_CONTAINER_ACE,
     PEARE_CONTAINER_ALZ,
-    PEARE_CONTAINER_EGG
+    PEARE_CONTAINER_EGG,
+    PEARE_CONTAINER_ISZ
 } peare_container_format;
 
 typedef enum peare_platform {

@@ -35,6 +35,12 @@ _SKIP_SUFFIXES = {".md", ".txt"}
 _SKIP_FORMAT_FIXTURES = {
     ("zpaq", "input-endian-ambiguous-v1.bin"),
     ("zpaq", "encrypted-one-file.zpaq"),
+    ("isz", "ultraiso-aes128.isz"),
+    ("isz", "ultraiso-aes192.isz"),
+    ("isz", "ultraiso-aes256.isz"),
+    ("isz", "ultraiso-split.i01"),
+    ("isz", "ultraiso-split.i02"),
+    ("isz", "ultraiso-split.i03"),
 }
 
 

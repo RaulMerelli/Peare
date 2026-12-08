@@ -104,6 +104,14 @@ Peare reports APK Signature Scheme v2, v3, and v3.1 signer counts,
 leaf-certificate SHA-256 fingerprints, common names, and v3 key lineage. It does
 not verify APK signatures. APKS and AAB files use generic ZIP browsing.
 
+## UltraISO ISZ
+
+Peare reads version 1 images with stored, zlib, BZip2, and zero chunks. AES-128,
+AES-192, and AES-256 are supported with the Opener password. The reserved legacy
+password mode (ID 1) is rejected. Public ABI fixtures cover all four chunk
+methods, all AES key sizes, invalid and missing passwords, and four-segment
+split discovery. See [ISZ Reader](ISZ_READER.md).
+
 ## RAR
 
 Peare reads RAR4 stored members, LZ methods m1 through m5, PPMd data, and
