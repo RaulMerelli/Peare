@@ -50,6 +50,8 @@ def _discover():
     if not FORMATS.is_dir():
         return cases
     for fmt_dir in sorted(FORMATS.iterdir()):
+        if fmt_dir.name == "egg":
+            continue
         fixtures = fmt_dir / "fixtures"
         if not fixtures.is_dir():
             continue

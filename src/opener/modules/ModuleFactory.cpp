@@ -32,6 +32,7 @@
 #include "ArjModule.h"
 #include "AceModule.h"
 #include "AlzModule.h"
+#include "EggModule.h"
 #include "XarModule.h"
 #include "CpioModule.h"
 #include "UnixCompressModule.h"
@@ -365,6 +366,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::ARJ) return ArjModule::open(filePath);
     if (info.format == ModuleFormat::ACE) return AceModule::open(filePath, password);
     if (info.format == ModuleFormat::ALZ) return AlzModule::open(filePath, password);
+    if (info.format == ModuleFormat::EGG) return EggModule::open(filePath, password);
     if (info.format == ModuleFormat::XAR) return XarModule::open(filePath);
     if (info.format == ModuleFormat::CPIO) return CpioModule::open(filePath);
     if (info.format == ModuleFormat::UNIX_COMPRESS) return UnixCompressModule::open(filePath);
@@ -595,6 +597,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
                                password);
     if (detected.format == ModuleFormat::ALZ)
         return AlzModule::open(physicalPath, logicalName, password);
+    if (detected.format == ModuleFormat::EGG)
+        return EggModule::open(physicalPath, logicalName, password);
     if (detected.format == ModuleFormat::XAR)
         return XarModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::LHA)
@@ -664,6 +668,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return AceModule::open(data, logicalName, password);
     if (detected.format == ModuleFormat::ALZ)
         return AlzModule::open(data, logicalName, password);
+    if (detected.format == ModuleFormat::EGG)
+        return EggModule::open(data, logicalName, password);
     if (detected.format == ModuleFormat::XAR)
         return XarModule::open(data, logicalName);
     if (detected.format == ModuleFormat::CPIO)
@@ -1010,6 +1016,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return AceModule::open(disc, sourceName, password);
     if (detected.format == ModuleFormat::ALZ)
         return AlzModule::open(disc, sourceName, password);
+    if (detected.format == ModuleFormat::EGG)
+        return EggModule::open(disc, sourceName, password);
     if (detected.format == ModuleFormat::XAR)
         return XarModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::WIM) return WimModule::open(disc, sourceName, subPath);
@@ -1441,6 +1449,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return AceModule::open(data, logicalName, password);
     if (direct.format == ModuleFormat::ALZ)
         return AlzModule::open(data, logicalName, password);
+    if (direct.format == ModuleFormat::EGG)
+        return EggModule::open(data, logicalName, password);
 
     const ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(data);
     if (detected.format == ModuleFormat::Unknown &&

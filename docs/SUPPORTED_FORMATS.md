@@ -113,6 +113,7 @@ package-specific limits on ZIP-based files.
 | `.zipx` | WinZip extension archive | XZ, Zstandard, PPMd, WavPack, MP3, and JPEG compression; Writer method coverage is tracked in [ZIP package compatibility](formats/ZIP_PACKAGE_COMPATIBILITY.md) | Yes | Yes |
 | `.7z` | 7-Zip | 7z archives | Yes | Yes |
 | `.alz` | ALZip archive | Stored, Deflate, obfuscated Deflate, ALZ DLZ BZip2, BZip2, ZipCrypto, and split volumes; see [ALZ Reader](formats/ALZ_READER.md) for evidence and limits. | Yes | No |
+| `.egg` | ALZip EGG archive | Store, Deflate, BZip2, LZMA, AZO, ZipCrypto, AES, LEA, solid, and split volumes; see [EGG Reader](formats/EGG_READER.md). | Yes | No |
 | `.ace` | ACE archive | ACE 1.x and ACE 2.0 archives; coverage and limits are listed in [ACE Reader](formats/ACE_READER.md). | Yes | No |
 | `.zpaq` | ZPAQ | Level 1/2 streaming and journal archives, entropy models, encrypted archives, and multipart input. Encrypted archives require the `.zpaq` suffix because encryption removes the signature. See [ZPAQ Reader](development/ZPAQ_READER.md). | Yes | No |
 | `.pak` | Unreal Engine PAK | Reader variants, encrypted-key syntax, codec coverage, and limits are listed in [Unreal PAK Reader](formats/UNREAL_PAK.md). | Yes | No |

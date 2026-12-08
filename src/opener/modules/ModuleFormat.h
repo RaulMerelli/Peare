@@ -135,7 +135,8 @@ enum class ModuleFormat {
     QUOTED_PRINTABLE,
     ZPAQ,
     ACE,
-    ALZ
+    ALZ,
+    EGG
 };
 
 struct ModuleFormatInfo {

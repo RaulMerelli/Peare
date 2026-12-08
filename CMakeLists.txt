@@ -389,6 +389,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/AceModule.cpp
     src/opener/modules/AlzModule.h
     src/opener/modules/AlzModule.cpp
+    src/opener/modules/EggModule.h
+    src/opener/modules/EggModule.cpp
     src/opener/modules/XarModule.h
     src/opener/modules/XarModule.cpp
     src/opener/modules/CpioModule.cpp
