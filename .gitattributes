@@ -2,6 +2,8 @@
 * text=auto
 tests/formats/unreal-pak/fixtures/*.pak binary
 tests/formats/unreal-pak/fixtures/encrypted/*.pak binary
+tests/formats/ace/fixtures/*.ace binary
+tests/formats/ace/fixtures/*.json text eol=lf
 tests/formats/7z/fixtures/README.md eol=lf
 tests/formats/tar/fixtures/README.md eol=lf
 docs/formats/LZ4_STREAM.md eol=lf

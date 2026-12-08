@@ -33,6 +33,7 @@
 #include "LhaModule.h"
 #include "UnrealPakModule.h"
 #include "ZpaqModule.h"
+#include "../compression/Crc32.h"
 #include "../fs/QFileByteStore.h"
 #include "../fs/PartitionTable.h"
 #include "../fs/UfsReader.h"
@@ -44,6 +45,31 @@
 
 namespace peare {
 namespace {
+
+bool isAceMainHeader(const QByteArray& data, int offset)
+{
+    if (offset < 0 || offset > data.size() - 4) return false;
+    const unsigned char* p = reinterpret_cast<const unsigned char*>(data.constData() + offset);
+    const unsigned int size = unsigned(p[2]) | (unsigned(p[3]) << 8);
+    if (size < 27 || size > 65535 || offset + 4 + int(size) > data.size()) return false;
+    const unsigned char* body = p + 4;
+    if (body[0] != 0 || body[3] != '*' || std::memcmp(body + 3, "**ACE**", 7) != 0)
+        return false;
+    const unsigned int stored = unsigned(p[0]) | (unsigned(p[1]) << 8);
+    const unsigned int actual = ~compression::crc32(body, size) & 0xFFFFU;
+    return stored == actual;
+}
+
+int findAceMainHeader(const QByteArray& data)
+{
+    const int limit = static_cast<int>(std::min<qint64>(data.size(), 1024 * 1024));
+    for (int magic = 7; magic + 7 <= limit; ++magic) {
+        if (std::memcmp(data.constData() + magic, "**ACE**", 7) == 0 &&
+            isAceMainHeader(data, magic - 7))
+            return magic - 7;
+    }
+    return -1;
+}
 
 const qint64 kOpticalMode2SectorSize = 2352;
 const qint64 kOpticalMode2PayloadOffset = 24;
@@ -900,6 +926,9 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     }
     if (ZpaqModule::hasHeader(file.peek(20), file.size()))
         return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
+    const int aceHeader = findAceMainHeader(file.peek(1024 * 1024));
+    if (aceHeader >= 0)
+        return {ModuleFormat::ACE, quint32(aceHeader), QStringLiteral("ACE archive"), {}};
     const fs::ByteStorePtr pakStore = std::make_shared<fs::QFileByteStore>(filePath);
     if (pakStore->validate() && UnrealPakModule::hasFooter(*pakStore))
         return {ModuleFormat::UNREAL_PAK, 0, QStringLiteral("Unreal Engine PAK archive"), {}};
@@ -1901,6 +1930,9 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    const int aceHeader = findAceMainHeader(data);
+    if (aceHeader >= 0)
+        return {ModuleFormat::ACE, quint32(aceHeader), QStringLiteral("ACE archive"), {}};
     if (ZpaqModule::hasHeader(data))
         return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
     if (data.size() >= 24 && data.startsWith("XDBF"))
@@ -2330,6 +2362,9 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
 {
     if (ZpaqModule::hasHeader(data))
         return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
+    const int aceHeader = findAceMainHeader(data);
+    if (aceHeader >= 0)
+        return {ModuleFormat::ACE, quint32(aceHeader), QStringLiteral("ACE archive"), {}};
     if (data.size() >= 24 && data.startsWith("XDBF"))
         return {ModuleFormat::XDBF, 0, QStringLiteral("Xbox 360 Database (XDBF/GPD)"), {}};
     if (data.startsWith("NUP\x01"))
@@ -2577,6 +2612,7 @@ ModuleFormat ModuleFormatDetector::zipPackageFormatForName(const QString& fileNa
 QString ModuleFormatDetector::formatName(ModuleFormat format)
 {
     switch (format) {
+    case ModuleFormat::ACE: return QStringLiteral("ACE");
     case ModuleFormat::DosMZ: return QStringLiteral("MZ");
     case ModuleFormat::PE: return QStringLiteral("PE");
     case ModuleFormat::NE: return QStringLiteral("NE");

@@ -41,6 +41,7 @@ _SKIP_FORMAT_FIXTURES = {
 def _is_fixture(fx):
     return (fx.is_file()
             and fx.suffix.lower() not in _SKIP_SUFFIXES
+            and not fx.name.lower().endswith(".manifest.json")
             and not any(fx.name.endswith(s) for s in _SKIP_NAMES))
 
 

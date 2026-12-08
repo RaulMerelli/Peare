@@ -133,7 +133,8 @@ enum class ModuleFormat {
     BASE32,
     BASE16,
     QUOTED_PRINTABLE,
-    ZPAQ
+    ZPAQ,
+    ACE
 };
 
 struct ModuleFormatInfo {

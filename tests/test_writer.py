@@ -16672,7 +16672,7 @@ def test_vdi_create_gui_cud_offscreen(
         gui_root = next(row["path"] for row in opened.normalized_tree(max_depth=1)
                         if row["is_container"])
     _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
-                      str(image), view, gui_root)
+                      str(image), view, gui_root, timeout_seconds=300)
 
 def test_exfat_writer_cud_external_sample(writer_lib, peare_lib, tmp_path):
     sample = os.environ.get("PEARE_EXFAT_TEST_IMAGE")

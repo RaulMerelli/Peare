@@ -385,6 +385,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/ChmModule.cpp
     src/opener/modules/ArjModule.h
     src/opener/modules/ArjModule.cpp
+    src/opener/modules/AceModule.h
+    src/opener/modules/AceModule.cpp
     src/opener/modules/XarModule.h
     src/opener/modules/XarModule.cpp
     src/opener/modules/CpioModule.cpp

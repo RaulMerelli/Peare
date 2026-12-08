@@ -84,6 +84,8 @@ generated data or a fixture.
 | [WinCE Decompressor](https://github.com/KodaSec/wince-decompr) | Windows CE compression | Format reference only |
 | [Libarchive RAR reader](https://github.com/libarchive/libarchive/blob/master/libarchive/archive_read_support_format_rar.c) | RAR4 algorithm | Reference only; no Libarchive source is included |
 | [Lhasa](https://github.com/fragglet/lhasa) | LHA/LZH algorithms | Reference only; no Lhasa source is included |
+| [droe/acefile](https://github.com/droe/acefile) | ACE 1.x/2.0 format behavior and independent extraction manifest | BSD-2-Clause; reference and test oracle only; no implementation source is included. The ACE fixture provenance is documented separately. |
+| [droe/acefile-testdata](https://github.com/droe/acefile-testdata) | ACE 2.0 solid-reader fixture | Test data only. The included WinAppDbg payload's BSD-3-Clause notice is in [`tests/formats/ace/fixtures/LICENSE-WinAppDbg.txt`](tests/formats/ace/fixtures/LICENSE-WinAppDbg.txt). |
 | [OS/2 object module format](https://www.edm2.com/index.php/IBM_OS/2_16/32-bit_Object_Module_Format_) | NE, LE, and LX executable structures | Format reference only |
 | [Resources and Decompiling Them](https://www.edm2.com/index.php/Resources_and_Decompiling_Them) | OS/2 and Windows resources | Format reference only |
 | [IBM OS/2 technical library](https://bitsavers.trailing-edge.com/pdf/ibm/pc/os2/) | OS/2 driver and system formats | Documentation reference only |

@@ -588,6 +588,8 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("AR_FILE") ||
             entry.type == QStringLiteral("ARJ_FILE") ||
             entry.type == QStringLiteral("ARJ_DIR") ||
+            entry.type == QStringLiteral("ACE_FILE") ||
+            entry.type == QStringLiteral("ACE_DIR") ||
             entry.type == QStringLiteral("CPIO_FILE") ||
             entry.type == QStringLiteral("CPIO_SPECIAL") ||
             entry.type == QStringLiteral("UNIX_COMPRESS_FILE") ||

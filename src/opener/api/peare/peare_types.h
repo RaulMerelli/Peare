@@ -207,7 +207,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_BASE32,
     PEARE_CONTAINER_BASE16,
     PEARE_CONTAINER_QUOTED_PRINTABLE,
-    PEARE_CONTAINER_ZPAQ
+    PEARE_CONTAINER_ZPAQ,
+    PEARE_CONTAINER_ACE
 } peare_container_format;
 
 typedef enum peare_platform {

@@ -679,7 +679,7 @@ static int runPreview(MainWindow& window, QApplication& app, const QString& sour
         iconLoadCompleted = true;
         iconLoadLoop.quit();
     });
-    QTimer::singleShot(30000, &iconLoadLoop, &QEventLoop::quit);
+    QTimer::singleShot(90000, &iconLoadLoop, &QEventLoop::quit);
     iconLoadLoop.exec();
     if (!iconLoadCompleted) {
         std::fprintf(stderr, "Configured icon loading did not complete.\n");

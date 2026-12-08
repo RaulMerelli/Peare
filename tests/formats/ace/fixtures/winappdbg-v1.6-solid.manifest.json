@@ -1,0 +1,1342 @@
+[
+  {
+    "path": "winappdbg-winappdbg_v1.6",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/.gitignore",
+    "size": 41,
+    "sha256": "8ecabb85d6348d6e15ac9f1045370953e74200574e85c16fc508287c6bf6068b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/MANIFEST.in",
+    "size": 482,
+    "sha256": "b10b7a3ead4903e2e2e0d4e1d1519eea5cebe619d319bca286e7245f87dad38e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/README.md",
+    "size": 1426,
+    "sha256": "8532baabbc62d9691b230fadb404f7f62e2ce0b6a293252a58e4c72cfba26285"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/__init__.py",
+    "size": 8226,
+    "sha256": "06113075719928d56b441d69fd686432bedf4bcb4442eef51bc5a1f31128b186"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/breakpoint.py",
+    "size": 172699,
+    "sha256": "d483841f36a339ddb5a6e20ed620b46423d6c8feb70c3bde26e055ea11fa0e49"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/crash.py",
+    "size": 67257,
+    "sha256": "c1f6073802bcbe160b829da80e3194972436448b2bc901355c85eb1d8fd94ca6"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/debug.py",
+    "size": 59730,
+    "sha256": "b470c744cf7a485bb82465abffe6b9f58753f02f4236e8320a319561f2de65b8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/disasm.py",
+    "size": 26231,
+    "sha256": "11b7a039dde27a937bc6b649c405eff3eebff04d3d0e3f8a27533945121eca4a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/event.py",
+    "size": 68871,
+    "sha256": "686e50244ab0cf5fbeab6fc42cd9f3aafb865002ac21111925bc6b6245919139"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/interactive.py",
+    "size": 88182,
+    "sha256": "f1bd9d6d586e34e206b1d3876c77e80e1318e9c90910385563c476c652a37050"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/module.py",
+    "size": 72332,
+    "sha256": "8ee7942e445f8c7fa29f2fc9465edba81862290a9150e8f5974d8fe240d4519c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/plugins",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/plugins/__init__.py",
+    "size": 1715,
+    "sha256": "c41443eef14497bd678b85af25ea03a5cdc01d4bede63e0d63e92f130dcc47e1"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/plugins/do_example.py",
+    "size": 2021,
+    "sha256": "b84ae23bba982e890fe8cc7459b7d3ff20d3c744bdd9ef1b8c60f3c45393d1c8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/plugins/do_exchain.py",
+    "size": 2313,
+    "sha256": "5204005364cd34bfe1eedce8e59a67117d21318781c077e667bfd7dc1cbfeff5"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/plugins/do_exploitable.py",
+    "size": 2184,
+    "sha256": "b570f93cb6008db5b8c9f41dc635bc5ed7800a2a291eda79b5d7df450ff487f3"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/plugins/do_symfix.py",
+    "size": 1886,
+    "sha256": "8904999b90253d279408c24397057bf8c341d138221d77527b3c4e8aa4b4139d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/process.py",
+    "size": 187253,
+    "sha256": "2272f9707d793d1dc4d53f58eb8270bb1d1d0599ff66a8368b2c127b4804b708"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/registry.py",
+    "size": 22097,
+    "sha256": "5b89d153f0074f3ddf38f8e0a3389e406b41874a488d4f9fe02bcca32f16aa9d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/search.py",
+    "size": 24225,
+    "sha256": "1f29b3c7745fde7fae4088559003fdb8d9ac04e47256eb05acf146094384da14"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/sql.py",
+    "size": 35939,
+    "sha256": "9e48443ae92d83e4fd53bd52f8a1d5656f375d2f989ccab8e6b75a8a03ae17c0"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/system.py",
+    "size": 47757,
+    "sha256": "18b68e628cc339006525fdb60b1a8862e9fc1ba039ad865a32ef8ebb82e29c73"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/textio.py",
+    "size": 64248,
+    "sha256": "e028ad1af719f92b4c3a77e6b6e71cf9eb8f71e8b238336dd83d36bc3b4ee28d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/thread.py",
+    "size": 77722,
+    "sha256": "8c4426b952453f17d9718704e6576015cdb053bd06aad6861bcfab356c385932"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/util.py",
+    "size": 37028,
+    "sha256": "6117943eabe9668f5782d893aa867adae062b71e0fa0ea7245fdb9d85d58a678"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/__init__.py",
+    "size": 8192,
+    "sha256": "cd8503f3e962a601431a5c5dc45d124a0b79a1cd93fddb801d9a1c5e7580b11c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/advapi32.py",
+    "size": 126084,
+    "sha256": "e1b28baa2ff4aa437c0ca29df247e83a5bc934c4a8acf498f37c19fc75980cdc"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/context_amd64.py",
+    "size": 25806,
+    "sha256": "de7ca129507aea0996661843bd620e96601d1f668c433ea9f18b1105ceee78de"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/context_i386.py",
+    "size": 16442,
+    "sha256": "0661384259f9a826143a70067e0e764e62b13bc0462906c3c17bb7d1a0f9bc95"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/dbghelp.py",
+    "size": 47889,
+    "sha256": "d810f28695d8fc57db14c66d68e2fb0364dc9ba61e949426562280fe4d5edc8a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/defines.py",
+    "size": 24278,
+    "sha256": "966d973614e94cce8ee947fcc56972b80c17e5c4aa3913a4fc0b8992da47458d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/gdi32.py",
+    "size": 17230,
+    "sha256": "f558e9acb02d2479508aa2bd0c6dadfdd2d69e8748995958e5b1085a6af2c2b4"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/kernel32.py",
+    "size": 170300,
+    "sha256": "f9d6680aa3418f6bc4ae49590296cd7f303cc6916057571bec96b9cb5a81b375"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/ntdll.py",
+    "size": 23329,
+    "sha256": "956dc47f79cd5f0f05c7ad4012d1dcb7c9642f4d319ee14a2356fb922de19441"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/peb_teb.py",
+    "size": 162608,
+    "sha256": "e91b0b8cee25288d185d70acaa4b548347fd460c9f6b659c96c6a52323ad645c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/psapi.py",
+    "size": 14087,
+    "sha256": "2508709000c03be2c8209595496ae2d85e2d4129269860f181a1010029a94631"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/shell32.py",
+    "size": 14325,
+    "sha256": "fed03183ab01fea936885f9e5fd9b39f9891207f09555d082a73937171139564"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/shlwapi.py",
+    "size": 26506,
+    "sha256": "66f25927f7c732a8b14cc4113b028e4f3714f7bf36271966a13a837d8a0b02dd"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/user32.py",
+    "size": 58815,
+    "sha256": "13021fc7e00205595a2fceb402fe3152367431d95f4cfc4efbc56e9133d6fad7"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/version.py",
+    "size": 37810,
+    "sha256": "a9dacbf6fa5d800d320310e8078cb6ba2b441894b57bf2f86e1c112151ad8eb8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/win32/wtsapi32.py",
+    "size": 11444,
+    "sha256": "cdfbaab6d3355f5f746d175b4ffc1a8292eae7207ab9d1ea565e73222f7fac7d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/lib/winappdbg/window.py",
+    "size": 25104,
+    "sha256": "4abe9c07efe84fe458095267e82c0eca46124a18f89605596a91e47df0d6223c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/SelectMyParent.py",
+    "size": 5026,
+    "sha256": "d2635d8f37f380fa6d718b118ccdcb40f242a8b0d5dd878ac8934d3212f545fe"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/crash_logger.py",
+    "size": 50618,
+    "sha256": "fe82d87c885af2f5d09e7b5fce370a0604c6b5a41921d00bf3fb5e07e4eeaaaf"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/crash_report.py",
+    "size": 5749,
+    "sha256": "d1c94ee2d418251990dacbfbe58b23270cf0a5dfec6517b1973c9d1d6c1ad7b2"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/hexdump.py",
+    "size": 2869,
+    "sha256": "5b3a1e387e416334dbbeabe020186ce2266be4b7ebd2b0eaec838f287e26b400"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/pdebug.py",
+    "size": 10819,
+    "sha256": "591691f4194c6ba63ee80e28cf2fc2bcc2542367615cbe2cf80661689d861c67"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/pfind.py",
+    "size": 16713,
+    "sha256": "76477bacb4b345d7b87a7f874e50cb45463a44ba0130e611f82ceac8dd409db0"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/pinject.py",
+    "size": 3308,
+    "sha256": "14dc5f20a3c81ec08eb187ebddf5594768b35b1701d57cc41364bf0bbc3f331a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/pkill.py",
+    "size": 7231,
+    "sha256": "3093edb87cba609210bd0548bdf56ab9b7fd54f66801b5c3bbd69fbeae32158c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/plist.py",
+    "size": 10677,
+    "sha256": "76293fd52d649aabf652d92e55cad25e74ec9dffe62dea91f3995b52f1324797"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/pmap.py",
+    "size": 5097,
+    "sha256": "cbe7b6f3c903036f02c65ce1828926c5572744dd383191ff62f08353788849d1"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/pread.py",
+    "size": 3816,
+    "sha256": "57fc40960d52576051154049c5b1d96c386181032a8db197fe115a442ea47f2f"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/pstrings.py",
+    "size": 3097,
+    "sha256": "15aa6f1784d3c2608563ee32f300acdd30fabe1765450e38f2f10aed78549ca7"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/ptrace.py",
+    "size": 16358,
+    "sha256": "696a8ca160e8ef1c39eedb4ae2f59b92c90123f5e72f51f837d5829c666c5ece"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/pwrite.py",
+    "size": 3603,
+    "sha256": "a0874a6d7fba6125e795f51fd55d51e0d4d1a786ebe9c32e8b0792ff6e6dd9c6"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/build/scripts-2.7/service.py",
+    "size": 9813,
+    "sha256": "9cb56f18c25dcc43351e0c73ca37c5dcd1d58faa66cf7cd54bac1fe11a359310"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/distro.bat",
+    "size": 8637,
+    "sha256": "ddc6c757b15ac84adabf6f3b807c2de6cf2353312d90c8ea46871c15f651f1fa"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/Makefile",
+    "size": 3136,
+    "sha256": "d476fb416efdb1c75612faf80773301f64cb972bc325255553aba8dff2df887b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/make.bat",
+    "size": 3194,
+    "sha256": "ea81a1047b6b2369a11db7bbac1ef3f04c2fc1886c9830caa480e2478f24668e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/AdvancedTopics.rst",
+    "size": 279,
+    "sha256": "2aed6689a077714f1f6ab4d2ffa15d4741135a74462f0f92954b1cf7158b7b6c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Debugging.rst",
+    "size": 39191,
+    "sha256": "5f5c7b84ed9f94c908939c50148ac304323fd7db7bb73b4367860482d720ee75"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Downloads.rst",
+    "size": 15579,
+    "sha256": "4ddb7bd9ace6e5f94e6b4d30331bb731fe6c8c59bc7e6692834e28490c73d74a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Helpers.rst",
+    "size": 25734,
+    "sha256": "b34a7cb28cf1230812b3f7aa814dec79490fe98681b74f01102c33f53b042a72"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/HowBreakpointsWork.rst",
+    "size": 29359,
+    "sha256": "df07c884f3c9916461389919372bb1331cb7eced8329bb26ed3394cfba0064a4"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/HowLabelsWork.rst",
+    "size": 9864,
+    "sha256": "b99650323590086c0fed5036b2e7ebe8f4c9abec360c00c6eae14db6133432dc"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Instrumentation.rst",
+    "size": 11402,
+    "sha256": "d6d87153de1f4e4a3b137e5aece5d85cd2ff385301995c876bc8dbe0dca0fe0e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/MoreExamples.rst",
+    "size": 4005,
+    "sha256": "9486725cca83d9e8f6dd1ef939438fe9214741eff5edf5812a2f8ee95b079c8d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/ProgrammingGuide.rst",
+    "size": 465,
+    "sha256": "7c53960b2a144348431f5e537921ae34d69a747ab2d88218547e7210c2eb16fa"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Redistribution.rst",
+    "size": 6627,
+    "sha256": "9126d3a13bc97bc991deb08284f1b4d2f601d83e4a7038a2863d372db854d3a8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Screenshots.rst",
+    "size": 8180,
+    "sha256": "881c2914a8ba474f2c03fbe5f03f80b6ac1cedc89763485b9bf49d2b5ca9b1f0"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Signature.rst",
+    "size": 4906,
+    "sha256": "454cb755e0b90e273dc5b037f02129b63f2cb1368ef7d3d321f9cb453f3df6b8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Tools.rst",
+    "size": 3744,
+    "sha256": "2f7665922060f20b6c6526fb8e617f9f9488a3c3d0a0ba3cd716a3b7bf340e85"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/Win32APIWrappers.rst",
+    "size": 3764,
+    "sha256": "bde221b600d6443dbfe2c80ddad3c4fd8b6c8b447333ff35ef335b3a16cd9663"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/api_hooks.png",
+    "size": 519235,
+    "sha256": "c8436b7ef62de27aeaa98fe45f7411c85f39b2351f48eb6c47c89fdc17e6847b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/color.png",
+    "size": 347128,
+    "sha256": "bd0609f47dbf511b8d40175a818b207f9e6ae1e688f543d80a72260183eb7073"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/crash_logger.png",
+    "size": 229540,
+    "sha256": "917883113cb6634c1658e8a30a40fa66e6ea6197140c84a85ca14747e3fa71f8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/crash_logger_2.png",
+    "size": 373858,
+    "sha256": "9f8fcbd7ea5ac75ad74d5225de86873f1e73aa46411b9be9bdaa913195561141"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/dep.png",
+    "size": 326648,
+    "sha256": "5ad4319f0aa88b8d5351e80471208ee462e76c5a31d1fc0a83a2793128484402"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/disasm.png",
+    "size": 291190,
+    "sha256": "8dd6a5f26ea7235a4d7eb91592773e2296d028e3104e187bf1b8de3fcacc59db"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/find_alnum.png",
+    "size": 471063,
+    "sha256": "11513a2437497791ec5338b8d8ef74b3f3003604ab9f1fadd29ceefb2ae67e0e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/memory_dump.png",
+    "size": 303603,
+    "sha256": "64e5a7d693b7a4761e3520b83b0f86d171ed26040cc17561e86d38fae67a964f"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/pdebug.png",
+    "size": 184924,
+    "sha256": "615255f1d20f5f1f1d987fd79e624f5c607b757a46a225d0cfd762882cc2d4fd"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/platform.png",
+    "size": 327619,
+    "sha256": "21b4da18c87eaf6ebdc3f48a03f2c407f4f76d9ad89556fe0d65f94de6d86978"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/plist.png",
+    "size": 329228,
+    "sha256": "8b373c26195b20d8430591d61d3d0992e5f3fad32cf75a912738780556f09d19"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/pmap.png",
+    "size": 347824,
+    "sha256": "614ba64e8f71e82a44d14b477695eabb59fb0e9bc3bc4458e06fa344da3ada8b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/ptrace.png",
+    "size": 164531,
+    "sha256": "f421e763fb58f346ddaa0f7858aaf7dbfa84812d4b96cf205f98a20bb54930fb"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/registry_search.png",
+    "size": 333030,
+    "sha256": "7d63837b907cdc58fdcb8fbce21ab8d2a1fc6eb00df474b9ccf357e0df68bb3d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_images/screenshot.png",
+    "size": 448763,
+    "sha256": "e11770020a21cdc28a523a264c5f34de3b570083f4b63800b7493ddd9c59e846"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_static",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_static/bsd.txt",
+    "size": 1548,
+    "sha256": "680b2eff9cdf41e6d70b13840b039881466860345d44b81920fb355c770b4ff6"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_static/crash_logger.png",
+    "size": 26992,
+    "sha256": "84fb3dd6fdf7941ad19869d1724870286d3900168cfa58cd9f6c83438dadcdfe"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_static/favicon.ico",
+    "size": 3262,
+    "sha256": "677ddf5a47347a082139de31514077611e3492b27d21511d86ee7bc7a50fd8ed"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/_static/labels-syntax.png",
+    "size": 2302,
+    "sha256": "d70b0fdec60eb7ca189607458584eeb6dc20531c139b39bb447a6f04a3c4514c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/conf.py",
+    "size": 6533,
+    "sha256": "c52a80b61048aebb53e124506b234fa5e8f65bd6b0824cb5c178c450e077abf0"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/doc/source/index.rst",
+    "size": 8392,
+    "sha256": "eb778a4dfd55423cde088d8d5cd4bb725ade80bfd4bdff59731351a65e33c9ff"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/epydoc.cfg",
+    "size": 351,
+    "sha256": "bc682ec8b2a490923085da46c7f3de86e35b253a0fc5bfaa581221c7e03fd481"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/01_start.py",
+    "size": 1932,
+    "sha256": "107362c2c78177612f1b2d1b7f151589aef65bf763672aa1b00fb1c03040084d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/02_attach.py",
+    "size": 1988,
+    "sha256": "97a70f123e42d3901c34e852e05ae6bcf261d671b9cd173fb7466be2a49c6d3f"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/03_find_and_attach.py",
+    "size": 2283,
+    "sha256": "e41d5ff03f6d80624b7131474a779fe180a8c91510705354257e1e33b9826bea"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/04_kill_on_exit.py",
+    "size": 2320,
+    "sha256": "07402e308ea26a01084c296dda22b2de2f32165fbd085b59e22109a35886eb8f"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/05_interactive.py",
+    "size": 2235,
+    "sha256": "8041157adf95921a9526b10d4e1c6a4968e77a3c3848fd84ebb2322d8881ee0a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/06_debug_events.py",
+    "size": 4157,
+    "sha256": "72f2f0159a949a7b5fade84a69c5ff0159d0f4ed07a39eb6e2d83b289cccc5b1"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/07_crash_dump.py",
+    "size": 4573,
+    "sha256": "099b3cb6a216bb09afe774c903e4c18dcafc7fdd8a0078252ad3e83a7e23d8f2"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/08_tracing.py",
+    "size": 3098,
+    "sha256": "43a88d80addbfab55c8767c353d4c9ac94fc9e70887e48fcc72b946300514089"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/09_api_hook.py",
+    "size": 5907,
+    "sha256": "5cee535066a2fbb52bd40836b5c0b1e99cf93edebee6fdc11f13e34cefe04699"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/10_event_sifting.py",
+    "size": 2910,
+    "sha256": "e138aff322bc6fc27aec0068c9b8e566b8dc10eb896d4b916885447d18882c2b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/11_breakpoint.py",
+    "size": 3809,
+    "sha256": "052a8df801e0992f2544d7e6f727b1a10b6a37706381054b8f2d69b0cf810ab2"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/12_hook_function.py",
+    "size": 4024,
+    "sha256": "c4df04a298c85054b386d11123607c5036a8e5b4695cf8bd0309ddbd33e9c83c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/13_watch_variable.py",
+    "size": 6005,
+    "sha256": "eb8969c6f8006dbfa8b89d61e6b208675e60018d2fcc59022dd72598ceadd7f9"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/14_watch_buffer.py",
+    "size": 5717,
+    "sha256": "ee7c676d73b4a9b4d4d55fbd417a29400b5f9fd2c70a094d349487e160424d8e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/15_get_label.py",
+    "size": 2383,
+    "sha256": "8b02c2e56c0f7a26a607fe20d26026adfcd89201d678fdb41e449a3e0b6ac2c4"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/debugging/16_resolve_label.py",
+    "size": 2347,
+    "sha256": "43a08f00eea33c4b8db33b3b7f1622a7dd781583b58438658e4361b37d4a119b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/helpers",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/helpers/01_colors.py",
+    "size": 3322,
+    "sha256": "2cd543ab92d1b4de8bc1bd1c0845f85746362774c0722884531780a3319d9fc2"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/helpers/02_table.py",
+    "size": 2485,
+    "sha256": "fa2db9fa9253a13c980243fd06a4ff4d2c4ca84df470e7d072e69c4f45d2b7c6"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/helpers/03_debug_log.py",
+    "size": 2932,
+    "sha256": "7b5633fe4fc182b54d45f7b0201feceb068c2bc6e53481cd5d6ac4b85f58dcab"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/helpers/04_dump.py",
+    "size": 2944,
+    "sha256": "ed7924345bead42d3dc92fab3479418a0837b36e7717641fad830f63824052a9"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/helpers/05_path.py",
+    "size": 2310,
+    "sha256": "89c6cf3684bbe4cd524467f5fd0c4a625431551d633308ba21dd9243855da970"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/01_platform.py",
+    "size": 1994,
+    "sha256": "baad92b78136c17eecf4c2765edb17a73b6fcfd3525879fd33dcdc066d585009"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/02_show_processes.py",
+    "size": 1866,
+    "sha256": "9c7760f315dd3de24cb447510cf98f263bdd911522512007811c8a11bf36ae04"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/03_start.py",
+    "size": 2053,
+    "sha256": "c5aa867cec04c3526d6a6ee1f7091e0d1d907cc7dcf3157e6e805091c4e206a6"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/04_show_threads_and_modules.py",
+    "size": 2467,
+    "sha256": "bcc9f670e402a02593350ae9605e521b9ff15e8cfc872dbfcb6ee06239b5b623"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/05_kill.py",
+    "size": 1996,
+    "sha256": "2429b4d436e4c9a6857bdbfe2929e8ff1d84078852b88edde7b6b8cfd83c2d29"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/06_read_memory.py",
+    "size": 2427,
+    "sha256": "0872b76a15b03b3bcf78d6ea9a9d3d1cc379bd547bd800ab72e4b33dc8b78056"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/07_command_line.py",
+    "size": 2219,
+    "sha256": "15ffb82be7cac5b465335f23be23daa48412781bcf7e187a98ba0312fb037ee3"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/08_environment.py",
+    "size": 2228,
+    "sha256": "7d76e864a7646eef14bc84c2583709178241b6c7a61150deb920ba94561bc866"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/09_inject_dll.py",
+    "size": 2118,
+    "sha256": "e8b673cc9944ce2f71105cb667799346079140443b6edb9e14d62051575b5166"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/10_memory_map.py",
+    "size": 4925,
+    "sha256": "303a4ce195945a295d4246705cae837275298c39c22a5fb8ea211f85745a3e60"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/11_memory_search.py",
+    "size": 2442,
+    "sha256": "ee57442febea752ac7895336589b16b4e0e8b1da2c7a2ce3e490760b6205a290"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/12_strings.py",
+    "size": 2197,
+    "sha256": "9f1a1f74b546c09bb39b93086315a4ab54cc3f405af2b7a021ce047d5e909648"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/13_freeze.py",
+    "size": 3252,
+    "sha256": "766e6f396de6b9fd4af0138b9ee9efc4e934e3652e492632bcfb0eb3c2c4610c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/14_registers.py",
+    "size": 2417,
+    "sha256": "83f603464d0cb07acf728710d6a642e66c4004fe6bf79c19efdb995f46d67c54"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/15_disassemble.py",
+    "size": 2685,
+    "sha256": "ea008b3c56c74c6afdc77c282b0c76db1ab9528171c6a7873007f06aebca9465"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/16_resolve_api.py",
+    "size": 2734,
+    "sha256": "95055389284f1fa9939bce6e399b493595d0202f13e15ebf6b6804da9d78f8d3"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/17_list_windows.py",
+    "size": 1982,
+    "sha256": "f2b6210dd1e5cd032c1de3ac6a3b8d376df7d74614e34e9e662527618a39d5a5"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/18_minimize_all.py",
+    "size": 2262,
+    "sha256": "b40f86844b4800f951210c35112e238a1fd9ee751343e4a238c57a5d255eff0a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/19_show_window_tree.py",
+    "size": 2672,
+    "sha256": "26ff1780d031d43b20fca6455f33022906ae73e1d73d75fc42b2c201fce8615d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/20_get_window_at.py",
+    "size": 2589,
+    "sha256": "173cbe57ce64dd8231483f8955b63ae8cbdad241ce79bad6563174cf66a57004"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/21_find_window.py",
+    "size": 3199,
+    "sha256": "893b1c3393e00721592153f76c4679ae4a7901c56f0f254a9ca529c9b6fff862"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/22_kill.py",
+    "size": 3666,
+    "sha256": "32b8bc4b65360f1493a5908acad8c3c392a3ab332147f497772224bd87813d03"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/23_registry_export.py",
+    "size": 4742,
+    "sha256": "135cc74ea6d347ff2523d12c07d3932d2d53011e32735c55d24e6debfbf900da"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/24_registry_search.py",
+    "size": 4245,
+    "sha256": "4aa8bd50393fd49c7dccbe49dcb51cdc4f77814f1ae5576181c472fbe0f91512"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/25_services.py",
+    "size": 3505,
+    "sha256": "8236f71595ab1dc431bed5bc81d3158dd6557fad39fb94437c7710713adc5295"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/instrumentation/26_service_restart.py",
+    "size": 3938,
+    "sha256": "01f3bb8596376d0e8acf8be7ec4509e3a57cc208d1c7d8fcadf0a33042c6b2b2"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/miscellaneous",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/miscellaneous/01_debug_timeout.py",
+    "size": 2943,
+    "sha256": "02c8bfab9d64d8cd6f45ed3308d11f3a261ddb0af84b0076070bacd25864d726"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/miscellaneous/02_memory_dump.py",
+    "size": 6910,
+    "sha256": "25f83cb3d0073ccef33cf26f898cdf6dc351f6bbc0daed9b4adf412d46800517"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/miscellaneous/03_find_alnum.py",
+    "size": 4959,
+    "sha256": "73fbe48245efe9aff0e47c2261a30917aff802f49c6b8e3f12846e8d7a77f3d2"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/miscellaneous/04_dep.py",
+    "size": 3585,
+    "sha256": "f5096334ee5777da7b945f9963ff8e530045d2e12c18fb534436adb2f4af9d90"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/miscellaneous/05_disasm.py",
+    "size": 3360,
+    "sha256": "58a7fb71b2540d1e7ac99957db5e6d76349aebe61ee7b4db3035ad1331270d0f"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/miscellaneous/06_atoms.py",
+    "size": 2198,
+    "sha256": "60340aea4de8f4240f950caafbcc127126fdb95b28723e3d655b277012c9a724"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/win32_api_wrappers",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/win32_api_wrappers/01_search_path.py",
+    "size": 2000,
+    "sha256": "8a826d3a09e854d230eb7cb682f3388c3b09022558cee2e42fbff105ba3b47dc"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/win32_api_wrappers/02_kill.py",
+    "size": 2053,
+    "sha256": "5e9a287c781180806e247019e9bc949c8dfd579893a5d5ac21f5de411962f4ff"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/win32_api_wrappers/03_heap_walking.py",
+    "size": 3060,
+    "sha256": "07516a7bb5a3f7ced1016ec6ce6764d9f8e44a989fd31589028880e6999de61a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/win32_api_wrappers/04_show_dlls.py",
+    "size": 2879,
+    "sha256": "ea9d457901775bd299f4eb92b2aa4b449a1d3a2f0a00de00fbe6c52d77caaf78"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/examples/win32_api_wrappers/05_show_drivers.py",
+    "size": 2738,
+    "sha256": "1ecd890f88e3d3fff330a122ee4a022f5360e1afe1b4bd52c5dad9b7566561dd"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/install.bat",
+    "size": 1848,
+    "sha256": "47717acbd26023ca0e3b13b02c1f21249b679a1413c4e2f87194a92587e296d2"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/install.cfg",
+    "size": 664,
+    "sha256": "f6ee9501635926b2c16a54767dcba6ee4eff5513ceaaea302a0daca166a20c8e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/setup.cfg",
+    "size": 34,
+    "sha256": "31107a9ccbed8e87e9e9db20eac615ecd0dbd42a437772a78ae582e307ae5f77"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/setup.py",
+    "size": 5683,
+    "sha256": "94b973655ff2d59230daf38a73f0f9968157f3b9b6fd51a6947235edcd796eec"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/test.py",
+    "size": 3062,
+    "sha256": "305f2bf6953fa9aa2e674d6c9b201cfd294e7f4ab59c41ed718a7a69bc44d66e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/SelectMyParent.py",
+    "size": 5019,
+    "sha256": "7af706f34bbfc4328791d4934ca7dacd5c0014e7d4227673c07adb27d428eb8a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/crash_logger.py",
+    "size": 50611,
+    "sha256": "41e315ee03d7fb9cfe0d9bbefff5d310ff9b2f85d7887280621e33f7fe69a334"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/crash_report.py",
+    "size": 5742,
+    "sha256": "aaf33003285f26f78eb56e7fe87ba8f8771d7a30f69ce38ba0298c776e88cb0b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/example.cfg",
+    "size": 4966,
+    "sha256": "4bc0d5fdc0ca31809850a8af77e832f247a0cbba4283c2ef4633bc510cc9fded"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/hexdump.py",
+    "size": 2862,
+    "sha256": "83b242dfcb08eddd760e00a5c0ebed0c096defc66367aaa63cb8c5920edee5e6"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/pdebug.py",
+    "size": 10812,
+    "sha256": "e2e827b8d69368d2864f2d04370ad609414b6c48bad80211bc4f7341e80803fb"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/pfind.py",
+    "size": 16706,
+    "sha256": "fce696192c865e3d1e5ab5da6f685f13740a239658a15ff90487ed2f07b1b299"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/pinject.py",
+    "size": 3301,
+    "sha256": "f5147854f5c3483c13952c51564fbbd726d0f77c57ef8d4a126a2e198da2246c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/pkill.py",
+    "size": 7224,
+    "sha256": "3f19a6f69880aad5b704ded56ecfac6f7cb3bd04212a988861f0ca02c48e6019"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/plist.py",
+    "size": 10670,
+    "sha256": "b19f836892db9c25ef2edf4b2117759fc0a95b4f2e79d345875a0ed824a831e2"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/pmap.py",
+    "size": 5090,
+    "sha256": "317a2dea2af25bc9fc490d1807b231be3eebd8ecc870aef019ab69c05c0995f9"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/pread.py",
+    "size": 3809,
+    "sha256": "58f7b4f332db18882ff6f6e0e5bdcf0c3b55a8f81c244ad767abbd4587bcb49c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/pstrings.py",
+    "size": 3090,
+    "sha256": "448f205a1aae3565c26c67a440c6073825c3cbabe3feaa5b011a4af8e66d2822"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/ptrace.py",
+    "size": 16351,
+    "sha256": "ddb52c5795037eafec01c7a0bdee94c59786749016f1f26a4fb9f86e93935714"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/pwrite.py",
+    "size": 3596,
+    "sha256": "ccaaf2f2485a00846037b156151067126ccbf1bcdd2770a25ad7c7e203512998"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/tools/service.py",
+    "size": 9806,
+    "sha256": "53bdddba680922a319c855cd48fff1b27e62a5935c43b3b2d107a7797a6b5f5d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg.hhp",
+    "size": 622,
+    "sha256": "c28a37454cf61a803b0b80b0ad34e97ba916e6eddd4de81c585f6c35f7617748"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/__init__.py",
+    "size": 8226,
+    "sha256": "06113075719928d56b441d69fd686432bedf4bcb4442eef51bc5a1f31128b186"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/__init__.pyc",
+    "size": 4509,
+    "sha256": "96d622747a89d9d6d234153e29ac499c0e6f7ca7d903b06b9ffb44e21d34639a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/breakpoint.py",
+    "size": 172699,
+    "sha256": "d483841f36a339ddb5a6e20ed620b46423d6c8feb70c3bde26e055ea11fa0e49"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/breakpoint.pyc",
+    "size": 138108,
+    "sha256": "71a2daca56ea86593c5975c4f67f0be3a0725bfbabf85931a3adbbeca7ff9fa9"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/crash.py",
+    "size": 67257,
+    "sha256": "c1f6073802bcbe160b829da80e3194972436448b2bc901355c85eb1d8fd94ca6"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/crash.pyc",
+    "size": 58263,
+    "sha256": "61168c081df3b95c30599e99deaca79a6dab2c8318acee87379e8bff85b02c00"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/debug.py",
+    "size": 59730,
+    "sha256": "b470c744cf7a485bb82465abffe6b9f58753f02f4236e8320a319561f2de65b8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/debug.pyc",
+    "size": 39913,
+    "sha256": "078f8667fd83c7c0fbd1b618544e7f3c82251d32c35531942b17500ceaeedb99"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/disasm.py",
+    "size": 26231,
+    "sha256": "11b7a039dde27a937bc6b649c405eff3eebff04d3d0e3f8a27533945121eca4a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/disasm.pyc",
+    "size": 16167,
+    "sha256": "d7f57c674773cda11632864d4b2e27600124535a883cc6d30c46825b4040cc7e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/event.py",
+    "size": 68871,
+    "sha256": "686e50244ab0cf5fbeab6fc42cd9f3aafb865002ac21111925bc6b6245919139"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/event.pyc",
+    "size": 56169,
+    "sha256": "bcf2d09050c3e1e3109308b509a59ffb300a1afc912091efffb109671af665f6"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/interactive.py",
+    "size": 88182,
+    "sha256": "f1bd9d6d586e34e206b1d3876c77e80e1318e9c90910385563c476c652a37050"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/interactive.pyc",
+    "size": 64953,
+    "sha256": "25d3543c63fa7ce32b2878840bc6079a4b5b58edf22acda17002cd6490652f3c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/module.py",
+    "size": 72332,
+    "sha256": "8ee7942e445f8c7fa29f2fc9465edba81862290a9150e8f5974d8fe240d4519c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/module.pyc",
+    "size": 50786,
+    "sha256": "65fe7e5504278413bd99cabde5e94e217733fb23286014b5001373522c4c078d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/plugins",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/plugins/README",
+    "size": 49,
+    "sha256": "8efd4ce2c5c19a44978c21e9fb6d08a41e6726a9b8e5b665adf3817464b5e37b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/plugins/__init__.py",
+    "size": 1715,
+    "sha256": "c41443eef14497bd678b85af25ea03a5cdc01d4bede63e0d63e92f130dcc47e1"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/plugins/do_example.py",
+    "size": 2021,
+    "sha256": "b84ae23bba982e890fe8cc7459b7d3ff20d3c744bdd9ef1b8c60f3c45393d1c8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/plugins/do_exchain.py",
+    "size": 2313,
+    "sha256": "5204005364cd34bfe1eedce8e59a67117d21318781c077e667bfd7dc1cbfeff5"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/plugins/do_exploitable.py",
+    "size": 2184,
+    "sha256": "b570f93cb6008db5b8c9f41dc635bc5ed7800a2a291eda79b5d7df450ff487f3"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/plugins/do_symfix.py",
+    "size": 1886,
+    "sha256": "8904999b90253d279408c24397057bf8c341d138221d77527b3c4e8aa4b4139d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/process.py",
+    "size": 187253,
+    "sha256": "2272f9707d793d1dc4d53f58eb8270bb1d1d0599ff66a8368b2c127b4804b708"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/process.pyc",
+    "size": 142018,
+    "sha256": "9b57991748e71c279867d999d1de1c6f58bf1b0f7fc35fa3500db2975c8d3064"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/registry.py",
+    "size": 22097,
+    "sha256": "5b89d153f0074f3ddf38f8e0a3389e406b41874a488d4f9fe02bcca32f16aa9d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/registry.pyc",
+    "size": 19026,
+    "sha256": "327541644a928dbae132230fa2ccd079605d7f200f67e1b6645df224824214de"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/search.py",
+    "size": 24225,
+    "sha256": "1f29b3c7745fde7fae4088559003fdb8d9ac04e47256eb05acf146094384da14"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/search.pyc",
+    "size": 18635,
+    "sha256": "0612bb6dbb7d483965eeff3036712da5a1318d9483589316387e9b2749d5cfa3"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/sql.py",
+    "size": 35939,
+    "sha256": "9e48443ae92d83e4fd53bd52f8a1d5656f375d2f989ccab8e6b75a8a03ae17c0"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/sql.pyc",
+    "size": 26303,
+    "sha256": "b7ef39921522446c917cab799d7a3852ad05b365cba0127fbd2429df117f4a64"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/system.py",
+    "size": 47757,
+    "sha256": "18b68e628cc339006525fdb60b1a8862e9fc1ba039ad865a32ef8ebb82e29c73"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/system.pyc",
+    "size": 40223,
+    "sha256": "8844fa8ca0507b34bb7157ce05c12f4fde7ea831e05488f605ea8f2f6497fd6e"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/textio.py",
+    "size": 64248,
+    "sha256": "e028ad1af719f92b4c3a77e6b6e71cf9eb8f71e8b238336dd83d36bc3b4ee28d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/textio.pyc",
+    "size": 54612,
+    "sha256": "4779a345d26ec1ac36a16b67ef29ed8f1ddeeff0754b279edfae307bce1e0d3b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/thread.py",
+    "size": 77722,
+    "sha256": "8c4426b952453f17d9718704e6576015cdb053bd06aad6861bcfab356c385932"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/thread.pyc",
+    "size": 66416,
+    "sha256": "d54b0f360f98df7477e8f954c5984b6c150c395382dc8a00c6e0233147e13264"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/util.py",
+    "size": 37028,
+    "sha256": "6117943eabe9668f5782d893aa867adae062b71e0fa0ea7245fdb9d85d58a678"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/util.pyc",
+    "size": 26866,
+    "sha256": "b32ed80ff04af901788a0a8310039b509192182b137081752655746b23f5fb6b"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/__init__.py",
+    "size": 8192,
+    "sha256": "cd8503f3e962a601431a5c5dc45d124a0b79a1cd93fddb801d9a1c5e7580b11c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/__init__.pyc",
+    "size": 5324,
+    "sha256": "d70db3877d30ce4b90a99c184f17ff4a09fae7a1b4a4b8a69731cfef1a658546"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/advapi32.py",
+    "size": 126084,
+    "sha256": "e1b28baa2ff4aa437c0ca29df247e83a5bc934c4a8acf498f37c19fc75980cdc"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/advapi32.pyc",
+    "size": 76040,
+    "sha256": "e0a74746995e1ec7ec3395a9ff833efaaeb1af6fc84e04887fdbd900a13502c8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/context_amd64.py",
+    "size": 25806,
+    "sha256": "de7ca129507aea0996661843bd620e96601d1f668c433ea9f18b1105ceee78de"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/context_amd64.pyc",
+    "size": 15040,
+    "sha256": "81095e83fb7fb92813bf1d4e6aee395a8302bc5555633b1f5b84bdf5f13d7114"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/context_i386.py",
+    "size": 16442,
+    "sha256": "0661384259f9a826143a70067e0e764e62b13bc0462906c3c17bb7d1a0f9bc95"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/context_i386.pyc",
+    "size": 9056,
+    "sha256": "6a0265c4121d0df208ef5a7967e0cf62ba5c0c77ca271809479e1377c4bbee6c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/dbghelp.py",
+    "size": 47889,
+    "sha256": "d810f28695d8fc57db14c66d68e2fb0364dc9ba61e949426562280fe4d5edc8a"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/dbghelp.pyc",
+    "size": 26404,
+    "sha256": "c9e88bbb82481739967eda240324bb1573f249a2c63e0759730d09ffd79df3e1"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/defines.py",
+    "size": 24278,
+    "sha256": "966d973614e94cce8ee947fcc56972b80c17e5c4aa3913a4fc0b8992da47458d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/defines.pyc",
+    "size": 19075,
+    "sha256": "821be76d154924b0226d9d4717e5cac8f47c7c8aa43f47a5f4f8edcce9437daa"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/gdi32.py",
+    "size": 17230,
+    "sha256": "f558e9acb02d2479508aa2bd0c6dadfdd2d69e8748995958e5b1085a6af2c2b4"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/gdi32.pyc",
+    "size": 11766,
+    "sha256": "c8ed4e23099a296bd8f6abc949b1b33335e58614ec99a39faf993430ef49b24f"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/kernel32.py",
+    "size": 170300,
+    "sha256": "f9d6680aa3418f6bc4ae49590296cd7f303cc6916057571bec96b9cb5a81b375"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/kernel32.pyc",
+    "size": 115746,
+    "sha256": "512e7658f9de2c928d9062873b9e4879ca09da6ec20cee70bb035ebc80db9c55"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/ntdll.py",
+    "size": 23329,
+    "sha256": "956dc47f79cd5f0f05c7ad4012d1dcb7c9642f4d319ee14a2356fb922de19441"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/ntdll.pyc",
+    "size": 12776,
+    "sha256": "953c6efaa3f482c2d58587fddd243b9d50a41ad9ac5e175402b8593563d9e7ff"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/peb_teb.py",
+    "size": 162608,
+    "sha256": "e91b0b8cee25288d185d70acaa4b548347fd460c9f6b659c96c6a52323ad645c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/peb_teb.pyc",
+    "size": 43691,
+    "sha256": "eecce95a21b4265767763f1cb6ce1248e6352a57ed3ceee792d2b14b7eb9bd79"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/psapi.py",
+    "size": 14087,
+    "sha256": "2508709000c03be2c8209595496ae2d85e2d4129269860f181a1010029a94631"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/psapi.pyc",
+    "size": 8438,
+    "sha256": "4b940f57c14a9a55a9401893aac12efa9f4dc14a3e4f40d232545373c01b0416"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/shell32.py",
+    "size": 14325,
+    "sha256": "fed03183ab01fea936885f9e5fd9b39f9891207f09555d082a73937171139564"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/shell32.pyc",
+    "size": 9894,
+    "sha256": "862e2743f5f309688e367fc3189e03ac63a7b3d7cc5dc5e0e39c3671df2d7185"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/shlwapi.py",
+    "size": 26506,
+    "sha256": "66f25927f7c732a8b14cc4113b028e4f3714f7bf36271966a13a837d8a0b02dd"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/shlwapi.pyc",
+    "size": 19680,
+    "sha256": "717b9f62c176328ae4b1dbb5e9bcf7f415eff9db955ead84f08e69b500937108"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/user32.py",
+    "size": 58815,
+    "sha256": "13021fc7e00205595a2fceb402fe3152367431d95f4cfc4efbc56e9133d6fad7"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/user32.pyc",
+    "size": 46444,
+    "sha256": "fc2b182bef4226f68444cf1d6cb0228c7480d2c5f08e89d4dc829704cd411e62"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/version.py",
+    "size": 37810,
+    "sha256": "a9dacbf6fa5d800d320310e8078cb6ba2b441894b57bf2f86e1c112151ad8eb8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/version.pyc",
+    "size": 27566,
+    "sha256": "d7747534c25757057b67a8968dbc986d329d19b065c435ac14a166ddb5c848d8"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/wtsapi32.py",
+    "size": 11444,
+    "sha256": "cdfbaab6d3355f5f746d175b4ffc1a8292eae7207ab9d1ea565e73222f7fac7d"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/win32/wtsapi32.pyc",
+    "size": 5019,
+    "sha256": "b73df59ca172d19f290d5aee21c68651c25f522fb21c5ea2bd02e1f3f89f8227"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/window.py",
+    "size": 25104,
+    "sha256": "4abe9c07efe84fe458095267e82c0eca46124a18f89605596a91e47df0d6223c"
+  },
+  {
+    "path": "winappdbg-winappdbg_v1.6/winappdbg/window.pyc",
+    "size": 23020,
+    "sha256": "60e61ae3c715860af13f061b4be10cc6309f378dfbc633cd2d20d0d4646ced44"
+  }
+]
