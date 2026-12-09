@@ -609,6 +609,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("TEKHEX_DATA") ||
             entry.type == QStringLiteral("LHA_FILE") ||
             entry.type == QStringLiteral("PMA_FILE") ||
+            entry.type == QStringLiteral("PEA_FILE") ||
             entry.type == QStringLiteral("UNREAL_PAK_FILE") ||
             entry.type == QStringLiteral("QUAKE_PAK_ENTRY") ||
             entry.type == QStringLiteral("NARC_FILE") ||
@@ -624,6 +625,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("RAR5_FILE") ||
             entry.type == QStringLiteral("LHA_DIR") ||
             entry.type == QStringLiteral("PMA_DIR") ||
+            entry.type == QStringLiteral("PEA_DIR") ||
             entry.type == QStringLiteral("LHA_SYMLINK") ||
             entry.type == QStringLiteral("SZDD_FILE") ||
             entry.type == QStringLiteral("RESX_DATA") ||

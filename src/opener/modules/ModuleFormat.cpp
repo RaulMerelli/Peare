@@ -31,6 +31,7 @@
 #include "Base16Module.h"
 #include "QuotedPrintableModule.h"
 #include "LhaModule.h"
+#include "PeaModule.h"
 #include "UnrealPakModule.h"
 #include "ZpaqModule.h"
 #include "../compression/Crc32.h"
@@ -924,6 +925,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    if (PeaModule::hasHeader(file.peek(10)))
+        return {ModuleFormat::PEA, 0, QStringLiteral("PEA archive"), {}};
     if (file.peek(4) == QByteArrayLiteral("IsZ!"))
         return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
     if (ZpaqModule::hasHeader(file.peek(20), file.size()))
@@ -1938,6 +1941,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (PeaModule::hasHeader(data))
+        return {ModuleFormat::PEA, 0, QStringLiteral("PEA archive"), {}};
     if (data.startsWith(QByteArrayLiteral("IsZ!")))
         return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
     if (data.startsWith(QByteArrayLiteral("EGGA")))
@@ -2374,6 +2379,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (PeaModule::hasHeader(data))
+        return {ModuleFormat::PEA, 0, QStringLiteral("PEA archive"), {}};
     if (data.startsWith(QByteArrayLiteral("EGGA")))
         return {ModuleFormat::EGG, 0, QStringLiteral("EGG archive"), {}};
     if (data.size() >= 8 && data.startsWith(QByteArrayLiteral("ALZ\x01")) && data.at(7) == 0)
@@ -2669,6 +2676,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::CHM: return QStringLiteral("CHM");
     case ModuleFormat::LHA: return QStringLiteral("LHA");
     case ModuleFormat::PMA: return QStringLiteral("PMA");
+    case ModuleFormat::PEA: return QStringLiteral("PEA");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");

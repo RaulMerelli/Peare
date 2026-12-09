@@ -149,6 +149,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_APPLE_DOUBLE: return QStringLiteral("AppleDouble");
     case PEARE_CONTAINER_MAC_BINARY: return QStringLiteral("MacBinary");
     case PEARE_CONTAINER_BINHEX: return QStringLiteral("BinHex 4.0");
+    case PEARE_CONTAINER_PEA: return QStringLiteral("PEA");
     case PEARE_CONTAINER_QUAKE_PAK: return QStringLiteral("Quake PAK");
     case PEARE_CONTAINER_NARC: return QStringLiteral("NARC");
     case PEARE_CONTAINER_XXE: return QStringLiteral("XXencode");

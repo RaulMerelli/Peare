@@ -417,6 +417,8 @@ add_library(PeareOpener SHARED
       src/opener/modules/QuotedPrintableModule.cpp
     src/opener/modules/LhaModule.h
     src/opener/modules/LhaModule.cpp
+    src/opener/modules/PeaModule.h
+    src/opener/modules/PeaModule.cpp
     src/opener/modules/SevenZipModule.h
     src/opener/modules/SevenZipModule.cpp
     src/opener/modules/Rar4Module.h

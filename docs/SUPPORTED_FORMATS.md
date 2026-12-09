@@ -117,6 +117,7 @@ package-specific limits on ZIP-based files.
 | `.egg` | ALZip EGG archive | Store, Deflate, BZip2, LZMA, AZO, ZipCrypto, AES, LEA, solid, and split volumes; see [EGG Reader](formats/EGG_READER.md). | Yes | No |
 | `.ace` | ACE archive | ACE 1.x and ACE 2.0 archives; coverage and limits are listed in [ACE Reader](formats/ACE_READER.md). | Yes | No |
 | `.zpaq` | ZPAQ | Level 1/2 streaming and journal archives, entropy models, encrypted archives, and multipart input. Encrypted archives require the `.zpaq` suffix because encryption removes the signature. See [ZPAQ Reader](development/ZPAQ_READER.md). | Yes | No |
+| `.pea` | PEA | Revisions 1.0-1.6; PCOMPRESS0-3, split volumes, supported checksums, AES/Twofish/Serpent encryption, and PBKDF2/scrypt/hybrid cascades; see [PEA Reader](formats/PEA_READER.md) | Yes | No |
 | `.pak` | Unreal Engine PAK | Reader variants, encrypted-key syntax, codec coverage, and limits are listed in [Unreal PAK Reader](formats/UNREAL_PAK.md). | Yes | No |
 | `.pak` | Quake PAK | `PACK` directory archive; entries are exposed as uncompressed byte ranges. See [Quake PAK](formats/QUAKE_PAK.md). | Yes | Yes |
 | `.narc` | Nintendo DS NARC | Nitro FATB/FNTB/FIMG archive; named and unnamed file entries. See [NARC](formats/NARC.md). | Yes | Yes |

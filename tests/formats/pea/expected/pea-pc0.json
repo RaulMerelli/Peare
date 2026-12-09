@@ -1,0 +1,19 @@
+{
+  "container_format": "PEA",
+  "tree": [
+    {
+      "path": "pea-fixture/formats.md",
+      "size": 23399,
+      "is_container": false,
+      "format": "PEA",
+      "sha256": "f344840f18ec45204701edf3c97141b4151e43f5c82d6bb37e2a9b3c1f5033b1"
+    },
+    {
+      "path": "pea-fixture/payload.txt",
+      "size": 1155,
+      "is_container": false,
+      "format": "PEA",
+      "sha256": "a4adce0451504433597c9a3ea3e0259f4ff0f978f084ce7fa17f89527f88e294"
+    }
+  ]
+}

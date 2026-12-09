@@ -50,6 +50,7 @@
 #include "Base16Module.h"
 #include "QuotedPrintableModule.h"
 #include "LhaModule.h"
+#include "PeaModule.h"
 #include "SevenZipModule.h"
 #include "Rar4Module.h"
 #include "Rar5Module.h"
@@ -321,6 +322,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
         QFileInfo(filePath).suffix().compare(QStringLiteral("zpaq"), Qt::CaseInsensitive) == 0)
         return ZpaqModule::open(filePath, password);
     if (!info.isValid()) return peare::makeUnique<DetectedModule>(std::move(info));
+    if (info.format == ModuleFormat::PEA) return PeaModule::open(filePath, password);
     if (info.format == ModuleFormat::RAR4) return Rar4Module::open(filePath, password);
     if (info.format == ModuleFormat::RAR5) return Rar5Module::open(filePath, password);
     if (usesPositionedArchiveReader(info.format)) {
@@ -1398,6 +1400,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
             logicalName);
     if (direct.format == ModuleFormat::LHA)
         return LhaModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::PEA)
+        return PeaModule::open(data, logicalName, password);
     if (direct.format == ModuleFormat::SEVEN_ZIP)
         return SevenZipModule::open(data, logicalName, password);
     if (direct.format == ModuleFormat::Unknown && LhaModule::hasHeader(data))
