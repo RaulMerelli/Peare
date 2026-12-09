@@ -339,6 +339,9 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
         return open(source, filePath, QString(), password, tibxPrivateKey, tibxKeyPassphrase);
     }
     if (info.format == ModuleFormat::PE) {
+        ModulePtr sfx = SevenZipModule::openSfx(
+            std::make_shared<fs::QFileByteStore>(filePath), filePath, password);
+        if (sfx) return sfx;
         auto fileModule = PeFileModule::open(filePath);
         if (fileModule->info().isValid()) return fileModule;
 
@@ -485,6 +488,11 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
     if (DebModule::hasSupportedExtension(logicalName))
         return DebModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     const ModuleFormatInfo detected = ModuleFormatDetector::detectFile(physicalPath);
+    if (detected.format == ModuleFormat::PE) {
+        ModulePtr sfx = SevenZipModule::openSfx(
+            std::make_shared<fs::QFileByteStore>(physicalPath), logicalName, password);
+        if (sfx) return sfx;
+    }
     if (detected.format == ModuleFormat::Unknown && TarModule::hasEmptyArchiveName(logicalName)) {
         ModulePtr empty = TarModule::openEmpty(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
         if (empty) return empty;
@@ -832,6 +840,10 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     const QByteArray header(reinterpret_cast<const char*>(head.data()),
                             static_cast<int>(head.size()));
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(header);
+    if (detected.format == ModuleFormat::PE) {
+        ModulePtr sfx = SevenZipModule::openSfx(disc, sourceName, password);
+        if (sfx) return sfx;
+    }
     if (detected.format == ModuleFormat::Unknown && hasAscii85Extension(sourceName))
         return Ascii85Module::open(disc, sourceName);
     if (detected.format == ModuleFormat::Unknown && hasAsciiHexExtension(sourceName))
@@ -1477,6 +1489,10 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return EggModule::open(data, logicalName, password);
 
     const ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(data);
+    if (detected.format == ModuleFormat::PE) {
+        ModulePtr sfx = SevenZipModule::openSfx(data, logicalName, password);
+        if (sfx) return sfx;
+    }
     if (detected.format == ModuleFormat::Unknown &&
         BrotliModule::hasSupportedExtension(logicalName))
         return BrotliModule::open(data, logicalName);

@@ -114,9 +114,9 @@ Add reader support first. Plan writer support after real-sample reader coverage.
   digit pairs are required.
 - RFC 2045 Quoted-Printable bodies are supported through `.qp` and
   `.quoted-printable`; MIME headers and multipart message parsing are separate.
-- Add support for generic self-extracting archive executables (SFX), including
-  7-Zip SFX. NSIS installers are already supported; do not treat that as
-  support for every EXE SFX layout.
+- Add support for self-extracting archive executables other than 7-Zip SFX.
+  NSIS installers are already supported; do not treat that as support for every
+  EXE SFX layout.
 - Audit encryption by container and method. 7z AES-256 and encrypted RAR4/RAR5
   headers and members are supported when a password is supplied. Document and
   implement any remaining encrypted archive variants through the public ABI.

@@ -164,7 +164,7 @@ jobs:
           PEARE_WRITER_LIB: dist\PeareWriter.dll
           PEARE_GUI_EXE: dist\Peare.exe
           PEARE_EXTERNAL_ORACLES: "0"
-          PEARE_TEST_WORKERS: "4"
+          PEARE_TEST_WORKERS: "2"
           QT_QPA_PLATFORM: offscreen
           QT_QPA_PLATFORM_PLUGIN_PATH: build\test-plugins\platforms
 

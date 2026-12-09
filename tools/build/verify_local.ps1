@@ -109,7 +109,7 @@ function Assert-CiTestEnvironment {
               'PEARE_DECODER_LIB: dist\PeareDecoder.dll',
               'PEARE_WRITER_LIB: dist\PeareWriter.dll',
               'PEARE_GUI_EXE: dist\Peare.exe',
-              'PEARE_TEST_WORKERS: "4"',
+              'PEARE_TEST_WORKERS: "2"',
               'QT_QPA_PLATFORM: offscreen',
               'QT_QPA_PLATFORM_PLUGIN_PATH: build\test-plugins\platforms')
         }
@@ -168,7 +168,7 @@ function Set-CiRuntimeEnvironment {
     $env:QT_QPA_PLATFORM = "offscreen"
     $env:QT_QPA_PLATFORM_PLUGIN_PATH = $PlatformPluginDirectory
     $env:QT_PLUGIN_PATH = Join-Path $qtWindows "plugins"
-    $env:PEARE_TEST_WORKERS = "4"
+    $env:PEARE_TEST_WORKERS = "2"
 }
 
 function Test-PhaseCache {

@@ -113,7 +113,7 @@ package-specific limits on ZIP-based files.
 |---|---|---|---:|---:|
 | `.zip` | General-purpose archive | Store, Shrink, Implode, Deflate, Deflate64, BZip2, LZMA, DCL Implode, ZIPX methods, and ZIP64; Writer methods are tracked in [ZIP package compatibility](formats/ZIP_PACKAGE_COMPATIBILITY.md) | Yes | Yes |
 | `.zipx` | WinZip extension archive | XZ, Zstandard, PPMd, WavPack, MP3, and JPEG compression; Writer method coverage is tracked in [ZIP package compatibility](formats/ZIP_PACKAGE_COMPATIBILITY.md) | Yes | Yes |
-| `.7z` | 7-Zip | 7z archives | Yes | Yes |
+| `.7z`, `.exe` (SFX) | 7-Zip | 7z archives, including console, GUI, and installer-style PE SFX with optional configuration; see [7-Zip SFX reader](formats/7Z_SFX_READER.md) | Yes | Yes |
 | `.alz` | ALZip archive | Stored, Deflate, obfuscated Deflate, ALZ DLZ BZip2, BZip2, ZipCrypto, and split volumes; see [ALZ Reader](formats/ALZ_READER.md) for evidence and limits. | Yes | No |
 | `.egg` | ALZip EGG archive | Store, Deflate, BZip2, LZMA, AZO, ZipCrypto, AES, LEA, solid, and split volumes; see [EGG Reader](formats/EGG_READER.md). | Yes | No |
 | `.ace` | ACE archive | ACE 1.x and ACE 2.0 archives; coverage and limits are listed in [ACE Reader](formats/ACE_READER.md). | Yes | No |

@@ -80,6 +80,7 @@ Windows cases use the tracked PE fixture. OS/2 cases require the existing
 | `tests/test_ace_abi.py` | Compares every ACE fixture member path, size, and payload SHA-256 with an independent extraction manifest through the public Opener ABI; checks content detection without an `.ace` suffix. An optional local CP437-name sample can be enabled with `PEARE_ACE_CP437_SAMPLE`. |
 | `tests/test_isz_abi.py` | Checks UltraISO ISZ v1 ISO 9660 and UDF payloads, all chunk methods, AES-128/192/256, missing/wrong password rejection, split-set payloads and naming, and missing-part rejection against source hashes through the public Opener ABI; checks content detection without an `.isz` suffix. |
 | `tests/test_daa_abi.py` | Checks DAA 1.0 payload extraction, content detection without a `.daa` suffix, password rejection and extraction, split-volume reconstruction, and missing-volume rejection through the public Opener ABI. Fixtures and provenance are in `tests/formats/daa/fixtures/README.md` and `SAMPLE_PROVENANCE.md`. |
+| `tests/test_7z_sfx_abi.py` | Checks content-based detection, optional SFX configuration, payload extraction, and nested SFX opening through the public Opener ABI. |
 | `tests/test_amiga_adf_abi.py` | Checks OFS and FFS directory trees, file payloads, unusual names, and a GZIP-compressed ADZ sample through the Opener ABI and GUI. Set `PEARE_AMIGA_ADF_DIR` to the local sample directory. |
 | `tests/test_android_apk_abi.py` | Checks APK entries, v2/v3/v3.1 signer metadata, and Android binary XML previews through the ABI and GUI. It does not verify APK signatures. Set `PEARE_ANDROID_SAMPLE` and `PEARE_ANDROID_V31_SAMPLE` to the local APK samples. |
 | `tests/test_wim_swm_abi.py` | Opens both parts of a split WIM set and checks every payload hash through the Opener ABI. `tests/formats/wim/gui-preview-cases.json` checks the same parts in the GUI. |
@@ -112,13 +113,14 @@ Windows cases use the tracked PE fixture. OS/2 cases require the existing
 | `tests/test_gate_contract.py` | Checks the real PowerShell gate functions. Rejects unbounded Linux builds, native `-j` overrides, duplicate commands, and changed CI runtime paths. Checks relative local runtime paths and workflow validation before receipt reuse. |
 | `tests/test_gate_cache.py` | Checks cache invalidation, failed evidence, complete test coverage, and native Windows TAR selection. Distinguishes absolute and relative runtime paths. Reuses unchanged native results across gate-control changes, but rejects changed sources, tools, or evidence. |
 | `tests/check_cpp11.py` | Checks all first-party C++ translation units from the Windows Ninja compile database. Uses native Windows GCC with strict C++11 syntax checks. The local pre-commit gate runs this check. |
-| `tests/run_tests.py` | Runs pytest and stores pytest files and Python bytecode in `tmp/test-output`. Set `PEARE_TEST_WORKERS=4` to use the same four-worker load scheduler as the Windows/Linux CI jobs and local gate. |
+| `tests/run_tests.py` | Runs pytest and stores pytest files and Python bytecode in `tmp/test-output`. Linux CI uses four xdist workers; Windows CI and the Windows local gate use two to avoid timeouts in concurrent offscreen GUI writer scenarios. |
 | `tests/run_gui_preview_tests.py` | Runs offscreen GUI previews for arbitrary source files and full resource-tree paths. |
 | `tests/run_gui_writer_tests.py` | Runs a manifest-driven CUD scenario through the GUI on a disposable image copy. It holds the test process briefly before and after the scenario so the external monitor can capture baseline and final memory samples, including on fast CI runners. |
 
 The writer tests require `pytest`, `pytest-xdist==3.8.0`, and `zstandard` from
-PyPI. CI and the local gate use four xdist workers. The Zstandard package acts as
-an independent decoder for Zstandard Writer output.
+PyPI. Linux CI uses four xdist workers; Windows CI and the local gate use two
+because concurrent offscreen GUI writer scenarios time out at higher parallelism.
+The Zstandard package acts as an independent decoder for Zstandard Writer output.
 
 The repository golden tests use fixtures under `tests/formats`. Each fixture
 must include its source and redistribution terms. Samples with unknown origins

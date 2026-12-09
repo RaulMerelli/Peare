@@ -110,7 +110,32 @@ constexpr std::size_t kMaximumArchiveSize =
 constexpr std::size_t kMaximumDecodedSize =
     std::size_t(std::numeric_limits<std::size_t>::max());
 constexpr std::size_t kMaximumFiles = 1000000;
+constexpr std::size_t kMaximumSfxOffset = 1024 * 1024;
 const char kSignature[] = {'7', 'z', char(0xBC), char(0xAF), char(0x27), char(0x1C)};
+
+bool findSfxOffset(const std::uint8_t* data, std::size_t scanSize,
+                   std::size_t totalSize, std::size_t* result)
+{
+    if (!data || !result || scanSize < kStartHeaderSize + sizeof(kSignature) ||
+        totalSize < scanSize) return false;
+    const std::size_t lastOffset = std::min(kMaximumSfxOffset,
+                                            scanSize - kStartHeaderSize);
+    for (std::size_t offset = 1; offset <= lastOffset; ++offset) {
+        if (std::memcmp(data + offset, kSignature, sizeof(kSignature)) != 0) continue;
+        const std::uint8_t* header = data + offset;
+        const std::size_t archiveSize = totalSize - offset;
+        if (header[6] != 0 || crc32(header + 12, 20) !=
+            qFromLittleEndian<std::uint32_t>(header + 8)) continue;
+        const std::uint64_t nextOffset = qFromLittleEndian<std::uint64_t>(header + 12);
+        const std::uint64_t nextSize = qFromLittleEndian<std::uint64_t>(header + 20);
+        if (nextOffset > std::uint64_t(archiveSize - kStartHeaderSize) ||
+            nextSize > std::uint64_t(archiveSize - kStartHeaderSize) - nextOffset)
+            continue;
+        *result = offset;
+        return true;
+    }
+    return false;
+}
 
 class Cursor {
 public:
@@ -1593,6 +1618,38 @@ ModulePtr SevenZipModule::open(const fs::ByteStorePtr& source,
     return ModulePtr(std::move(module));
 }
 
+ModulePtr SevenZipModule::openSfx(const fs::ByteStorePtr& source,
+                                  const QString& logicalName,
+                                  const QString& password)
+{
+    if (!source || source->capacity() < 0 ||
+        std::uint64_t(source->capacity()) > std::numeric_limits<std::size_t>::max())
+        return ModulePtr();
+    const std::size_t totalSize = std::size_t(source->capacity());
+    const std::size_t scanSize = std::min(totalSize, kMaximumSfxOffset + kStartHeaderSize);
+    const std::vector<std::uint8_t> prefix = source->readRange(0, std::int64_t(scanSize));
+    std::size_t archiveOffset = 0;
+    if (prefix.size() != scanSize ||
+        !findSfxOffset(prefix.data(), prefix.size(), totalSize, &archiveOffset))
+        return ModulePtr();
+
+    auto archive = std::make_shared<std::vector<std::uint8_t>>(source->readAll());
+    if (archive->size() != totalSize) return ModulePtr();
+    auto module = peare::makeUnique<SevenZipModule>();
+    module->info_.filePath = logicalName;
+    module->info_.format = ModuleFormat::SEVEN_ZIP;
+    module->info_.description = QStringLiteral("7-Zip self-extracting archive");
+    module->info_.headerOffset = archiveOffset;
+    std::shared_ptr<void> owner = archive;
+    if (!openArchive(archive->data() + archiveOffset, archive->size() - archiveOffset,
+                     logicalName, password, &module->resources_, &module->info_.openError,
+                     owner)) {
+        module->resources_.clear();
+        module->info_.error = QStringLiteral("Unsupported, invalid, or corrupt 7-Zip SFX archive");
+    }
+    return ModulePtr(std::move(module));
+}
+
 ModulePtr SevenZipModule::open(const QByteArray& data, const QString& logicalName,
                                const QString& password)
 {
@@ -1608,6 +1665,30 @@ ModulePtr SevenZipModule::open(const QByteArray& data, const QString& logicalNam
                      &module->info_.openError, owner)) {
         module->resources_.clear();
         module->info_.error = QStringLiteral("Unsupported, invalid, or corrupt 7-Zip archive");
+    }
+    return ModulePtr(std::move(module));
+}
+
+ModulePtr SevenZipModule::openSfx(const QByteArray& data, const QString& logicalName,
+                                  const QString& password)
+{
+    const std::size_t size = std::size_t(data.size());
+    std::size_t archiveOffset = 0;
+    if (!findSfxOffset(reinterpret_cast<const std::uint8_t*>(data.constData()), size,
+                       size, &archiveOffset))
+        return ModulePtr();
+    auto archiveOwner = std::make_shared<QByteArray>(data.constData(), data.size());
+    auto module = peare::makeUnique<SevenZipModule>();
+    module->info_.filePath = logicalName;
+    module->info_.format = ModuleFormat::SEVEN_ZIP;
+    module->info_.description = QStringLiteral("7-Zip self-extracting archive");
+    module->info_.headerOffset = archiveOffset;
+    std::shared_ptr<void> owner = archiveOwner;
+    if (!openArchive(reinterpret_cast<const std::uint8_t*>(archiveOwner->constData()) + archiveOffset,
+                     size - archiveOffset, logicalName, password, &module->resources_,
+                     &module->info_.openError, owner)) {
+        module->resources_.clear();
+        module->info_.error = QStringLiteral("Unsupported, invalid, or corrupt 7-Zip SFX archive");
     }
     return ModulePtr(std::move(module));
 }
