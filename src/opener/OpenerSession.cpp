@@ -104,6 +104,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::SIEMENS_ADONIS:
     case ModuleFormat::SIEMENS_FWF:
     case ModuleFormat::ISO9660:
+    case ModuleFormat::DAA:
     case ModuleFormat::WIM:
     case ModuleFormat::FAT:
     case ModuleFormat::UDF:

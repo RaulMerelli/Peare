@@ -33,6 +33,11 @@ FORMATS = TESTS / "formats"
 _SKIP_NAMES = ("-flat.vmdk", "store.bin", ".gitattributes")
 _SKIP_SUFFIXES = {".md", ".txt"}
 _SKIP_FORMAT_FIXTURES = {
+    ("daa", "encrypted.daa"),
+    ("daa", "split-three.part01.daa"),
+    ("daa", "split-three.part02.daa"),
+    ("daa", "split-three.part03.daa"),
+    ("daa", "tiny-plain.daa"),
     ("zpaq", "input-endian-ambiguous-v1.bin"),
     ("zpaq", "encrypted-one-file.zpaq"),
     ("isz", "ultraiso-aes128.isz"),

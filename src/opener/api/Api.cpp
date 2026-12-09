@@ -218,6 +218,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::SIEMENS_FWF: return PEARE_CONTAINER_SIEMENS_FWF;
     case peare::ModuleFormat::SIEMENS_FSF: return PEARE_CONTAINER_SIEMENS_FSF;
     case peare::ModuleFormat::ISO9660: return PEARE_CONTAINER_ISO9660;
+    case peare::ModuleFormat::DAA: return PEARE_CONTAINER_DAA;
     case peare::ModuleFormat::WIM: return PEARE_CONTAINER_WIM;
     case peare::ModuleFormat::TIBX: return PEARE_CONTAINER_TIBX;
     case peare::ModuleFormat::TIB: return PEARE_CONTAINER_TIB;

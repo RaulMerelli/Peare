@@ -931,6 +931,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::BLAKHOLE, 0, QStringLiteral("BlakHole archive"), {}};
     if (file.peek(4) == QByteArrayLiteral("IsZ!"))
         return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
+    if (file.peek(3) == QByteArrayLiteral("DAA"))
+        return {ModuleFormat::DAA, 0, QStringLiteral("PowerISO Direct Access Archive"), {}};
     if (ZpaqModule::hasHeader(file.peek(20), file.size()))
         return {ModuleFormat::ZPAQ, 0, QStringLiteral("ZPAQ archive"), {}};
     const QByteArray alzHeader = file.peek(8);
@@ -1947,6 +1949,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::PEA, 0, QStringLiteral("PEA archive"), {}};
     if (data.startsWith(QByteArrayLiteral("IsZ!")))
         return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
+    if (data.startsWith(QByteArrayLiteral("DAA")))
+        return {ModuleFormat::DAA, 0, QStringLiteral("PowerISO Direct Access Archive"), {}};
     if (data.startsWith(QByteArrayLiteral("EGGA")))
         return {ModuleFormat::EGG, 0, QStringLiteral("EGG archive"), {}};
     if (data.size() >= 8 && data.startsWith(QByteArrayLiteral("ALZ\x01")) && data.at(7) == 0)
@@ -2711,6 +2715,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::SIEMENS_FWF: return QStringLiteral("Siemens FWF");
     case ModuleFormat::SIEMENS_FSF: return QStringLiteral("Siemens FSF");
     case ModuleFormat::ISO9660: return QStringLiteral("ISO 9660");
+    case ModuleFormat::DAA: return QStringLiteral("DAA");
     case ModuleFormat::WIM: return QStringLiteral("WIM");
     case ModuleFormat::TIBX: return QStringLiteral("TIBX");
     case ModuleFormat::TIB: return QStringLiteral("TIB");

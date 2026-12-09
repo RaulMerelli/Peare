@@ -93,7 +93,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - Android APK signature verification. Peare reports v2/v3/v3.1 signer metadata
   and the v3 certificate lineage but does not verify signatures.
 - Android Binary XML manifest decoding is supported.
-- Add a reader for DAA 1.0.
 - XXencode is a binary-to-text encoding, not an archive; it is listed in the
   [format matrix](SUPPORTED_FORMATS.md).
 - Intel HEX and Motorola S-Record are address-aware firmware record formats,

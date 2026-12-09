@@ -25,6 +25,7 @@ enum class ModuleFormat {
     SIEMENS_FWF,
     SIEMENS_FSF,
     ISO9660,
+    DAA,
     WIM,
     FAT,
     UDF,

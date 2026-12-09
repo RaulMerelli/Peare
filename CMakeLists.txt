@@ -476,6 +476,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/Iso9660Reader.cpp
     src/opener/fs/IszReader.h
     src/opener/fs/IszReader.cpp
+    src/opener/fs/DaaImageStore.h
+    src/opener/fs/DaaImageStore.cpp
     src/opener/fs/BlockDecompressor.h
     src/opener/fs/XpressDecoder.cpp
     src/opener/fs/WimReader.h
@@ -599,6 +601,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/IsoModule.cpp
     src/opener/modules/IszModule.h
     src/opener/modules/IszModule.cpp
+    src/opener/modules/DaaModule.h
+    src/opener/modules/DaaModule.cpp
     src/opener/modules/WimModule.h
     src/opener/modules/WimModule.cpp
     src/opener/modules/TibxModule.h
