@@ -1,0 +1,26 @@
+{
+  "container_format": "BLAKHOLE",
+  "tree": [
+    {
+      "path": "nested",
+      "size": 0,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": ""
+    },
+    {
+      "path": "nested/child.txt",
+      "size": 99,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": ""
+    },
+    {
+      "path": "root.txt",
+      "size": 116,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": ""
+    }
+  ]
+}

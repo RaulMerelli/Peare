@@ -1,0 +1,26 @@
+{
+  "container_format": "BLAKHOLE",
+  "tree": [
+    {
+      "path": "nested",
+      "size": 0,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": ""
+    },
+    {
+      "path": "nested/child.txt",
+      "size": 99,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "765c7ed5f40e851c954210db504efe26650e62d6394e1144f2a95d0b378a09dd"
+    },
+    {
+      "path": "root.txt",
+      "size": 116,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "d1f14a08ead16f9467098fd01a5d0bf024dccc61cad65a0e3490e88c4b059761"
+    }
+  ]
+}

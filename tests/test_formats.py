@@ -30,7 +30,7 @@ FORMATS = TESTS / "formats"
 #  - sidecar files of a multi-file fixture (e.g. a VMDK descriptor's -flat extent),
 #  - documentation (README / licence notes).
 # Add a fixture only when its origin is recorded in the fixture documentation.
-_SKIP_NAMES = ("-flat.vmdk", "store.bin")
+_SKIP_NAMES = ("-flat.vmdk", "store.bin", ".gitattributes")
 _SKIP_SUFFIXES = {".md", ".txt"}
 _SKIP_FORMAT_FIXTURES = {
     ("zpaq", "input-endian-ambiguous-v1.bin"),

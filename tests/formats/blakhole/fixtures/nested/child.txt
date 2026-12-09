@@ -1,0 +1,2 @@
+BlackHole ABI fixture nested payload.
+The archive structure is produced by PACL, not by test code.

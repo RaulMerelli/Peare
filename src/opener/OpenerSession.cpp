@@ -612,6 +612,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("PEA_FILE") ||
             entry.type == QStringLiteral("UNREAL_PAK_FILE") ||
             entry.type == QStringLiteral("QUAKE_PAK_ENTRY") ||
+            entry.type == QStringLiteral("BLAKHOLE_FILE") ||
             entry.type == QStringLiteral("NARC_FILE") ||
             entry.type == QStringLiteral("APPLE_SINGLE_ENTRY") ||
             entry.type == QStringLiteral("APPLE_DOUBLE_ENTRY") ||

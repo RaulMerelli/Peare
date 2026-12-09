@@ -85,6 +85,7 @@
 #include "MacBinaryModule.h"
 #include "BinHexModule.h"
 #include "QuakePakModule.h"
+#include "BlakHoleModule.h"
 #include "NarcModule.h"
 #include "MsgModule.h"
 #include "PlayReadyXapModule.h"
@@ -190,6 +191,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::CAB || format == ModuleFormat::LHA ||
         format == ModuleFormat::PMA ||
         format == ModuleFormat::TAR || format == ModuleFormat::UNREAL_PAK ||
+        format == ModuleFormat::BLAKHOLE ||
         format == ModuleFormat::UNIX_COMPRESS ||
         format == ModuleFormat::MOTOROLA_SREC ||
         format == ModuleFormat::TI_TXT ||
@@ -323,6 +325,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
         return ZpaqModule::open(filePath, password);
     if (!info.isValid()) return peare::makeUnique<DetectedModule>(std::move(info));
     if (info.format == ModuleFormat::PEA) return PeaModule::open(filePath, password);
+    if (info.format == ModuleFormat::BLAKHOLE)
+        return BlakHoleModule::open(filePath, password);
     if (info.format == ModuleFormat::RAR4) return Rar4Module::open(filePath, password);
     if (info.format == ModuleFormat::RAR5) return Rar5Module::open(filePath, password);
     if (usesPositionedArchiveReader(info.format)) {
@@ -1116,6 +1120,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     }
     if (detected.format == ModuleFormat::QUAKE_PAK)
         return QuakePakModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::BLAKHOLE)
+        return BlakHoleModule::open(disc, sourceName, password);
     if (detected.format == ModuleFormat::NARC) return NarcModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::MTF) return MtfModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::PARALLELS_HDD) return ParallelsModule::open(disc, sourceName);
@@ -1310,6 +1316,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     }
     if (direct.format == ModuleFormat::QUAKE_PAK)
         return QuakePakModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::BLAKHOLE)
+        return BlakHoleModule::open(data, logicalName, password);
     if (direct.format == ModuleFormat::ZPAQ)
         return ZpaqModule::open(data, logicalName, password);
     if (direct.format == ModuleFormat::Unknown &&
@@ -1489,6 +1497,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return WadModule::open(data, logicalName);
     if (detected.format == ModuleFormat::QUAKE_PAK)
         return QuakePakModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::BLAKHOLE)
+        return BlakHoleModule::open(data, logicalName, password);
     if (detected.format == ModuleFormat::NARC) return NarcModule::open(data, logicalName);
     if (detected.format == ModuleFormat::MTF)
         return MtfModule::open(data, logicalName);

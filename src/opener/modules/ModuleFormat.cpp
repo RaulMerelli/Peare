@@ -927,6 +927,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     }
     if (PeaModule::hasHeader(file.peek(10)))
         return {ModuleFormat::PEA, 0, QStringLiteral("PEA archive"), {}};
+    if (file.peek(4) == QByteArray::fromHex("42480507"))
+        return {ModuleFormat::BLAKHOLE, 0, QStringLiteral("BlakHole archive"), {}};
     if (file.peek(4) == QByteArrayLiteral("IsZ!"))
         return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
     if (ZpaqModule::hasHeader(file.peek(20), file.size()))
@@ -2023,6 +2025,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
     if (data.size() >= 4 && data.startsWith(QByteArrayLiteral("PACK")))
         return {ModuleFormat::QUAKE_PAK, 0, QStringLiteral("Quake PAK archive"), {}};
+    if (data.size() >= 4 && data.left(4) == QByteArray::fromHex("42480507"))
+        return {ModuleFormat::BLAKHOLE, 0, QStringLiteral("BlakHole archive"), {}};
     if (NarcModule::hasHeader(data))
         return {ModuleFormat::NARC, 0, QStringLiteral("Nintendo DS NARC archive"), {}};
 
@@ -2443,6 +2447,8 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
 
     if (data.size() >= 4 && data.startsWith(QByteArrayLiteral("PACK")))
         return {ModuleFormat::QUAKE_PAK, 0, QStringLiteral("Quake PAK archive"), {}};
+    if (data.size() >= 4 && data.left(4) == QByteArray::fromHex("42480507"))
+        return {ModuleFormat::BLAKHOLE, 0, QStringLiteral("BlakHole archive"), {}};
     if (NarcModule::hasHeader(data))
         return {ModuleFormat::NARC, 0, QStringLiteral("Nintendo DS NARC archive"), {}};
 
@@ -2677,6 +2683,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::LHA: return QStringLiteral("LHA");
     case ModuleFormat::PMA: return QStringLiteral("PMA");
     case ModuleFormat::PEA: return QStringLiteral("PEA");
+    case ModuleFormat::BLAKHOLE: return QStringLiteral("BlakHole");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");

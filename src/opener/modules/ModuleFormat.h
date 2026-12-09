@@ -139,7 +139,8 @@ enum class ModuleFormat {
     EGG,
     ISZ,
     PMA,
-    PEA
+    PEA,
+    BLAKHOLE
 };
 
 struct ModuleFormatInfo {

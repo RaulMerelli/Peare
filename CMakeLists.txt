@@ -641,6 +641,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/BinHexModule.cpp
     src/opener/modules/QuakePakModule.h
     src/opener/modules/QuakePakModule.cpp
+    src/opener/modules/BlakHoleModule.h
+    src/opener/modules/BlakHoleModule.cpp
     src/opener/modules/NarcModule.h
     src/opener/modules/NarcModule.cpp
     src/opener/modules/MsgModule.h
