@@ -159,7 +159,7 @@ package-specific limits on ZIP-based files.
 | `.pkg` | Apple flat installer package | XAR-based package layout and package metadata | Yes | No |
 | `.cpio` | Copy-in/copy-out archive | SVR4 `newc` and CRC, POSIX `odc`, afio large ASCII, and old binary little- and big-endian archives | Yes | Yes |
 | `.deb`, `.udeb` | Debian package | Version 2.0; raw or gzip/xz/zstd control TAR, plus raw/gzip/xz/zstd/bzip2/lzma data TAR | Yes | Yes |
-| `.lha`, `.lzh` | LHA / LZH | LHA and LZH archives | Yes | No |
+| `.lha`, `.lzh`, `.pma` | LHA / LZH / PMarc | LHA/LZH archives; PMarc `-pm0-`, `-pm1-`, and `-pm2-` methods. See [PMA reader](formats/PMA.md). | Yes | No |
 | `.wad` | Doom resource archive | IWAD and PWAD variants | Yes | Yes |
 | `.wad` | Quake resource archive | WAD2 variant; raw lumps | Yes | Yes |
 | `.wad` | Half-Life resource archive | WAD3 variant; raw, untyped lumps (no GoldSrc texture encoding) | Yes | Yes |

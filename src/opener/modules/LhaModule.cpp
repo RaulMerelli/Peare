@@ -107,6 +107,7 @@ QString localCString(const std::uint8_t* data, std::size_t size)
 struct NativeLhaEntry {
     QStringList pathParts;
     bool directory = false;
+    bool pmarc = false;
     std::vector<std::uint8_t> data;
 };
 
@@ -254,6 +255,7 @@ bool decodeNativeArchive(const std::vector<std::uint8_t>& archive, std::size_t s
         NativeLhaEntry entry;
         entry.pathParts = pathParts;
         entry.directory = directory;
+        entry.pmarc = std::memcmp(method, "-pm", 3) == 0;
         if (!directory) {
             if (stored) {
                 if (payloadSize != originalSize) return false;
@@ -311,24 +313,37 @@ ModulePtr LhaModule::openNative(const std::vector<std::uint8_t>& data,
 
     auto module = peare::makeUnique<LhaModule>();
     module->info_.filePath = logicalName;
-    module->info_.format = ModuleFormat::LHA;
-    module->info_.description = QStringLiteral("LHA / LZH archive");
+    bool hasPmarcFile = false;
+    bool hasOtherFile = false;
+    for (const NativeLhaEntry& entry : entries) {
+        if (entry.directory) continue;
+        hasPmarcFile = hasPmarcFile || entry.pmarc;
+        hasOtherFile = hasOtherFile || !entry.pmarc;
+    }
+    const ModuleFormat format = hasPmarcFile && !hasOtherFile
+        ? ModuleFormat::PMA : ModuleFormat::LHA;
+    const QString description = format == ModuleFormat::PMA
+        ? QStringLiteral("PMarc archive") : QStringLiteral("LHA / LZH archive");
+    module->info_.format = format;
+    module->info_.description = description;
     std::size_t decodedTotal = 0;
     for (NativeLhaEntry& source : entries) {
         ResourceEntry entry;
         entry.name = source.pathParts.last();
         entry.language = QStringLiteral("neutral");
-        entry.format = ModuleFormat::LHA;
+        entry.format = format;
         entry.hierarchyPath = source.pathParts;
         entry.hierarchyPath.removeLast();
         if (source.directory) {
-            entry.type = QStringLiteral("LHA_DIR");
+            entry.type = format == ModuleFormat::PMA
+                ? QStringLiteral("PMA_DIR") : QStringLiteral("LHA_DIR");
             entry.isDirectory = true;
         } else {
             if (source.data.size() > std::numeric_limits<std::size_t>::max() - decodedTotal)
                 return {};
             decodedTotal += source.data.size();
-            entry.type = QStringLiteral("LHA_FILE");
+            entry.type = format == ModuleFormat::PMA
+                ? QStringLiteral("PMA_FILE") : QStringLiteral("LHA_FILE");
             entry.isEmbeddedFile = true;
             entry.dataSize = source.data.size();
             entry.content = std::make_shared<fs::MemoryStore>(std::move(source.data));

@@ -2668,6 +2668,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::RPM: return QStringLiteral("RPM");
     case ModuleFormat::CHM: return QStringLiteral("CHM");
     case ModuleFormat::LHA: return QStringLiteral("LHA");
+    case ModuleFormat::PMA: return QStringLiteral("PMA");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");

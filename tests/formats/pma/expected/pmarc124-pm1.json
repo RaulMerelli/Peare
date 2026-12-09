@@ -1,0 +1,12 @@
+{
+  "container_format": "PMA",
+  "tree": [
+    {
+      "path": "COPYING.TXT",
+      "size": 25284,
+      "is_container": false,
+      "format": "PMA",
+      "sha256": "66875d5ccf1f362902a3a14fad934fcb69522cc2a2b4f5a84978fe2569c33e45"
+    }
+  ]
+}

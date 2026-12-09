@@ -1,0 +1,12 @@
+{
+  "container_format": "PMA",
+  "tree": [
+    {
+      "path": "GPL-2.GZ",
+      "size": 6912,
+      "is_container": true,
+      "format": "GZIP",
+      "sha256": ""
+    }
+  ]
+}

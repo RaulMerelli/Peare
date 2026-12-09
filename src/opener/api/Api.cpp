@@ -209,6 +209,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::RPM: return PEARE_CONTAINER_RPM;
     case peare::ModuleFormat::CHM: return PEARE_CONTAINER_CHM;
     case peare::ModuleFormat::LHA: return PEARE_CONTAINER_LHA;
+    case peare::ModuleFormat::PMA: return PEARE_CONTAINER_PMA;
     case peare::ModuleFormat::SEVEN_ZIP: return PEARE_CONTAINER_SEVEN_ZIP;
     case peare::ModuleFormat::RAR4: return PEARE_CONTAINER_RAR4;
     case peare::ModuleFormat::RAR5: return PEARE_CONTAINER_RAR5;

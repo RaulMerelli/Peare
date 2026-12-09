@@ -187,6 +187,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
         format == ModuleFormat::RAR5 ||
         format == ModuleFormat::CAB || format == ModuleFormat::LHA ||
+        format == ModuleFormat::PMA ||
         format == ModuleFormat::TAR || format == ModuleFormat::UNREAL_PAK ||
         format == ModuleFormat::UNIX_COMPRESS ||
         format == ModuleFormat::MOTOROLA_SREC ||
@@ -384,7 +385,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::BASE32) return Base32Module::open(filePath);
     if (info.format == ModuleFormat::BASE16) return Base16Module::open(filePath);
     if (info.format == ModuleFormat::QUOTED_PRINTABLE) return QuotedPrintableModule::open(filePath);
-    if (info.format == ModuleFormat::LHA) return LhaModule::open(filePath);
+    if (info.format == ModuleFormat::LHA || info.format == ModuleFormat::PMA)
+        return LhaModule::open(filePath);
     if (info.format == ModuleFormat::SEVEN_ZIP) return SevenZipModule::open(filePath, password);
     if (info.format == ModuleFormat::RAR4) return Rar4Module::open(filePath, password);
     if (info.format == ModuleFormat::RAR5) return Rar5Module::open(filePath, password);

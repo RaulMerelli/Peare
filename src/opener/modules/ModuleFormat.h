@@ -137,7 +137,8 @@ enum class ModuleFormat {
     ACE,
     ALZ,
     EGG,
-    ISZ
+    ISZ,
+    PMA
 };
 
 struct ModuleFormatInfo {

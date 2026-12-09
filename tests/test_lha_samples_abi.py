@@ -208,9 +208,9 @@ def _peare_entries(peare_lib, opener):
                     size = int(context.data_size)
                 finally:
                     peare_lib._lib.peare_resource_context_free(C.byref(context))
-                if kind == "LHA_DIR":
+                if kind in ("LHA_DIR", "PMA_DIR"):
                     continue
-                assert kind == "LHA_FILE", (prefix, name, kind)
+                assert kind in ("LHA_FILE", "PMA_FILE"), (prefix, name, kind)
                 path = f"{prefix}/{name}" if prefix else name
                 blob = po._Blob()
                 assert peare_lib._lib.peare_resource_get_payload(
@@ -437,7 +437,7 @@ def test_independent_pmarc_pm2_archives_match_stored_sizes_and_crcs(peare_lib):
         opener = peare_lib.open_file(str(sample))
         assert opener is not None, sample
         with opener:
-            assert opener.container_format() == "LHA"
+            assert opener.container_format() == "PMA"
             actual = _peare_entries(peare_lib, opener)
         assert {name for _, name, _, _ in expected} == {
             path.casefold() for path, _ in actual
@@ -468,7 +468,9 @@ def test_extended_lha_methods_match_header_sizes_and_crcs(
     opener = peare_lib.open_file(str(sample))
     assert opener is not None, sample
     with opener:
-        assert opener.container_format() == "LHA"
+        assert opener.container_format() == (
+            "PMA" if expected_method and expected_method.startswith("-pm") else "LHA"
+        )
         actual = _peare_entries(peare_lib, opener)
 
     expected_by_name = {

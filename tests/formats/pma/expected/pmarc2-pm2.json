@@ -1,0 +1,12 @@
+{
+  "container_format": "PMA",
+  "tree": [
+    {
+      "path": "GPL-2.",
+      "size": 18176,
+      "is_container": false,
+      "format": "PMA",
+      "sha256": "891ff81846fa2544373b4eec884593050069973c9be6771ed279959721aee739"
+    }
+  ]
+}
