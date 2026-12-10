@@ -6,7 +6,7 @@
       "size": 2560,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "52db46054ed37366964772146eec63f53f0a43d690d04f4a457c0bb1053886a1"
+      "sha256": "7d2988d9a0d2a4d37acd696d13b64a1d1a955b55f49ea22ace1cd950471970cf"
     },
     {
       "path": ".fptable",
@@ -17,31 +17,31 @@
     },
     {
       "path": ".rdata",
-      "size": 24576,
+      "size": 25088,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "0a307621f250373d335b8cb9e8af54f6d67e00ea1398444df94d830a37ebeffc"
+      "sha256": "b2db03772a02d360eb1eb6eac2cc914be9e20299e55256d9b0d5e831d364f4f8"
     },
     {
       "path": ".reloc",
       "size": 4096,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "7d9577ed94f6664a11f352cba4f01597c2a1c8cb6676afc749439b305c55b029"
+      "sha256": "efb0ddbd57db35b92004c13cff8ff048f98afde33aadb820f760b5cb5097333f"
     },
     {
       "path": ".text",
-      "size": 57344,
+      "size": 56320,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "78254fcd558afc7a6464749579073a234d089da9e535f4a7900269e842788599"
+      "sha256": "91c43c7fc87ab25397f09357fb75a942737a51f7910caf11b563beb46ca4858b"
     },
     {
       "path": "headers",
       "size": 1024,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "1da0ac8c347a79e93d07b89d6ae9a2e6c5b5f82ad965c04e8658eada40d4e3af"
+      "sha256": "1cd936cacab8a846f1bae6d3d77eaad6279df64a7db625a1e7b5c536685e9c0d"
     }
   ]
 }

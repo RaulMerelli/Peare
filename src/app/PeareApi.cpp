@@ -154,6 +154,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_UPX: return QStringLiteral("UPX");
     case PEARE_CONTAINER_SBL1: return QStringLiteral("Qualcomm SBL1");
     case PEARE_CONTAINER_ELF_FIRMWARE: return QStringLiteral("ELF firmware");
+    case PEARE_CONTAINER_UEFI_FIRMWARE_VOLUME: return QStringLiteral("UEFI firmware volume");
     case PEARE_CONTAINER_QUAKE_PAK: return QStringLiteral("Quake PAK");
     case PEARE_CONTAINER_NARC: return QStringLiteral("NARC");
     case PEARE_CONTAINER_XXE: return QStringLiteral("XXencode");

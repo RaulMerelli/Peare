@@ -144,7 +144,8 @@ enum class ModuleFormat {
     BLAKHOLE,
     UPX,
     SBL1,
-    ELF_FIRMWARE
+    ELF_FIRMWARE,
+    UEFI_FIRMWARE_VOLUME
 };
 
 struct ModuleFormatInfo {

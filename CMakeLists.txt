@@ -407,6 +407,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/Sbl1Module.cpp
     src/opener/modules/ElfFirmwareModule.h
     src/opener/modules/ElfFirmwareModule.cpp
+    src/opener/modules/UefiFirmwareVolumeModule.h
+    src/opener/modules/UefiFirmwareVolumeModule.cpp
     src/opener/modules/TiTxtModule.h
     src/opener/modules/TiTxtModule.cpp
       src/opener/modules/TekHexModule.h

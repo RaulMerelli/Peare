@@ -44,6 +44,7 @@
 #include "SrecModule.h"
 #include "Sbl1Module.h"
 #include "ElfFirmwareModule.h"
+#include "UefiFirmwareVolumeModule.h"
 #include "TiTxtModule.h"
 #include "TekHexModule.h"
 #include "Ascii85Module.h"
@@ -201,6 +202,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::MOTOROLA_SREC ||
         format == ModuleFormat::SBL1 ||
         format == ModuleFormat::ELF_FIRMWARE ||
+        format == ModuleFormat::UEFI_FIRMWARE_VOLUME ||
         format == ModuleFormat::TI_TXT ||
         format == ModuleFormat::TEKTRONIX_HEX ||
         format == ModuleFormat::ASCII85 ||
@@ -397,6 +399,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::MOTOROLA_SREC) return SrecModule::open(filePath);
     if (info.format == ModuleFormat::SBL1) return Sbl1Module::open(filePath);
     if (info.format == ModuleFormat::ELF_FIRMWARE) return ElfFirmwareModule::open(filePath);
+    if (info.format == ModuleFormat::UEFI_FIRMWARE_VOLUME)
+        return UefiFirmwareVolumeModule::open(filePath);
     if (info.format == ModuleFormat::TI_TXT) return TiTxtModule::open(filePath);
     if (info.format == ModuleFormat::TEKTRONIX_HEX) return TekHexModule::open(filePath);
     if (info.format == ModuleFormat::ASCII85) return Ascii85Module::open(filePath);
@@ -561,6 +565,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         detected.format != ModuleFormat::MOTOROLA_SREC &&
         detected.format != ModuleFormat::SBL1 &&
         detected.format != ModuleFormat::ELF_FIRMWARE &&
+        detected.format != ModuleFormat::UEFI_FIRMWARE_VOLUME &&
         detected.format != ModuleFormat::TI_TXT &&
         detected.format != ModuleFormat::TEKTRONIX_HEX &&
         detected.format != ModuleFormat::ASCII85 &&
@@ -648,6 +653,9 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return Sbl1Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::ELF_FIRMWARE)
         return ElfFirmwareModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::UEFI_FIRMWARE_VOLUME)
+        return UefiFirmwareVolumeModule::open(
+            std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::TI_TXT)
         return TiTxtModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::TEKTRONIX_HEX)
@@ -724,6 +732,10 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
             logicalName);
     if (detected.format == ModuleFormat::SBL1)
         return Sbl1Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (detected.format == ModuleFormat::UEFI_FIRMWARE_VOLUME)
+        return UefiFirmwareVolumeModule::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
             logicalName);
     if (detected.format == ModuleFormat::TI_TXT)
@@ -1138,6 +1150,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return Sbl1Module::open(disc, sourceName);
     if (detected.format == ModuleFormat::ELF_FIRMWARE)
         return ElfFirmwareModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::UEFI_FIRMWARE_VOLUME)
+        return UefiFirmwareVolumeModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::TI_TXT)
         return TiTxtModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::TEKTRONIX_HEX)
@@ -1423,6 +1437,10 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
             logicalName);
     if (direct.format == ModuleFormat::ELF_FIRMWARE)
         return ElfFirmwareModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::UEFI_FIRMWARE_VOLUME)
+        return UefiFirmwareVolumeModule::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
             logicalName);
     if (direct.format == ModuleFormat::TI_TXT)

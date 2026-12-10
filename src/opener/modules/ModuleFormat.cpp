@@ -26,6 +26,7 @@
 #include "TekHexModule.h"
 #include "Sbl1Module.h"
 #include "ElfFirmwareModule.h"
+#include "UefiFirmwareVolumeModule.h"
 #include "Ascii85Module.h"
 #include "AsciiHexModule.h"
 #include "Base64Module.h"
@@ -927,6 +928,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    if (UefiFirmwareVolumeModule::hasHeader(file.peek(4096)))
+        return {ModuleFormat::UEFI_FIRMWARE_VOLUME, 0, QStringLiteral("UEFI firmware volume"), {}};
     if (ElfFirmwareModule::hasHeader(file.peek(64)))
         return {ModuleFormat::ELF_FIRMWARE, 0, QStringLiteral("ELF firmware image"), {}};
     if (Sbl1Module::hasHeader(file.peek(80)))
@@ -1951,6 +1954,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (UefiFirmwareVolumeModule::hasHeader(data))
+        return {ModuleFormat::UEFI_FIRMWARE_VOLUME, 0, QStringLiteral("UEFI firmware volume"), {}};
     if (ElfFirmwareModule::hasHeader(data))
         return {ModuleFormat::ELF_FIRMWARE, 0, QStringLiteral("ELF firmware image"), {}};
     if (Sbl1Module::hasHeader(data))
@@ -2397,6 +2402,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (UefiFirmwareVolumeModule::hasHeader(data))
+        return {ModuleFormat::UEFI_FIRMWARE_VOLUME, 0, QStringLiteral("UEFI firmware volume"), {}};
     if (ElfFirmwareModule::hasHeader(data))
         return {ModuleFormat::ELF_FIRMWARE, 0, QStringLiteral("ELF firmware image"), {}};
     if (Sbl1Module::hasHeader(data))
@@ -2705,6 +2712,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::UPX: return QStringLiteral("UPX");
     case ModuleFormat::SBL1: return QStringLiteral("Qualcomm SBL1");
     case ModuleFormat::ELF_FIRMWARE: return QStringLiteral("ELF firmware");
+    case ModuleFormat::UEFI_FIRMWARE_VOLUME: return QStringLiteral("UEFI firmware volume");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");

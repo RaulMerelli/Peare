@@ -1,0 +1,33 @@
+{
+  "container_format": "UEFI_FIRMWARE_VOLUME",
+  "tree": [
+    {
+      "path": "Extended volume header",
+      "size": 20,
+      "is_container": false,
+      "format": "UEFI_FIRMWARE_VOLUME",
+      "sha256": "03389b950a47461f6e0c7e06e444d777f473642b4f04c4c1c8b06ea3ddceb01a"
+    },
+    {
+      "path": "Files/9e21fd93-9c72-4c15-8c4b-e77f1db2d792 (raw capsule)",
+      "size": 1512788,
+      "is_container": false,
+      "format": "UEFI_FIRMWARE_VOLUME",
+      "sha256": "b3b82b627db89f3e81e18a5eeab66caddf080c5a1dffd3870ea1e3b8a233af46"
+    },
+    {
+      "path": "Files/9e21fd93-9c72-4c15-8c4b-e77f1db2d792/Sections/GUID-defined section 1",
+      "size": 1512760,
+      "is_container": false,
+      "format": "UEFI_FIRMWARE_VOLUME",
+      "sha256": "ecdd2effd7badcd1fd0eca3a0d905f753c52ce0b9253f75c4050cbed9ca8f902"
+    },
+    {
+      "path": "Firmware volume header",
+      "size": 72,
+      "is_container": false,
+      "format": "UEFI_FIRMWARE_VOLUME",
+      "sha256": "3d1d4e82c9fc363966f27d17482c87bdba27e0af00aaa56350532420fc74800d"
+    }
+  ]
+}

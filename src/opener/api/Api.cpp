@@ -215,6 +215,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::UPX: return PEARE_CONTAINER_UPX;
     case peare::ModuleFormat::SBL1: return PEARE_CONTAINER_SBL1;
     case peare::ModuleFormat::ELF_FIRMWARE: return PEARE_CONTAINER_ELF_FIRMWARE;
+    case peare::ModuleFormat::UEFI_FIRMWARE_VOLUME: return PEARE_CONTAINER_UEFI_FIRMWARE_VOLUME;
     case peare::ModuleFormat::SEVEN_ZIP: return PEARE_CONTAINER_SEVEN_ZIP;
     case peare::ModuleFormat::RAR4: return PEARE_CONTAINER_RAR4;
     case peare::ModuleFormat::RAR5: return PEARE_CONTAINER_RAR5;

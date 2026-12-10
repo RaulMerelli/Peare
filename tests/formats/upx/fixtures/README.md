@@ -3,9 +3,10 @@
 All source programs in `../source/` are original MIT-licensed Peare test code.
 The PE32+ originals are built with MinGW-w64 GCC 15.2.0. The VERSIONINFO
 resource is compiled with MinGW `windres`; the export fixture is a DLL with two
-named exports. The PE32 x86 executable is built with MSVC 2026 x86. The packed
-files are produced by the official UPX 5.0.2 Windows x64 release. Every packed
-fixture passes `upx -t`. Tests do not execute the files.
+named exports. The PE32 x86 executable is built with MSVC 2019 x86. The packed
+files are produced by the official UPX 5.0.2 Windows x64 release. The x86
+fixture uses `--best --no-filter` (NRV2B, no filter). Every packed fixture passes
+`upx -t`. Tests do not execute the files.
 
 `sample-win64-*` and `sample-data-*` are PE32+ AMD64 executables. The latter
 contains initialized data and branches. The set covers NRV2B (method 2), NRV2D
@@ -16,8 +17,8 @@ UPX 5.0.2 outputs is 13. The full hash list below also pins the original inputs.
 
 | Fixture | SHA-256 |
 | --- | --- |
-| `sample-win32-original.exe` | `91afe67730853a67c8a700ea9a5a939468f8b3a30f04aff4615a9d846aa2f430` |
-| `sample-win32-packed.exe` | `8ac6140267fc8621b7abe8e955bc7690717e2815e7824a1fe10979395a13922d` |
+| `sample-win32-original.exe` | `231ca5c49c1724570efe391709120b3e31106f732febdf301603554f5111dbd0` |
+| `sample-win32-packed.exe` | `afeab26519ed89eb41b4cf8e3f65ab74e2b847221d754d64024aa87d6a78afaa` |
 | `sample-win64-original.exe` | `35e466d1da5842269a13056b5edc5dc85d3900ffdd76ca871530161100df1eda` |
 | `sample-win64-nrv2b.exe` | `b5670631bab7ac218d96f3c0c706cd88caba2830d42aafda43c4c01a83d5875` |
 | `sample-win64-nrv2d.exe` | `3987436c82690e831a578d79fb6116cd0dceb9c58d09ff15a8900b4c000c78aa` |

@@ -218,7 +218,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_DAA,
     PEARE_CONTAINER_UPX,
     PEARE_CONTAINER_SBL1,
-    PEARE_CONTAINER_ELF_FIRMWARE
+    PEARE_CONTAINER_ELF_FIRMWARE,
+    PEARE_CONTAINER_UEFI_FIRMWARE_VOLUME
 } peare_container_format;
 
 typedef enum peare_platform {

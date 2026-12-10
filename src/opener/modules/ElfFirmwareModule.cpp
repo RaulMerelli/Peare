@@ -1,5 +1,6 @@
 #include "ElfFirmwareModule.h"
 #include "Compat.h"
+#include "UefiFirmwareVolumeModule.h"
 #include "../fs/QFileByteStore.h"
 
 #include <algorithm>
@@ -274,7 +275,7 @@ bool readSectionHeader(const fs::ByteStorePtr& source, const Header& header,
 
 void appendEntry(QVector<ResourceEntry>* resources, const fs::ByteStorePtr& source,
                  const QString& type, const QString& name, std::uint64_t offset,
-                 std::uint64_t size)
+                 std::uint64_t size, bool nestedCandidate = false)
 {
     if (!size) return;
     ResourceEntry entry;
@@ -285,6 +286,7 @@ void appendEntry(QVector<ResourceEntry>* resources, const fs::ByteStorePtr& sour
     entry.dataSize = size;
     entry.content = std::make_shared<fs::SubStore>(
         source, static_cast<std::int64_t>(offset), static_cast<std::int64_t>(size));
+    entry.isEmbeddedFile = nestedCandidate;
     resources->append(std::move(entry));
 }
 
@@ -399,8 +401,16 @@ bool parse(const fs::ByteStorePtr& source, ModuleInfo* info,
         if (program.fileSize) {
             const QString segment = QStringLiteral("Segment %1 (%2)")
                 .arg(i).arg(programTypeName(program.type));
+            bool nestedCandidate = false;
+            if (program.type == kPtLoad) {
+                QByteArray prefix;
+                const std::uint64_t prefixSize = std::min<std::uint64_t>(
+                    program.fileSize, 4096);
+                if (readStore(source, program.offset, prefixSize, &prefix))
+                    nestedCandidate = UefiFirmwareVolumeModule::hasHeader(prefix);
+            }
             appendEntry(resources, source, QStringLiteral("ELF_SEGMENT"), segment,
-                        program.offset, program.fileSize);
+                        program.offset, program.fileSize, nestedCandidate);
         }
     }
 

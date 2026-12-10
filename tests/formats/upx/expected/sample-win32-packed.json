@@ -3,7 +3,7 @@
   "tree": [
     {
       "path": "sample-win32-packed.exe.unpacked",
-      "size": 90112,
+      "size": 89600,
       "is_container": true,
       "format": "PE",
       "sha256": ""
@@ -13,7 +13,7 @@
       "size": 2560,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "52db46054ed37366964772146eec63f53f0a43d690d04f4a457c0bb1053886a1"
+      "sha256": "7d2988d9a0d2a4d37acd696d13b64a1d1a955b55f49ea22ace1cd950471970cf"
     },
     {
       "path": "sample-win32-packed.exe.unpacked/.fptable",
@@ -24,31 +24,31 @@
     },
     {
       "path": "sample-win32-packed.exe.unpacked/.rdata",
-      "size": 24576,
+      "size": 25088,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "2be9e2c0fd784525a300acb89666bc58f054dc503041a50bc3e9a6ca659db796"
+      "sha256": "88c85d81cbc46569a97446ec674237075d64268eaf4bbe8362970c9f4372f476"
     },
     {
       "path": "sample-win32-packed.exe.unpacked/.reloc",
       "size": 4096,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "7d9577ed94f6664a11f352cba4f01597c2a1c8cb6676afc749439b305c55b029"
+      "sha256": "efb0ddbd57db35b92004c13cff8ff048f98afde33aadb820f760b5cb5097333f"
     },
     {
       "path": "sample-win32-packed.exe.unpacked/.text",
-      "size": 57344,
+      "size": 56320,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "78254fcd558afc7a6464749579073a234d089da9e535f4a7900269e842788599"
+      "sha256": "91c43c7fc87ab25397f09357fb75a942737a51f7910caf11b563beb46ca4858b"
     },
     {
       "path": "sample-win32-packed.exe.unpacked/headers",
       "size": 1024,
       "is_container": false,
       "format": "UNKNOWN",
-      "sha256": "b1326e04e96da977215353f12364669bb83d8b7bc4196b3f097a684ca6223ba1"
+      "sha256": "94c94da5e951a23ebaa611a4b5988a68d5f817c493e472f7f7c6cc01c720eeb6"
     }
   ]
 }
