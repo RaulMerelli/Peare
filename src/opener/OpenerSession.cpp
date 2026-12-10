@@ -87,6 +87,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::XXE:
     case ModuleFormat::YENC:
     case ModuleFormat::MOTOROLA_SREC:
+    case ModuleFormat::SBL1:
     case ModuleFormat::TI_TXT:
     case ModuleFormat::TEKTRONIX_HEX:
     case ModuleFormat::ASCII85:
@@ -607,6 +608,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("XXE_FILE") ||
             entry.type == QStringLiteral("YENC_FILE") ||
             entry.type == QStringLiteral("SREC_DATA") ||
+            entry.type.startsWith(QStringLiteral("SBL1_")) ||
             entry.type == QStringLiteral("TI_TXT_DATA") ||
             entry.type == QStringLiteral("TEKHEX_DATA") ||
             entry.type == QStringLiteral("LHA_FILE") ||

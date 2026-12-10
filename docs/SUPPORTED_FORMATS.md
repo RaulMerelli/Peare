@@ -202,6 +202,7 @@ package-specific limits on ZIP-based files.
 | `.xex` | Xbox 360 executable | XEX1 and XEX2 | Yes | No |
 | `.hex`, `.ihx` | Intel HEX firmware records | Record types 00-05, 32-bit extended addressing, checksums, and sparse data segments | Yes | No |
 | `.srec`, `.s19`, `.s28`, `.s37` | Motorola S-Record firmware | S0-S3 and S5-S9 records; validates checksums and optional record counts, preserves sparse addresses, rejects overlaps. See [Motorola S-Record Reader](formats/MOTOROLA_SREC.md). | Yes | No |
+| `.mbn`, `.bin` | Qualcomm SBL1 boot image | 80-byte SBL header, image ID `0x15`, code, optional signature and certificate-chain sections; exposes raw bytes and does not verify signatures. See [Qualcomm SBL1 Reader](formats/QUALCOMM_SBL1.md). | Yes | No |
 | `.txt` | Texas Instruments TI-TXT firmware | 16-bit sections, sparse memory ranges, optional initial data at address zero, and mandatory `q` terminator. See [TI-TXT Reader](formats/TI_TXT.md). | Yes | No |
 | `.tek`, `.tekhex` | Tektronix Extended HEX firmware | Data, symbol, and termination records; variable-width 64-bit addresses, checksums, and sparse segments. See [Tektronix Extended HEX Reader](formats/TEKTRONIX_HEX.md). | Yes | No |
 | `.dxbc` | DirectX Shader Container | Version 1 containers; validated chunk table and lazy raw chunk access | Yes | No |

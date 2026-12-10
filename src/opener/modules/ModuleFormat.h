@@ -142,7 +142,8 @@ enum class ModuleFormat {
     PMA,
     PEA,
     BLAKHOLE,
-    UPX
+    UPX,
+    SBL1
 };
 
 struct ModuleFormatInfo {

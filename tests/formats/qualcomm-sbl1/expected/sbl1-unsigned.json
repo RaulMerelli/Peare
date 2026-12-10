@@ -1,0 +1,19 @@
+{
+  "container_format": "SBL1",
+  "tree": [
+    {
+      "path": "SBL1 code",
+      "size": 16,
+      "is_container": false,
+      "format": "SBL1",
+      "sha256": "ce1c0b50d01b0261826e5a5941b788b03de0a509fa9bbf68a55b2d00f63031ce"
+    },
+    {
+      "path": "SBL1 header (80 bytes)",
+      "size": 80,
+      "is_container": false,
+      "format": "SBL1",
+      "sha256": "00bd7a77e6bf7ae6c485cc99a4ba4110a71eef979ad315c70869a7435daf9515"
+    }
+  ]
+}
