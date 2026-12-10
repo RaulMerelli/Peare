@@ -36,6 +36,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
 
     switch (entry.format) {
     case ModuleFormat::PE:
+    case ModuleFormat::UPX:
     case ModuleFormat::WINCE_ROM:
     case ModuleFormat::FFU:
     case ModuleFormat::SIEMENS_FSF:

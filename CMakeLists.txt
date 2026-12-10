@@ -253,6 +253,8 @@ add_library(PeareOpener SHARED
     src/common/compression/AesInitialization.cpp
     src/opener/compression/LzmaDecoder.h
     src/opener/compression/LzmaDecoder.cpp
+    src/opener/compression/UpxNrvDecoder.h
+    src/opener/compression/UpxNrvDecoder.cpp
     src/opener/compression/third_party/blast/blast.h
     src/opener/compression/third_party/blast/blast.c
     src/opener/compression/third_party/zstd/zstd.h
@@ -332,6 +334,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/PeFileModule.cpp
     src/opener/modules/PeImageModule.h
     src/opener/modules/PeImageModule.cpp
+    src/opener/modules/UpxModule.h
+    src/opener/modules/UpxModule.cpp
     src/opener/modules/XexModule.h
     src/opener/modules/XexModule.cpp
     src/opener/modules/Crypto.h

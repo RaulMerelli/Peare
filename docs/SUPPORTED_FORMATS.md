@@ -124,6 +124,7 @@ package-specific limits on ZIP-based files.
 | `.pak` | Quake PAK | `PACK` directory archive; entries are exposed as uncompressed byte ranges. See [Quake PAK](formats/QUAKE_PAK.md). | Yes | Yes |
 | `.narc` | Nintendo DS NARC | Nitro FATB/FNTB/FIMG archive; named and unnamed file entries. See [NARC](formats/NARC.md). | Yes | Yes |
 | `.exe` | NSIS | Nullsoft Scriptable Install System installers | Yes | No |
+| `.exe`, `.dll` | UPX-compressed PE | PE32 x86 and PE32+ AMD64; PackHeader revisions 10-14; NRV2B/2D/2E methods 2-10 and LZMA method 14; filters 0 and 0x49. Restores sections, imports, relocations, exports, and resources; see [UPX Reader](formats/UPX_READER.md) for tested combinations and reconstruction limits. | Yes | No |
 | `.rar` | Version 4 archive | RAR 4.x format | Yes | Yes |
 | `.rar` | Version 5 archive | RAR 5 format, algorithm version 0 | Yes | Yes |
 | `.rar` | Version 7 archive | RAR 5 format, algorithm version 1 | Yes | Yes |

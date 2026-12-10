@@ -1,0 +1,82 @@
+{
+  "container_format": "UPX",
+  "tree": [
+    {
+      "path": "sample-data-nrv2d.exe.unpacked",
+      "size": 15872,
+      "is_container": true,
+      "format": "PE",
+      "sha256": ""
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.bss",
+      "size": 0,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": ""
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.data",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "a2643e4e890be0b75c59952ef30eca798fe02a8ae73808cd4e9f34c9c840d828"
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.idata",
+      "size": 2560,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "be953f22b3c8bf2256645c9b44769b81f003d67a04281b6f94985342b3a84de1"
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.pdata",
+      "size": 1024,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "32fb8842ef6dc2fdace44ce371694ccf22180f647b32810b336d40f4b4f85761"
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.rdata",
+      "size": 2560,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "033741aa9973112dad3b5e337342358b60b1b03eabd1fa2da84c923b1f3a20d0"
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.reloc",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "6a6bb024872dd39d26b5a1821cc5ee382e3cea4f73bc213aa1cb05960ac1b271"
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.text",
+      "size": 6656,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "a3878f6732487e29767f3208d98765845c1b94650e7482e1281ca94ae8668890"
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.tls",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/.xdata",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "98810daace07cdc8d788a29f56604c36999113266ebc6850f7096bddddeb86c9"
+    },
+    {
+      "path": "sample-data-nrv2d.exe.unpacked/headers",
+      "size": 1024,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "dbb9d014de469085a520769e3e12bccbc2934c2fb68ffb7f7fbb590c47a7a0c0"
+    }
+  ]
+}

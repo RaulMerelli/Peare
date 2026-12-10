@@ -215,7 +215,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_PMA,
     PEARE_CONTAINER_PEA,
     PEARE_CONTAINER_BLAKHOLE,
-    PEARE_CONTAINER_DAA
+    PEARE_CONTAINER_DAA,
+    PEARE_CONTAINER_UPX
 } peare_container_format;
 
 typedef enum peare_platform {

@@ -1,0 +1,54 @@
+{
+  "container_format": "UPX",
+  "tree": [
+    {
+      "path": "sample-win32-packed.exe.unpacked",
+      "size": 90112,
+      "is_container": true,
+      "format": "PE",
+      "sha256": ""
+    },
+    {
+      "path": "sample-win32-packed.exe.unpacked/.data",
+      "size": 2560,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "52db46054ed37366964772146eec63f53f0a43d690d04f4a457c0bb1053886a1"
+    },
+    {
+      "path": "sample-win32-packed.exe.unpacked/.fptable",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
+    },
+    {
+      "path": "sample-win32-packed.exe.unpacked/.rdata",
+      "size": 24576,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "2be9e2c0fd784525a300acb89666bc58f054dc503041a50bc3e9a6ca659db796"
+    },
+    {
+      "path": "sample-win32-packed.exe.unpacked/.reloc",
+      "size": 4096,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "7d9577ed94f6664a11f352cba4f01597c2a1c8cb6676afc749439b305c55b029"
+    },
+    {
+      "path": "sample-win32-packed.exe.unpacked/.text",
+      "size": 57344,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "78254fcd558afc7a6464749579073a234d089da9e535f4a7900269e842788599"
+    },
+    {
+      "path": "sample-win32-packed.exe.unpacked/headers",
+      "size": 1024,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "b1326e04e96da977215353f12364669bb83d8b7bc4196b3f097a684ca6223ba1"
+    }
+  ]
+}

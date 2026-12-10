@@ -2688,6 +2688,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::PMA: return QStringLiteral("PMA");
     case ModuleFormat::PEA: return QStringLiteral("PEA");
     case ModuleFormat::BLAKHOLE: return QStringLiteral("BlakHole");
+    case ModuleFormat::UPX: return QStringLiteral("UPX");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");

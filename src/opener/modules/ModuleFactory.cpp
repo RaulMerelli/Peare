@@ -3,6 +3,7 @@
 
 #include "PeFileModule.h"
 #include "PeImageModule.h"
+#include "UpxModule.h"
 #include "NeModule.h"
 #include "LxModule.h"
 #include "LeModule.h"
@@ -138,6 +139,7 @@
 #include "../fs/QFileByteStore.h"
 
 #include <QFile>
+#include <cstdio>
 #include <QFileInfo>
 #include <limits>
 #include <cstring>
@@ -342,6 +344,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
         ModulePtr sfx = SevenZipModule::openSfx(
             std::make_shared<fs::QFileByteStore>(filePath), filePath, password);
         if (sfx) return sfx;
+        std::unique_ptr<UpxModule> upx = UpxModule::open(filePath);
+        if (upx) return ModulePtr(upx.release());
         auto fileModule = PeFileModule::open(filePath);
         if (fileModule->info().isValid()) return fileModule;
 
@@ -879,6 +883,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
             return peare::makeUnique<DetectedModule>(std::move(info));
         }
         const QByteArray data(reinterpret_cast<const char*>(bytes.data()), static_cast<int>(bytes.size()));
+        std::unique_ptr<UpxModule> upx = UpxModule::open(data, sourceName);
+        if (upx) return ModulePtr(upx.release());
         ModulePtr fileModule = PeFileModule::open(data, sourceName);
         if (fileModule->info().isValid()) return fileModule;
         ModulePtr imageModule = PeImageModule::open(data, sourceName);
@@ -1492,6 +1498,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     if (detected.format == ModuleFormat::PE) {
         ModulePtr sfx = SevenZipModule::openSfx(data, logicalName, password);
         if (sfx) return sfx;
+        std::unique_ptr<UpxModule> upx = UpxModule::open(data, logicalName);
+        if (upx) return ModulePtr(upx.release());
     }
     if (detected.format == ModuleFormat::Unknown &&
         BrotliModule::hasSupportedExtension(logicalName))

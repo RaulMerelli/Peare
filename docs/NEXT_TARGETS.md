@@ -140,7 +140,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 ### Executables, games, and graphics
 
 - Console WAD variants with compressed lumps, including Atari Jaguar Doom and Doom 64.
-- UPX-compressed executables.
 - .NET resources embedded in PE files.
 - In-place editing of executable resources.
 

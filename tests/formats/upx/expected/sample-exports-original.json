@@ -1,0 +1,82 @@
+{
+  "container_format": "PE",
+  "tree": [
+    {
+      "path": ".bss",
+      "size": 0,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": ""
+    },
+    {
+      "path": ".data",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "12a5013d1a251e5efe619b0409fbe2723b0045a324d705bdb95a4dcbc233dd36"
+    },
+    {
+      "path": ".edata",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "4a2e6248680f881be31521da360217995144a69b1f903e395d9d9f05417de440"
+    },
+    {
+      "path": ".idata",
+      "size": 1536,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "356796bfd7ef0678e99341fb782359cdf19a3445a1e6b254ee38cf1394fb4209"
+    },
+    {
+      "path": ".pdata",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "a5a87b21fca2682ab359a552cb4f28ee2ccdf67a9b21d161aa6e9116b168e93d"
+    },
+    {
+      "path": ".rdata",
+      "size": 1024,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "af5b9d1215edd0ac17b915f6cb7fd60fba51eed8a2585cda44dc370f49ba47d3"
+    },
+    {
+      "path": ".reloc",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "9302d0c472cd4031ec8415555ab6c47ba83eeb6b7bd307d0ae82d0a9b8a3281a"
+    },
+    {
+      "path": ".text",
+      "size": 5120,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "0ba94215a1b95559792a7efd188b111de90c72768132b24da994311f1b6df8a7"
+    },
+    {
+      "path": ".tls",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
+    },
+    {
+      "path": ".xdata",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "17bb8873d789a2bd7a80b6d7bdbb706647c3668fed7a48ae1c70e6123bb402d2"
+    },
+    {
+      "path": "headers",
+      "size": 1024,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "e6e006ba91dbfa3188e56346ef4f4ea696a2432f17bb846605f4c43f321197a9"
+    }
+  ]
+}
