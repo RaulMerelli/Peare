@@ -182,6 +182,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::LZ4: return PEARE_CONTAINER_LZ4;
     case peare::ModuleFormat::ARJ: return PEARE_CONTAINER_ARJ;
     case peare::ModuleFormat::XAR: return PEARE_CONTAINER_XAR;
+    case peare::ModuleFormat::SIMS3PACK: return PEARE_CONTAINER_SIM3PACK;
     case peare::ModuleFormat::LZMA: return PEARE_CONTAINER_LZMA;
     case peare::ModuleFormat::BZIP2: return PEARE_CONTAINER_BZIP2;
     case peare::ModuleFormat::AR: return PEARE_CONTAINER_AR;

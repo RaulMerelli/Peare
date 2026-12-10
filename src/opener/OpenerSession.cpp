@@ -76,6 +76,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::AR:
     case ModuleFormat::ARJ:
     case ModuleFormat::XAR:
+    case ModuleFormat::SIMS3PACK:
     case ModuleFormat::CPIO:
     case ModuleFormat::UNIX_COMPRESS:
     case ModuleFormat::INTEL_HEX:

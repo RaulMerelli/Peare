@@ -176,6 +176,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_EGG: return QStringLiteral("EGG");
     case PEARE_CONTAINER_ISZ: return QStringLiteral("ISZ");
     case PEARE_CONTAINER_XAR: return QStringLiteral("XAR");
+    case PEARE_CONTAINER_SIM3PACK: return QStringLiteral("The Sims 3 package");
     case PEARE_CONTAINER_LZMA: return QStringLiteral("LZMA");
     case PEARE_CONTAINER_UUE: return QStringLiteral("UUencode");
     case PEARE_CONTAINER_LHA: return QStringLiteral("LHA / LZH");

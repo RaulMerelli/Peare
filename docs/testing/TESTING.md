@@ -86,6 +86,7 @@ Windows cases use the tracked PE fixture. OS/2 cases require the existing
 | `tests/test_amiga_adf_abi.py` | Checks OFS and FFS directory trees, file payloads, unusual names, and a GZIP-compressed ADZ sample through the Opener ABI and GUI. Set `PEARE_AMIGA_ADF_DIR` to the local sample directory. |
 | `tests/test_android_apk_abi.py` | Checks APK entries, v2/v3/v3.1 signer metadata, and Android binary XML previews through the ABI and GUI. It does not verify APK signatures. Set `PEARE_ANDROID_SAMPLE` and `PEARE_ANDROID_V31_SAMPLE` to the local APK samples. |
 | `tests/test_wim_swm_abi.py` | Opens both parts of a split WIM set and checks every payload hash through the Opener ABI. `tests/formats/wim/gui-preview-cases.json` checks the same parts in the GUI. |
+| `tests/test_sims3pack_abi.py` | Checks authentic Sims3Pack member names and byte ranges through the public Opener ABI against the XML manifest. Set `PEARE_SIMS3PACK_SAMPLE` to a locally held sample; no game content is committed. |
 | `tests/test_uue_samples_abi.py` | Compares upstream libarchive classic UUencode samples with their `.Z` payloads and checks the RFC 6873 Base64 envelope through the Opener ABI. |
 | `tests/test_writer.py::test_uuencode_writer_roundtrip_all_headers` | Checks all four UUencode headers with Python, the Opener ABI, and an offscreen GUI preview. |
 | `tests/test_writer.py::test_ihex_writer_variants_with_7zip` | Checks Intel HEX checksums and payloads with Python and the Opener ABI. It checks low-address output with 7-Zip and the GUI. |
