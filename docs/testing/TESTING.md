@@ -22,6 +22,12 @@ sample evidence.
 
 ## Test Modules
 
+`tests/test_symbian_sis_abi.py` opens authentic legacy EPOC packages and
+independent modern SIS/SISX fixtures through the public Opener ABI. It checks
+the exact member paths, sizes, resource types, payload hashes, and detection
+after renaming the package to remove its suffix. Fixture provenance is in
+`tests/formats/symbian-sis/fixtures/README.md`.
+
 Interactive extraction cases check every conflict choice, apply-to-all and mixed
 decisions in Tree and Details. They check cancellation from either dialog,
 Enter/Escape keys, metadata, GUI-thread execution, destination-change rejection,

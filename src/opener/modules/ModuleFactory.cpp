@@ -46,6 +46,7 @@
 #include "ElfFirmwareModule.h"
 #include "UefiFirmwareVolumeModule.h"
 #include "Sims3PackModule.h"
+#include "SymbianSisModule.h"
 #include "TiTxtModule.h"
 #include "TekHexModule.h"
 #include "Ascii85Module.h"
@@ -192,7 +193,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::ASAR ||
+    return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR ||
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
         format == ModuleFormat::RAR5 ||
         format == ModuleFormat::CAB || format == ModuleFormat::LHA ||
@@ -403,6 +404,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::UEFI_FIRMWARE_VOLUME)
         return UefiFirmwareVolumeModule::open(filePath);
     if (info.format == ModuleFormat::SIMS3PACK) return Sims3PackModule::open(filePath);
+    if (info.format == ModuleFormat::SYMBIAN_SIS) return SymbianSisModule::open(filePath);
     if (info.format == ModuleFormat::TI_TXT) return TiTxtModule::open(filePath);
     if (info.format == ModuleFormat::TEKTRONIX_HEX) return TekHexModule::open(filePath);
     if (info.format == ModuleFormat::ASCII85) return Ascii85Module::open(filePath);
@@ -559,6 +561,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         detected.format != ModuleFormat::ARJ &&
         detected.format != ModuleFormat::XAR &&
         detected.format != ModuleFormat::SIMS3PACK &&
+        detected.format != ModuleFormat::SYMBIAN_SIS &&
         detected.format != ModuleFormat::CPIO &&
         detected.format != ModuleFormat::UNIX_COMPRESS &&
         detected.format != ModuleFormat::UUE &&
@@ -643,6 +646,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return XarModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::SIMS3PACK)
         return Sims3PackModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::SYMBIAN_SIS)
+        return SymbianSisModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::LHA)
         return LhaModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::CAB)
@@ -723,6 +728,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return XarModule::open(data, logicalName);
     if (detected.format == ModuleFormat::SIMS3PACK)
         return Sims3PackModule::open(data, logicalName);
+    if (detected.format == ModuleFormat::SYMBIAN_SIS)
+        return SymbianSisModule::open(data, logicalName);
     if (detected.format == ModuleFormat::CPIO)
         return CpioModule::open(data, logicalName);
     if (detected.format == ModuleFormat::UNIX_COMPRESS)
@@ -1093,6 +1100,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return XarModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::SIMS3PACK)
         return Sims3PackModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::SYMBIAN_SIS)
+        return SymbianSisModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::WIM) return WimModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::TIBX) return TibxModule::open(disc, sourceName, subPath, password, tibxPrivateKey, tibxKeyPassphrase);
     if (detected.format == ModuleFormat::TIB) return TibModule::open(disc, sourceName, subPath, password);
@@ -1498,6 +1507,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return XarModule::open(data, logicalName);
     if (direct.format == ModuleFormat::SIMS3PACK)
         return Sims3PackModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::SYMBIAN_SIS)
+        return SymbianSisModule::open(data, logicalName);
     if (direct.format == ModuleFormat::PS3_PUP)
         return Ps3PupModule::open(data, logicalName);
     if (direct.format == ModuleFormat::PS2_ROMDIR)

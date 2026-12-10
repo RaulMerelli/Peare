@@ -1,0 +1,19 @@
+{
+  "container_format": "SYMBIAN_SIS",
+  "tree": [
+    {
+      "path": "private/10003a3f/import/apps/hello_reg.rsc",
+      "size": 67,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "c9d15ec189efc12678c91ca90995d6ecd54827ebebf8bc923b91de4417194367"
+    },
+    {
+      "path": "sys/bin/hello.exe",
+      "size": 3588,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "1a25bc1dbc2c5aaed1333e8c606d0d3c6ad6ed5cc2ffd836e6b1a3e42c65b50b"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "container_format": "SYMBIAN_SIS",
+  "tree": [
+    {
+      "path": "system/libs/sayancnt.rsy",
+      "size": 20608,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "02a8a03f7b849fb1ee9d03b45d9197d9f5505f0d6b4b81325a728d9431e6e8fb"
+    }
+  ]
+}

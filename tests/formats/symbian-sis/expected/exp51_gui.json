@@ -1,0 +1,26 @@
+{
+  "container_format": "SYMBIAN_SIS",
+  "tree": [
+    {
+      "path": "private/10003a3f/import/apps/gui_reg.rsc",
+      "size": 85,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "12cddf81ae90b93712b35c10f08e76431c9fffa1165370a52d6c3cc0b37500c8"
+    },
+    {
+      "path": "resource/apps/gui.rsc",
+      "size": 109,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "31e7f9e40064f75ed7b7d2b0ce0c4ae71abc07cdcfdd212a53fe2c67be627fd8"
+    },
+    {
+      "path": "sys/bin/gui.exe",
+      "size": 4990,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "779bb1b8729bda119cec3f49ff271019e85683d0fe81b4f0bfb49ec82e9edfb9"
+    }
+  ]
+}

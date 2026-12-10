@@ -399,6 +399,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/XarModule.cpp
     src/opener/modules/Sims3PackModule.h
     src/opener/modules/Sims3PackModule.cpp
+    src/opener/modules/SymbianSisModule.h
+    src/opener/modules/SymbianSisModule.cpp
     src/opener/modules/CpioModule.cpp
     src/opener/modules/UnixCompressModule.cpp
     src/opener/modules/IhexModule.h

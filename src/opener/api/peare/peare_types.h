@@ -220,7 +220,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_SBL1,
     PEARE_CONTAINER_ELF_FIRMWARE,
     PEARE_CONTAINER_UEFI_FIRMWARE_VOLUME,
-    PEARE_CONTAINER_SIM3PACK
+    PEARE_CONTAINER_SIM3PACK,
+    PEARE_CONTAINER_SYMBIAN_SIS
 } peare_container_format;
 
 typedef enum peare_platform {

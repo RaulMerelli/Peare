@@ -1,0 +1,12 @@
+{
+  "container_format": "SYMBIAN_SIS",
+  "tree": [
+    {
+      "path": "sys/bin/hello.exe",
+      "size": 3588,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "1a25bc1dbc2c5aaed1333e8c606d0d3c6ad6ed5cc2ffd836e6b1a3e42c65b50b"
+    }
+  ]
+}

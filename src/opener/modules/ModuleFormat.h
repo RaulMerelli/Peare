@@ -146,7 +146,8 @@ enum class ModuleFormat {
     SBL1,
     ELF_FIRMWARE,
     UEFI_FIRMWARE_VOLUME,
-    SIMS3PACK
+    SIMS3PACK,
+    SYMBIAN_SIS
 };
 
 struct ModuleFormatInfo {

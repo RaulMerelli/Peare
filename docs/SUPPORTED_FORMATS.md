@@ -135,6 +135,7 @@ package-specific limits on ZIP-based files.
 | `.bin`, `.macbin` | MacBinary | Versions I, II, and III; exposes header, forks, optional headers/comments, and trailing data. See [MacBinary](formats/MAC_BINARY.md). | Yes | No |
 | `.hqx` | BinHex 4.0 | Decodes the text encoding and RLE; validates header and fork CRCs; exposes header, data fork, and resource fork. See [BinHex](formats/BINHEX.md). | Yes | No |
 | `.apk` | Android package | ZIP package contents and v2/v3/v3.1 signer leaf-certificate metadata | Yes | Yes |
+| `.sis`, `.sisx` | Symbian installation package | EPOC Release 3-6 and Symbian OS 9.x+ package payloads; signatures are not verified. See [Symbian SIS/SISX](formats/SYMBIAN_SIS.md). | Yes | No |
 | `.tar` | Uncompressed archive | V7 and USTAR | Yes | Yes |
 | `.tar.gz`, `.tgz` | GZIP-compressed archive | USTAR archive in an RFC 1952 stream | Yes | Yes |
 | `.tar.bz2`, `.tbz`, `.tbz2` | BZIP2-compressed archive | USTAR archive in a BZIP2 stream; compression levels 1-9 | Yes | Yes |
