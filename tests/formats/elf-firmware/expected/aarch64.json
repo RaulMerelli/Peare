@@ -1,0 +1,208 @@
+{
+  "container_format": "ELF_FIRMWARE",
+  "tree": [
+    {
+      "path": ".bss (NOBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "d29acd349cf79ff02b2037dee96947adc8565ad9a86f7d028c04a35ef16a2cdf"
+    },
+    {
+      "path": ".comment (PROGBITS)",
+      "size": 178,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "1d883e31a4dbb62b90a04aef38acc70170d8872de3e1d65a5dacf28416bb0f2c"
+    },
+    {
+      "path": ".comment (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "a801759767ec9488074d7a169c339214c7ff55fe0f59eaa6c842045d719a4771"
+    },
+    {
+      "path": ".eh_frame (PROGBITS)",
+      "size": 44,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "9160bf16fd4a67cc6a09385569a28fd425eb6d3b14f9ec1369e4e5f99b16e46f"
+    },
+    {
+      "path": ".eh_frame (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "56761ab1519c19d6d984c5e4acd20ebed81ca5b4c41c19f003ba3c469741b1cb"
+    },
+    {
+      "path": ".eh_frame_hdr (PROGBITS)",
+      "size": 20,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "e540da25fb0b47b03e6b4cf7d507545ef1d5ae24850d84c082b66918fa73662d"
+    },
+    {
+      "path": ".eh_frame_hdr (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "16549f063fd344bf7d4ec0a865bdd004e7d09e36c35313d1b1fb6fc85c657d40"
+    },
+    {
+      "path": ".rodata (PROGBITS)",
+      "size": 16,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "c76b8c9e7d89b6ab1bae99a6425902cfda63d1243bdf7b8c2c29201ee193c809"
+    },
+    {
+      "path": ".rodata (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "8c7d40bfe1693c2c8c882d2b58f459db1fd4fe9c72494ef856caa3d6c29fe0cd"
+    },
+    {
+      "path": ".shstrtab (STRTAB)",
+      "size": 79,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "29ed132567fcb6a94c374cb55c2180b56d584f71c5a4e73df541bfccc2b81875"
+    },
+    {
+      "path": ".shstrtab (STRTAB) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "a8dae170f35842ecb5480c08b7f4137d8acf65f8969a5d69ff15def7a2b7a637"
+    },
+    {
+      "path": ".strtab (STRTAB)",
+      "size": 92,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "06789129ae982ad133a4bf83909241e83ee4ef76e41b6fc4b9b8f568ca4e180d"
+    },
+    {
+      "path": ".strtab (STRTAB) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "6b5965538016dba922a37c3084efbb343e8a8420d41b60d7237ce7faf6232949"
+    },
+    {
+      "path": ".symtab (SYMTAB)",
+      "size": 240,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "e56a7881c55a9496289c1a55b0b2bcbd58492783b087dc016a21911756dc0156"
+    },
+    {
+      "path": ".symtab (SYMTAB) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "381b6c0cc62340b62ee2651005efce60385c4718ee7d29b05bf53a3162ecabce"
+    },
+    {
+      "path": ".text (PROGBITS)",
+      "size": 20,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "cdc12f6a414f48eefaac77543536362dded0857791b7c441db256f35dfc3a4df"
+    },
+    {
+      "path": ".text (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "4ed5d0ca450d60a5be7ebc88ac1a03e262ed71d83e5c6369f28fda46768a8eb0"
+    },
+    {
+      "path": "ELF header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "d7f4835400d465d3ad1b2df2b5479b97f072c9b203f866cb41ecd26b12230475"
+    },
+    {
+      "path": "Program header 0 (PHDR)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "664a1ccd30a076cb1d5c41d1242b0deb18010c7f9d61e844bc665f0cfb103e30"
+    },
+    {
+      "path": "Program header 1 (LOAD)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "ef067f562f17a035cdf7be627ec84e95d52c96a3baa888cd95bbbd3d9739b9c9"
+    },
+    {
+      "path": "Program header 2 (LOAD)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "a9945b19c744e124d907fc120a5157e5ba933ca79a529972ebc24a93c4d3da2b"
+    },
+    {
+      "path": "Program header 3 (LOAD)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "9331a592a9da3f2a599975a758f8bb591311dbe26d2c90a4e941e843afd76188"
+    },
+    {
+      "path": "Program header 4 (GNU_EH_FRAME)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "9eb3b4e449420d4066880fd06d7b0b100ce13cb1b22358e7dd16e2fe805bc1e4"
+    },
+    {
+      "path": "Program header 5 (GNU_STACK)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "f11ada5be703bec390a10e4f65257a0c22b5568e12817ffddea0e8ffafd7d32e"
+    },
+    {
+      "path": "Section 0 (NULL) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b"
+    },
+    {
+      "path": "Segment 0 (PHDR)",
+      "size": 336,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "69094a0a24899eebeb25b9bb5dc6177367de51b5f65bdea7e3228bf57c8e7e16"
+    },
+    {
+      "path": "Segment 1 (LOAD)",
+      "size": 484,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "29ac95680e726fa4ce65d5ab54ab00f4e21e58380d927653ec50787ff34b4c57"
+    },
+    {
+      "path": "Segment 2 (LOAD)",
+      "size": 20,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "cdc12f6a414f48eefaac77543536362dded0857791b7c441db256f35dfc3a4df"
+    },
+    {
+      "path": "Segment 4 (GNU_EH_FRAME)",
+      "size": 20,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "e540da25fb0b47b03e6b4cf7d507545ef1d5ae24850d84c082b66918fa73662d"
+    }
+  ]
+}

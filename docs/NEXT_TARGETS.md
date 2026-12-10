@@ -79,7 +79,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 ### Firmware and executable images
 
 - Qualcomm SBL1 images with the 80-byte SBL header and image ID `0x15`.
-- ELF firmware images: ELF32 little-endian `EM_ARM`, ELF64 little-endian `EM_AARCH64`, and the observed ELF64 little-endian `e_machine=40` variant.
 - UEFI firmware volumes, including the volume embedded in the Lumia UEFI ELF image.
 
 ### Unresolved local disk payloads

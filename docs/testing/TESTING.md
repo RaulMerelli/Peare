@@ -73,6 +73,7 @@ Windows cases use the tracked PE fixture. OS/2 cases require the existing
 | `tests/test_zip_implode_abi.py` | Compares all members of a real Implode ZIP with 7-Zip through the Opener ABI. |
 | `tests/test_zipx_methods_abi.py` | Checks Deflate64, BZip2, LZMA, XZ, Zstandard, PPMd restart/freeze/cut-off, MP3, JPEG, WavPack, and all six ZIP DCL Implode modes through the Opener ABI against source files. Optional external samples use the `PEARE_ZIPX_*` variables below. |
 | `tests/test_ihex_samples_abi.py` | Compares Intel HEX data records at low and extended addresses with their source payload through the Opener ABI. |
+| `tests/test_elf_firmware_abi.py` | Checks ARM ELF32 and AArch64 ELF64 headers, program headers, and load-segment bytes through the public Opener ABI; also tests content detection without an `.elf` suffix. Set `PEARE_ELF64_ARM_LOCAL_SAMPLE` to check the proprietary ELF64/`e_machine=40` sample. |
 | `tests/test_gzip_multi_member_abi.py` | Checks concatenated GZIP members through the Opener ABI against both source payloads. |
 | `tests/test_tar_compressed_variants_abi.py` | Compares `.tgz`, `.tbz`, and `.tbz2` payloads with their TAR source, opens each nested TAR, and checks a `.taz` alias of an upstream `.tar.Z` sample. |
 | `tests/test_wad_decode_abi.py` | Opens and decodes sprites and textures from the external Doom IWAD archive when available. |

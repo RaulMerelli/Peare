@@ -143,7 +143,8 @@ enum class ModuleFormat {
     PEA,
     BLAKHOLE,
     UPX,
-    SBL1
+    SBL1,
+    ELF_FIRMWARE
 };
 
 struct ModuleFormatInfo {

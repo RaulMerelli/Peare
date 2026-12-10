@@ -1,0 +1,12 @@
+#include <stdint.h>
+
+volatile uint32_t firmware_state;
+const uint8_t firmware_payload[] = {
+    0x45, 0x4c, 0x46, 0x2d, 0x46, 0x57, 0x2d, 0x54,
+    0x45, 0x53, 0x54, 0x2d, 0x50, 0x41, 0x59, 0x4c
+};
+
+__attribute__((used, noinline)) void firmware_entry(void)
+{
+    firmware_state = firmware_payload[0];
+}
