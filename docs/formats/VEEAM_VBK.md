@@ -26,13 +26,13 @@ when the header declares `md5`.
 | VIB/VRB chain assembly and VBM metadata | Not supported |
 
 Veeam's current user guide names RLE, LZ4, and Zstandard compression choices.
-Older Veeam Agent for Linux documentation also exposes configuration values
-for RLE, LZ4, ZlibLow, and ZlibHigh. These are job-setting values, not VBK block
-descriptor values. The structural reference names the on-disk tags `RL` (2),
-`ZLH` (3), `ZLL` (4), and `LZ4` (7), but does not prove how those tags map to
-compression settings or how their payloads are framed. Peare decodes only the
-LZ4 tag, exercised by the available samples; it does not infer a codec from
-matching names or numeric IDs.
+The Veeam Agent for Linux guide assigns job-setting values 0 through 4 to None,
+RLE, LZ4, Zstd 3, and Zstd 9. These values are not the storage-block tags. The
+structural reference lists the separate on-disk tags `RL` (2), `ZLH` (3),
+`ZLL` (4), and `LZ4` (7). The available references do not establish the mapping
+between the job settings and storage tags, nor the framing of those payloads.
+Peare decodes only the LZ4 tag, exercised by the available samples; it does not
+infer a codec from similar names or numeric IDs.
 
 The generation 7 and `0x10008` paths follow the referenced descriptor layouts,
 but no authentic samples for those generations are currently available to
@@ -45,8 +45,8 @@ files, but does not publish the VBK binary layout.
 Local public-ABI tests can use the two authentic sample files referenced by the
 Dissect archive test suite. Set `PEARE_VBK_SAMPLE_DIR` to a directory containing
 `test9.vbk` and `test13.vbk`, then run `pytest tests/test_veeam_vbk_abi.py`.
-The test checks the exposed tree, file lengths, SHA-256 payload hashes, and
-rejection of a truncated derivative of an authentic sample.
+The test checks the exposed tree, file lengths, SHA-256 payload hashes,
+extension-independent detection, and rejection of a short invalid header.
 These external sample files are not included in Peare: their redistribution
 rights are not stated, so they are not treated as license-cleared fixtures.
 The tests skip when the environment variable or either sample is absent.
@@ -55,6 +55,7 @@ The tests skip when the environment variable or either sample is absent.
 
 - [Veeam backup file types](https://helpcenter.veeam.com/docs/vbr/userguide/backup_files.html)
 - [Veeam data compression choices](https://helpcenter.veeam.com/docs/vbr/userguide/compression_deduplication.html)
+- [Veeam Agent for Linux compression settings](https://helpcenter.veeam.com/docs/agentforlinux/userguide/compression_deduplication.html)
 - [Veeam Agent for Linux 3.0 compression settings](https://helpcenter.veeam.com/archive/agentforlinux/30/userguide/backup_job_info.html)
 - [Veeam discussion of the proprietary VBK layout](https://forums.veeam.com/viewtopic.php?f=2&start=0&t=93873)
 - [Dissect VBK API](https://docs.dissect.tools/en/latest/api/dissect/archive/vbk/index.html)
