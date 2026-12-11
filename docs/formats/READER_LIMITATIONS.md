@@ -3,6 +3,18 @@
 This document describes archive features that Peare does not support. The
 format matrix lists the supported formats.
 
+## Veeam VBK
+
+Peare reads the internal file tree in the tested VBK storage generations 9 and
+13. It reads stored blocks and the tested LZ4 block encoding, including sparse
+zero blocks. The v9 and v13 fixture details and external references are in
+[Veeam VBK](VEEAM_VBK.md).
+
+VBK variants using encryption, external deduplication stores, patch or
+incremental references, embedded blobs, or other compression encodings are not
+supported. A VBK is treated as a full backup container; VIB/VRB chain assembly
+and VBM metadata parsing are separate work.
+
 ## Nintendo Switch NUP
 
 Peare reads unencrypted NUP version 1 package trees with raw and Zstandard file

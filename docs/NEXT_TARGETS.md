@@ -74,7 +74,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 ### Backup and imaging
 
 - Acronis TIB and TIBX: [reader compatibility](formats/ACRONIS_READER.md).
-- Veeam VBK, VIM, and VRB.
+- Veeam incremental `.vib`/`.vrb` chains and additional VBK generations.
 
 ### Firmware and executable images
 

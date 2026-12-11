@@ -864,7 +864,7 @@ void MainWindow::startBackgroundIconLoading(
         }, Qt::QueuedConnection);
     });
     iconLoadThread_->setParent(this);
-    iconLoadThread_->start(QThread::LowPriority);
+    iconLoadThread_->start(QThread::NormalPriority);
 }
 
 void MainWindow::refreshConfiguredIcons() {

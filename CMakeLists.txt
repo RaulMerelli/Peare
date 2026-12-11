@@ -735,6 +735,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/WpiModule.cpp
     src/opener/modules/AsarModule.h
     src/opener/modules/AsarModule.cpp
+    src/opener/modules/VbkModule.h
+    src/opener/modules/VbkModule.cpp
     src/opener/modules/Ps3PupModule.h
     src/opener/modules/Ps3PupModule.cpp
     src/opener/modules/WadModule.h

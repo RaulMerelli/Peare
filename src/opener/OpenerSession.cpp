@@ -660,6 +660,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("TAR_FILE") ||
             entry.type == QStringLiteral("ASAR_FILE") ||
             entry.type == QStringLiteral("ASAR_LINK") ||
+            entry.type == QStringLiteral("VEEAM_VBK_FILE") ||
             entry.type == QStringLiteral("PUP_SEGMENT") ||
             entry.type == QStringLiteral("WAD_LUMP") ||
             entry.type == QStringLiteral("WAD_MARKER") ||

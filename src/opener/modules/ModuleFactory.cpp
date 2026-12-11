@@ -78,6 +78,7 @@
 #include "TarModule.h"
 #include "WpiModule.h"
 #include "AsarModule.h"
+#include "VbkModule.h"
 #include "Ps3PupModule.h"
 #include "WadModule.h"
 #include "ZpaqModule.h"
@@ -193,7 +194,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR ||
+    return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK ||
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
         format == ModuleFormat::RAR5 ||
         format == ModuleFormat::CAB || format == ModuleFormat::LHA ||
@@ -430,6 +431,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::TAR) return TarModule::open(filePath);
     if (info.format == ModuleFormat::WPI) return WpiModule::open(filePath);
     if (info.format == ModuleFormat::ASAR) return AsarModule::open(filePath);
+    if (info.format == ModuleFormat::VEEAM_VBK) return VbkModule::open(filePath);
     if (info.format == ModuleFormat::PS3_PUP) return Ps3PupModule::open(filePath);
     if (info.format == ModuleFormat::WAD) return WadModule::open(filePath);
     if (info.format == ModuleFormat::ZPAQ) return ZpaqModule::open(filePath, password);
@@ -587,6 +589,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         !isEncryptedAppFamily(detected.format) &&
         detected.format != ModuleFormat::TAR &&
         detected.format != ModuleFormat::ASAR &&
+        detected.format != ModuleFormat::VEEAM_VBK &&
         detected.format != ModuleFormat::WINCE_ROM &&
         detected.format != ModuleFormat::XUIZ &&
         detected.format != ModuleFormat::SIEMENS_IMG &&
@@ -616,6 +619,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return ZipModule::open(physicalPath, logicalName);
     if (detected.format == ModuleFormat::ASAR)
         return AsarModule::open(physicalPath, logicalName);
+    if (detected.format == ModuleFormat::VEEAM_VBK)
+        return VbkModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::GZIP)
         return GzipModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::XZ)
@@ -1102,6 +1107,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return Sims3PackModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::SYMBIAN_SIS)
         return SymbianSisModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::VEEAM_VBK)
+        return VbkModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::WIM) return WimModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::TIBX) return TibxModule::open(disc, sourceName, subPath, password, tibxPrivateKey, tibxKeyPassphrase);
     if (detected.format == ModuleFormat::TIB) return TibModule::open(disc, sourceName, subPath, password);
@@ -1184,6 +1191,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::WPI)
         return WpiModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::ASAR) return AsarModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::VEEAM_VBK) return VbkModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::PS3_PUP) return Ps3PupModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::WAD) return WadModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::ZPAQ) {
@@ -1509,6 +1517,10 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return Sims3PackModule::open(data, logicalName);
     if (direct.format == ModuleFormat::SYMBIAN_SIS)
         return SymbianSisModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::VEEAM_VBK)
+        return VbkModule::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
     if (direct.format == ModuleFormat::PS3_PUP)
         return Ps3PupModule::open(data, logicalName);
     if (direct.format == ModuleFormat::PS2_ROMDIR)
