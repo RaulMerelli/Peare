@@ -4,7 +4,10 @@
 #include "../compression/Lz4Block.h"
 #include "../fs/QFileByteStore.h"
 
+#include <QCryptographicHash>
+
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -22,6 +25,7 @@ const std::uint64_t kMaxPages = 1000000;
 const std::uint64_t kMaxMetadataBlobBytes = 256ULL * 1024 * 1024;
 const std::uint64_t kFibBlocksPerTable = 1088;
 const std::uint32_t kLz4BlockMagic = 0xF800000FU;
+const std::uint16_t kBankFlagEncrypted = 0x0002;
 
 std::uint16_t le16(const std::uint8_t* p)
 {
@@ -78,7 +82,7 @@ std::uint32_t crc32c(const std::uint8_t* data, std::size_t size)
 
 bool validVersion(std::uint32_t version)
 {
-    return version >= 9 && version <= 13;
+    return version == 7 || version == 0x10008 || (version >= 9 && version <= 13);
 }
 
 bool plausibleHeader(const std::uint8_t* p, std::size_t size)
@@ -110,6 +114,7 @@ struct StorageBlock {
     std::uint32_t compressedSize = 0;
     std::uint32_t sourceSize = 0;
     std::int8_t compression = -1;
+    std::array<std::uint8_t, 16> digest = {};
 };
 
 struct FibBlock {
@@ -130,6 +135,8 @@ public:
         if (!readExact(*source_, 0, header, sizeof(header)) || !plausibleHeader(header, sizeof(header)))
             return fail(error, QStringLiteral("Invalid or unsupported VBK storage header"));
         version_ = le32(header);
+        digestType_ = QByteArray(reinterpret_cast<const char*>(header + 12),
+                                 int(le32(header + 8)));
         slotFormat_ = le32(header + 0x107);
         blockSize_ = le32(header + 0x10B);
         const std::uint64_t storageEof = std::uint64_t(source_->capacity());
@@ -371,9 +378,12 @@ private:
             bank.size = le32(desc + 12);
             if (bank.offset > storageEof || bank.size < kPageSize || bank.size > storageEof - bank.offset)
                 return fail(error, QStringLiteral("VBK bank lies outside the file"));
-            std::uint8_t bankHeader[2];
+            std::uint8_t bankHeader[4];
             if (!readExact(*source_, bank.offset, bankHeader, sizeof(bankHeader)))
                 return fail(error, QStringLiteral("VBK bank header is truncated"));
+            if ((version_ == 7 || version_ == 0x10008) &&
+                (le16(bankHeader + 2) & kBankFlagEncrypted))
+                return fail(error, QStringLiteral("Encrypted VBK banks are not supported"));
             bank.pages = le16(bankHeader);
             if (!bank.pages || std::uint64_t(bank.pages) * kPageSize > bank.size - kPageSize)
                 return fail(error, QStringLiteral("VBK bank page count is invalid"));
@@ -502,10 +512,13 @@ private:
             StorageBlock block;
             block.offset = le64(raw.data() + 5);
             block.allocatedSize = le32(raw.data() + 13);
+            std::copy(raw.begin() + 18, raw.begin() + 34, block.digest.begin());
             block.compression = static_cast<std::int8_t>(raw[34]);
             block.compressedSize = le32(raw.data() + 36);
             block.sourceSize = le32(raw.data() + 40);
-            if (!block.sourceSize || !block.compressedSize || block.offset > std::uint64_t(source_->capacity()) ||
+            if (!block.sourceSize || block.sourceSize > blockSize_ ||
+                !block.compressedSize || block.compressedSize > block.allocatedSize ||
+                block.offset > std::uint64_t(source_->capacity()) ||
                 block.compressedSize > std::uint64_t(source_->capacity()) - block.offset)
                 return fail(error, QStringLiteral("VBK storage block has an invalid range"));
             storageBlocks_.push_back(block);
@@ -554,6 +567,14 @@ private:
                     fail(error, QStringLiteral("Invalid VBK file block descriptor"));
                     return nullptr;
                 }
+                if (block.type == 0 && block.id >= storageBlocks_.size()) {
+                    fail(error, QStringLiteral("VBK file block references an unknown storage block"));
+                    return nullptr;
+                }
+                if (block.type != 0 && block.type != 1) {
+                    fail(error, QStringLiteral("VBK file block location type is not supported"));
+                    return nullptr;
+                }
                 blocks.push_back(block);
             }
         }
@@ -575,17 +596,30 @@ private:
         if (block.compression == -1) {
             if (bytes.size() < block.sourceSize) return false;
             out->assign(bytes.begin(), bytes.begin() + block.sourceSize);
-            return true;
+        } else {
+            if (block.compression != 7 || bytes.size() < 12 ||
+                le32(bytes.data()) != kLz4BlockMagic ||
+                le32(bytes.data() + 8) != block.sourceSize ||
+                !decompressLz4Block(bytes.data() + 12, bytes.size() - 12,
+                                    out, block.sourceSize) ||
+                crc32c(out->data(), out->size()) != le32(bytes.data() + 4))
+                return false;
         }
-        if (block.compression != 7 || bytes.size() < 12 || le32(bytes.data()) != kLz4BlockMagic ||
-            le32(bytes.data() + 8) != block.sourceSize ||
-            !decompressLz4Block(bytes.data() + 12, bytes.size() - 12, out, block.sourceSize))
-            return false;
-        return crc32c(out->data(), out->size()) == le32(bytes.data() + 4);
+        if (digestType_ == QByteArrayLiteral("md5")) {
+            const QByteArray actual = QCryptographicHash::hash(
+                QByteArray(reinterpret_cast<const char*>(out->data()), int(out->size())),
+                QCryptographicHash::Md5);
+            if (actual.size() != int(block.digest.size()) ||
+                !std::equal(block.digest.begin(), block.digest.end(),
+                            reinterpret_cast<const std::uint8_t*>(actual.constData())))
+                return false;
+        }
+        return true;
     }
 
     fs::ByteStorePtr source_;
     std::uint32_t version_ = 0;
+    QByteArray digestType_;
     std::uint32_t slotFormat_ = 0;
     std::uint32_t blockSize_ = 0;
     std::vector<Bank> banks_;

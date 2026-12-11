@@ -81,7 +81,7 @@ package-specific limits on ZIP-based files.
 | `.mtf`, `.bkf` | Microsoft tape backup | MTF and NTBackup BKF | Yes | No |
 | `.tib` | Acronis True Image Backup | Reader scope and limits: [Acronis TIB/TIBX compatibility](formats/ACRONIS_READER.md) | Yes | No |
 | `.tibx` | Acronis TIBX backup | Reader scope and limits: [Acronis TIB/TIBX compatibility](formats/ACRONIS_READER.md) | Yes | No |
-| `.vbk` | Veeam full backup | Internal files in VBK metadata generations 9 and 13; unencrypted LZ4/plain blocks. See [Veeam VBK](formats/VEEAM_VBK.md). | Yes | No |
+| `.vbk` | Veeam full backup | Internal files in generations 9 and 13 are sample-verified; parser paths for generations 7 and `0x10008` are unverified. Only unencrypted plain/LZ4 storage blocks are supported. See [Veeam VBK](formats/VEEAM_VBK.md). | Yes | No |
 | `.Sims3Pack` | The Sims 3 package | Package files and associated resources listed by its XML manifest | Yes | No |
 | `.wim` | Windows imaging format | Single-part images with Store, XPRESS, or LZX compression | Yes | Yes |
 | `.swm` | Split Windows image set | Split image sets | Yes | No |

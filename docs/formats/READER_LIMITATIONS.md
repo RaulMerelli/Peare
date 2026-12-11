@@ -5,15 +5,17 @@ format matrix lists the supported formats.
 
 ## Veeam VBK
 
-Peare reads the internal file tree in the tested VBK storage generations 9 and
-13. It reads stored blocks and the tested LZ4 block encoding, including sparse
-zero blocks. The v9 and v13 fixture details and external references are in
+Peare reads the internal file tree in the sample-verified VBK storage
+generations 9 and 13. Structural parser paths also cover generations 7 and
+`0x10008`, but those generations have no authentic sample verification. The
+verified samples cover stored blocks, sparse zero blocks, LZ4 compression, and
+MD5 storage-block digest checks. Fixture details and references are in
 [Veeam VBK](VEEAM_VBK.md).
 
-VBK variants using encryption, external deduplication stores, patch or
-incremental references, embedded blobs, or other compression encodings are not
-supported. A VBK is treated as a full backup container; VIB/VRB chain assembly
-and VBM metadata parsing are separate work.
+Encryption, external/archived/blob-backed block references, patch and
+incremental directory records, and compression tags other than plain and LZ4
+are not supported. VIB/VRB chain assembly and VBM metadata parsing are
+separate work.
 
 ## Nintendo Switch NUP
 
