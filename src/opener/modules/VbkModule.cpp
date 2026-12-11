@@ -45,7 +45,16 @@ std::uint64_t le64(const std::uint8_t* p)
 
 std::int64_t sle64(const std::uint8_t* p)
 {
-    return static_cast<std::int64_t>(le64(p));
+    const std::uint64_t value = le64(p);
+    if (value <= std::uint64_t(std::numeric_limits<std::int64_t>::max()))
+        return static_cast<std::int64_t>(value);
+    return -1 - static_cast<std::int64_t>(~value);
+}
+
+std::int8_t signedByte(std::uint8_t value)
+{
+    if (value <= 0x7F) return static_cast<std::int8_t>(value);
+    return static_cast<std::int8_t>(-1 - int(0xFF - value));
 }
 
 bool readExact(const fs::IByteStore& store, std::uint64_t offset,
@@ -513,7 +522,7 @@ private:
             block.offset = le64(raw.data() + 5);
             block.allocatedSize = le32(raw.data() + 13);
             std::copy(raw.begin() + 18, raw.begin() + 34, block.digest.begin());
-            block.compression = static_cast<std::int8_t>(raw[34]);
+            block.compression = signedByte(raw[34]);
             block.compressedSize = le32(raw.data() + 36);
             block.sourceSize = le32(raw.data() + 40);
             if (!block.sourceSize || block.sourceSize > blockSize_ ||

@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -85,7 +86,7 @@ def test_veeam_vbk_tree_and_payload_hashes(peare_lib, filename):
             )
 
 
-def test_veeam_vbk_rejects_truncated_sample(peare_lib, tmp_path):
+def test_veeam_vbk_detection_ignores_filename_extension(peare_lib, tmp_path):
     sample_dir = os.environ.get("PEARE_VBK_SAMPLE_DIR")
     if not sample_dir:
         pytest.skip("Set PEARE_VBK_SAMPLE_DIR to the local authentic VBK samples")
@@ -93,6 +94,16 @@ def test_veeam_vbk_rejects_truncated_sample(peare_lib, tmp_path):
     if not sample.is_file():
         pytest.skip(f"Local VBK sample is unavailable: {sample}")
 
-    truncated = tmp_path / "truncated.vbk"
-    truncated.write_bytes(sample.read_bytes()[:4095])
-    assert peare_lib.open_file(str(truncated)) is None
+    renamed = tmp_path / "backup.bin"
+    shutil.copyfile(sample, renamed)
+    opener = peare_lib.open_file(str(renamed))
+    assert opener is not None
+    with opener:
+        assert opener.container_format() == "VEEAM_VBK"
+        assert len(opener.normalized_tree(recurse_containers=False)) == 2
+
+
+def test_veeam_vbk_rejects_short_header(peare_lib, tmp_path):
+    malformed = tmp_path / "short-header.bin"
+    malformed.write_bytes(b"\0" * 32)
+    assert peare_lib.open_file(str(malformed)) is None

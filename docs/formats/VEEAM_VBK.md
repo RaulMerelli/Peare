@@ -26,11 +26,13 @@ when the header declares `md5`.
 | VIB/VRB chain assembly and VBM metadata | Not supported |
 
 Veeam's current user guide names RLE, LZ4, and Zstandard compression choices.
-The structural reference used for the block descriptors names the on-disk tags
-`RL` (2), `ZLH` (3), `ZLL` (4), and `LZ4` (7), but does not establish a verified
-mapping from every tag to every product-version compression choice. Peare only
-decodes the LZ4 tag, which is the compressed codec exercised by the available
-samples. No other tag is treated as an alias based only on its name.
+Older Veeam Agent for Linux documentation also exposes configuration values
+for RLE, LZ4, ZlibLow, and ZlibHigh. These are job-setting values, not VBK block
+descriptor values. The structural reference names the on-disk tags `RL` (2),
+`ZLH` (3), `ZLL` (4), and `LZ4` (7), but does not prove how those tags map to
+compression settings or how their payloads are framed. Peare decodes only the
+LZ4 tag, exercised by the available samples; it does not infer a codec from
+matching names or numeric IDs.
 
 The generation 7 and `0x10008` paths follow the referenced descriptor layouts,
 but no authentic samples for those generations are currently available to
@@ -53,6 +55,7 @@ The tests skip when the environment variable or either sample is absent.
 
 - [Veeam backup file types](https://helpcenter.veeam.com/docs/vbr/userguide/backup_files.html)
 - [Veeam data compression choices](https://helpcenter.veeam.com/docs/vbr/userguide/compression_deduplication.html)
+- [Veeam Agent for Linux 3.0 compression settings](https://helpcenter.veeam.com/archive/agentforlinux/30/userguide/backup_job_info.html)
 - [Veeam discussion of the proprietary VBK layout](https://forums.veeam.com/viewtopic.php?f=2&start=0&t=93873)
 - [Dissect VBK API](https://docs.dissect.tools/en/latest/api/dissect/archive/vbk/index.html)
 - [Dissect VBK implementation and tests](https://github.com/fox-it/dissect.archive/tree/main/dissect/archive/vbk)
