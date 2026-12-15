@@ -1,15 +1,22 @@
 #include "VbkModule.h"
 #include "Compat.h"
+#include "../compression/Blake3.h"
 #include "../compression/Crc32.h"
 #include "../compression/Lz4Block.h"
+#include "../../common/compression/DeflateDecoder.h"
+#include "../compression/third_party/zstd/zstd.h"
 #include "../fs/QFileByteStore.h"
 
 #include <QCryptographicHash>
+#include <QFileInfo>
+#include <QXmlStreamReader>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <limits>
+#include <list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -24,6 +31,8 @@ const std::uint64_t kMaxEntries = 1000000;
 const std::uint64_t kMaxPages = 1000000;
 const std::uint64_t kMaxMetadataBlobBytes = 256ULL * 1024 * 1024;
 const std::uint64_t kFibBlocksPerTable = 1088;
+const std::uint64_t kIncrementBlockSize = 1024ULL * 1024;
+const std::size_t kIncrementRecordSize = 53;
 const std::uint32_t kLz4BlockMagic = 0xF800000FU;
 const std::uint16_t kBankFlagEncrypted = 0x0002;
 
@@ -49,12 +58,6 @@ std::int64_t sle64(const std::uint8_t* p)
     if (value <= std::uint64_t(std::numeric_limits<std::int64_t>::max()))
         return static_cast<std::int64_t>(value);
     return -1 - static_cast<std::int64_t>(~value);
-}
-
-std::int8_t signedByte(std::uint8_t value)
-{
-    if (value <= 0x7F) return static_cast<std::int8_t>(value);
-    return static_cast<std::int8_t>(-1 - int(0xFF - value));
 }
 
 bool readExact(const fs::IByteStore& store, std::uint64_t offset,
@@ -111,6 +114,415 @@ bool plausibleHeader(const std::uint8_t* p, std::size_t size)
     return true;
 }
 
+struct VbmPoint {
+    VbmPoint() : number(0), type(-1) {}
+    VbmPoint(std::uint64_t pointNumber, int pointType, const QString& parentId)
+        : number(pointNumber), type(pointType), linkId(parentId) {}
+
+    std::uint64_t number = 0;
+    int type = -1;
+    QString linkId;
+};
+
+struct VbmOib {
+    QString id;
+    QString linkId;
+    QString objectId;
+    QString pointId;
+    QString storageId;
+};
+
+struct VbmObjectFile {
+    VbmOib oib;
+    VbmPoint point;
+    QString fileName;
+};
+
+QString normalizedFileName(QString path)
+{
+    path.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    return path.section(QLatin1Char('/'), -1).toCaseFolded();
+}
+
+bool orderFromVbm(const fs::ByteStorePtr& source,
+                  const std::vector<std::pair<fs::ByteStorePtr, QString> >& input,
+                  std::uint64_t restorePoint,
+                  std::vector<std::pair<fs::ByteStorePtr, QString> >* ordered,
+                  std::vector<int>* orderedTypes,
+                  std::vector<std::uint64_t>* orderedNumbers,
+                  QString* error)
+{
+    if (!source || !ordered || !orderedTypes || !orderedNumbers || source->capacity() <= 0 ||
+        std::uint64_t(source->capacity()) > 32ULL * 1024 * 1024) {
+        if (error) *error = QStringLiteral("Veeam manifest exceeds safe limits");
+        return false;
+    }
+    std::vector<std::uint8_t> bytes(std::size_t(source->capacity()));
+    if (!readExact(*source, 0, bytes.data(), bytes.size())) {
+        if (error) *error = QStringLiteral("Cannot read Veeam chain manifest");
+        return false;
+    }
+
+    std::map<QString, VbmPoint> points;
+    std::map<QString, QString> storages;
+    std::vector<VbmOib> oibs;
+    QXmlStreamReader xml(QByteArray(reinterpret_cast<const char*>(bytes.data()),
+                                    int(bytes.size())));
+    while (!xml.atEnd()) {
+        xml.readNext();
+        if (!xml.isStartElement()) continue;
+        const QXmlStreamAttributes attributes = xml.attributes();
+        const QString tag = xml.name().toString();
+        if (tag == QLatin1String("Point")) {
+            const QString id = attributes.value(QLatin1String("Id")).toString().toCaseFolded();
+            bool numberOk = false;
+            bool typeOk = false;
+            const double number = attributes.value(QLatin1String("Num")).toString().toDouble(&numberOk);
+            const int type = attributes.value(QLatin1String("Type")).toInt(&typeOk);
+            const QString linkId = attributes.value(QLatin1String("LinkId")).toString().toCaseFolded();
+            if (id.isEmpty() || !numberOk || number < 0 || number > 1.0e9 ||
+                number != std::floor(number) ||
+                !typeOk || type < 0 || linkId.isEmpty() || points.count(id)) {
+                if (error) *error = QStringLiteral("Invalid or duplicate Veeam restore point");
+                return false;
+            }
+            points[id] = VbmPoint{static_cast<std::uint64_t>(number), type, linkId};
+        } else if (tag == QLatin1String("Storage")) {
+            const QString id = attributes.value(QLatin1String("Id")).toString().toCaseFolded();
+            const QString path = attributes.value(QLatin1String("FilePath")).toString();
+            if (id.isEmpty() || path.isEmpty() || storages.count(id)) {
+                if (error) *error = QStringLiteral("Invalid or duplicate Veeam storage entry");
+                return false;
+            }
+            storages[id] = path;
+        } else if (tag == QLatin1String("OIB")) {
+            VbmOib oib;
+            oib.id = attributes.value(QLatin1String("Id")).toString().toCaseFolded();
+            oib.linkId = attributes.value(QLatin1String("LinkId")).toString().toCaseFolded();
+            oib.objectId = attributes.value(QLatin1String("ObjectId")).toString().toCaseFolded();
+            oib.pointId = attributes.value(QLatin1String("PointId")).toString().toCaseFolded();
+            oib.storageId = attributes.value(QLatin1String("StorageId")).toString().toCaseFolded();
+            if (oib.id.isEmpty() || oib.linkId.isEmpty() || oib.objectId.isEmpty() ||
+                oib.pointId.isEmpty() || oib.storageId.isEmpty()) {
+                if (error) *error = QStringLiteral("Invalid Veeam object-in-backup link");
+                return false;
+            }
+            oibs.push_back(oib);
+        }
+    }
+    if (xml.hasError() || points.empty() || storages.empty() || oibs.empty()) {
+        if (error) *error = QStringLiteral("Invalid or incomplete Veeam chain manifest");
+        return false;
+    }
+
+    std::map<QString, std::map<QString, VbmObjectFile> > objectFiles;
+    std::set<QString> oibIds;
+    for (const VbmOib& oib : oibs) {
+        const auto point = points.find(oib.pointId);
+        const auto storage = storages.find(oib.storageId);
+        if (point == points.end() || storage == storages.end() ||
+            !oibIds.insert(oib.id).second) {
+            if (error) *error = QStringLiteral("Veeam manifest contains a dangling object link");
+            return false;
+        }
+        const QString fileName = normalizedFileName(storage->second);
+        std::map<QString, VbmObjectFile>& files = objectFiles[oib.objectId];
+        VbmObjectFile record;
+        record.oib = oib;
+        record.point = point->second;
+        record.fileName = fileName;
+        if (!files.emplace(oib.id, record).second) {
+            if (error) *error = QStringLiteral("Veeam object has duplicate object-in-backup identifiers");
+            return false;
+        }
+    }
+
+    struct OrderedPart {
+        OrderedPart(const VbmPoint& restorePoint,
+                    const std::pair<fs::ByteStorePtr, QString>& source)
+            : point(restorePoint), part(source) {}
+
+        VbmPoint point;
+        std::pair<fs::ByteStorePtr, QString> part;
+    };
+    std::set<QString> consumed;
+    for (const auto& part : input) {
+        const QString name = normalizedFileName(part.second);
+        if (!consumed.insert(name).second) {
+            if (error) *error = QStringLiteral("Veeam manifest does not uniquely identify every chain file");
+            return false;
+        }
+    }
+
+    const QString noLink = QStringLiteral("00000000-0000-0000-0000-000000000000");
+    const std::map<QString, VbmObjectFile>* selectedObjectFiles = nullptr;
+    std::map<QString, QString> selectedOibByName;
+    for (const auto& object : objectFiles) {
+        std::map<QString, QString> oibByName;
+        bool matchesObject = true;
+        for (const QString& name : consumed) {
+            QString foundId;
+            for (const auto& record : object.second) {
+                if (record.second.fileName != name) continue;
+                if (!foundId.isEmpty()) {
+                    matchesObject = false;
+                    break;
+                }
+                foundId = record.first;
+            }
+            if (!matchesObject || foundId.isEmpty()) {
+                matchesObject = false;
+                break;
+            }
+            oibByName[name] = foundId;
+        }
+        if (!matchesObject) continue;
+        if (selectedObjectFiles) {
+            bool sameMapping = true;
+            for (const auto& mapping : oibByName) {
+                const VbmObjectFile& left = selectedObjectFiles->at(selectedOibByName.at(mapping.first));
+                const VbmObjectFile& right = object.second.at(mapping.second);
+                if (left.point.number != right.point.number ||
+                    left.point.type != right.point.type ||
+                    left.point.linkId != right.point.linkId) {
+                    sameMapping = false;
+                    break;
+                }
+                const auto parentFileName = [](const std::map<QString, VbmObjectFile>& records,
+                                               const VbmObjectFile& record,
+                                               const QString& noLink) -> QString {
+                    QString parentId = record.oib.linkId;
+                    if (parentId == noLink) {
+                        if (record.point.linkId == noLink) return noLink;
+                        for (const auto& candidate : records) {
+                            if (candidate.second.oib.pointId == record.point.linkId)
+                                return candidate.second.fileName;
+                        }
+                        return QString();
+                    }
+                    const auto parent = records.find(parentId);
+                    return parent == records.end() ? QString() : parent->second.fileName;
+                };
+                if (parentFileName(*selectedObjectFiles, left, noLink) !=
+                    parentFileName(object.second, right, noLink)) {
+                    sameMapping = false;
+                    break;
+                }
+            }
+            if (!sameMapping) {
+                if (error) *error = QStringLiteral("Veeam objects have ambiguous storage-chain mappings");
+                return false;
+            }
+        } else {
+            selectedObjectFiles = &object.second;
+            selectedOibByName = oibByName;
+        }
+    }
+    if (!selectedObjectFiles) {
+        if (error) *error = QStringLiteral("Veeam manifest does not identify a complete object chain");
+        return false;
+    }
+
+    std::map<QString, QString> oibIdByPointId;
+    for (const auto& record : *selectedObjectFiles) {
+        if (!oibIdByPointId.emplace(record.second.oib.pointId, record.first).second) {
+            if (error) *error = QStringLiteral("Veeam object has duplicate restore-point identifiers");
+            return false;
+        }
+    }
+    std::map<QString, QString> parentByOibId;
+    for (const auto& record : *selectedObjectFiles) {
+        const QString& oibParentId = record.second.oib.linkId;
+        const QString& pointParentId = record.second.point.linkId;
+        const bool hasOibParent = oibParentId != noLink;
+        const bool hasPointParent = pointParentId != noLink;
+        QString pointParentOibId;
+        if (hasOibParent && !selectedObjectFiles->count(oibParentId)) {
+            if (error) *error = QStringLiteral("Veeam OIB chain has a missing parent");
+            return false;
+        }
+        if (hasPointParent) {
+            const auto parent = oibIdByPointId.find(pointParentId);
+            if (parent == oibIdByPointId.end()) {
+                if (error) *error = QStringLiteral("Veeam restore-point chain has a missing parent");
+                return false;
+            }
+            pointParentOibId = parent->second;
+        }
+        if (hasOibParent && hasPointParent &&
+            selectedObjectFiles->at(oibParentId).oib.pointId != pointParentId) {
+            if (error) *error = QStringLiteral("Veeam OIB and restore-point links disagree");
+            return false;
+        }
+        parentByOibId[record.first] = hasOibParent ? oibParentId : pointParentOibId;
+    }
+
+    std::map<QString, OrderedPart> partsByOibId;
+    std::set<QString> suppliedOibIds;
+    for (const auto& part : input) {
+        const QString name = normalizedFileName(part.second);
+        const QString id = selectedOibByName.at(name);
+        const VbmObjectFile& record = selectedObjectFiles->at(id);
+        partsByOibId.emplace(id, OrderedPart{record.point, part});
+        suppliedOibIds.insert(id);
+    }
+    std::set<QString> suppliedParents;
+    for (const QString& id : suppliedOibIds) {
+        const QString parent = parentByOibId.at(id);
+        if (suppliedOibIds.count(parent)) suppliedParents.insert(parent);
+    }
+    std::vector<QString> tails;
+    for (const QString& id : suppliedOibIds)
+        if (!suppliedParents.count(id)) tails.push_back(id);
+    QString requestedTail;
+    if (restorePoint) {
+        for (const QString& id : suppliedOibIds) {
+            if (selectedObjectFiles->at(id).point.number != restorePoint) continue;
+            if (!requestedTail.isEmpty()) {
+                if (error) *error = QStringLiteral("Veeam restore-point number is ambiguous");
+                return false;
+            }
+            requestedTail = id;
+        }
+        if (requestedTail.isEmpty()) {
+            if (error) *error = QStringLiteral("Requested Veeam restore point is not supplied");
+            return false;
+        }
+        const QString suffix = QFileInfo(selectedObjectFiles->at(requestedTail).fileName).suffix().toCaseFolded();
+        if ((suffix == QLatin1String("vbk") || suffix == QLatin1String("vib")) &&
+            std::find(tails.begin(), tails.end(), requestedTail) == tails.end())
+            tails.push_back(requestedTail);
+        if (suffix == QLatin1String("vrb")) requestedTail.clear();
+    }
+    const auto suffixFor = [selectedObjectFiles](const QString& id) {
+        return QFileInfo(selectedObjectFiles->at(id).fileName).suffix().toCaseFolded();
+    };
+    struct ChainCandidate {
+        std::vector<QString> ids;
+        std::uint64_t number;
+    };
+    std::vector<ChainCandidate> candidates;
+    std::set<QString> covered;
+    for (const QString& tail : tails) {
+        std::vector<QString> lineage;
+        std::set<QString> visited;
+        QString current = tail;
+        while (!current.isEmpty()) {
+            if (!visited.insert(current).second) {
+                if (error) *error = QStringLiteral("Veeam object chain contains a cycle");
+                return false;
+            }
+            lineage.push_back(current);
+            const QString parent = parentByOibId.at(current);
+            if (parent.isEmpty() || parent == noLink) break;
+            current = parent;
+        }
+        for (const QString& id : suppliedOibIds) {
+            if (visited.count(id)) covered.insert(id);
+        }
+        std::vector<QString> chainIds;
+        if (suffixFor(tail) == QLatin1String("vib")) {
+            std::size_t fullIndex = lineage.size();
+            for (std::size_t i = 0; i < lineage.size(); ++i) {
+                if (suffixFor(lineage[i]) == QLatin1String("vbk")) {
+                    fullIndex = i;
+                    break;
+                }
+                if (suffixFor(lineage[i]) != QLatin1String("vib")) break;
+            }
+            if (fullIndex == lineage.size()) {
+                if (error) *error = QStringLiteral("Veeam forward chain has no full backup");
+                return false;
+            }
+            for (std::size_t i = 0; i <= fullIndex; ++i) chainIds.push_back(lineage[i]);
+        } else if (suffixFor(tail) == QLatin1String("vbk")) {
+            chainIds.push_back(tail);
+            for (std::size_t i = 1; i < lineage.size(); ++i) {
+                if (suffixFor(lineage[i]) != QLatin1String("vrb")) break;
+                if (!suppliedOibIds.count(lineage[i])) {
+                    for (std::size_t j = i + 1; j < lineage.size(); ++j) {
+                        if (suppliedOibIds.count(lineage[j])) {
+                            if (error) *error = QStringLiteral("Veeam reverse chain is missing an intermediate storage file");
+                            return false;
+                        }
+                    }
+                    break;
+                }
+                chainIds.push_back(lineage[i]);
+            }
+        } else {
+            if (error) *error = QStringLiteral("Veeam chain must end at a VIB restore point or VBK");
+            return false;
+        }
+        std::reverse(chainIds.begin(), chainIds.end());
+        std::uint64_t previousNumber = 0;
+        for (const QString& id : chainIds) {
+            if (!suppliedOibIds.count(id)) {
+                if (error) *error = QStringLiteral("Veeam chain is missing a required storage file");
+                return false;
+            }
+            const std::uint64_t number = selectedObjectFiles->at(id).point.number;
+            if (number <= previousNumber) {
+                if (error) *error = QStringLiteral("Veeam restore-point links conflict with restore-point numbering");
+                return false;
+            }
+            previousNumber = number;
+        }
+        candidates.push_back(ChainCandidate{chainIds, selectedObjectFiles->at(tail).point.number});
+    }
+
+    if (covered.size() != suppliedOibIds.size()) {
+        if (error) *error = QStringLiteral("Veeam supplied files include a disconnected restore point");
+        return false;
+    }
+    const ChainCandidate* selectedChain = nullptr;
+    for (const ChainCandidate& candidate : candidates) {
+        if (!requestedTail.isEmpty() && candidate.number != restorePoint) continue;
+        if (!selectedChain || candidate.number > selectedChain->number) {
+            selectedChain = &candidate;
+        } else if (candidate.number == selectedChain->number &&
+                   candidate.ids != selectedChain->ids) {
+            if (error) *error = QStringLiteral("Veeam has multiple restore chains at the same point number");
+            return false;
+        }
+    }
+    if (!selectedChain) {
+        if (error) *error = QStringLiteral("Veeam manifest contains no complete restore chain");
+        return false;
+    }
+    ordered->clear();
+    orderedTypes->clear();
+    orderedNumbers->clear();
+    std::uint64_t previousNumber = 0;
+    for (const QString& id : selectedChain->ids) {
+        const auto part = partsByOibId.find(id);
+        if (part == partsByOibId.end()) {
+            if (error) *error = QStringLiteral("Veeam chain is missing a selected storage file");
+            return false;
+        }
+        const VbmPoint& point = part->second.point;
+        if (point.number <= previousNumber) {
+            if (error) *error = QStringLiteral("Veeam restore-point links conflict with restore-point numbering");
+            return false;
+        }
+        previousNumber = point.number;
+        const QString suffix = QFileInfo(part->second.part.second).suffix().toCaseFolded();
+        const bool fullStorage = suffix == QLatin1String("vbk");
+        const bool incrementalStorage = suffix == QLatin1String("vib") ||
+                                        suffix == QLatin1String("vrb");
+        if ((point.type == 0 && !fullStorage) ||
+            (suffix == QLatin1String("vbk") && point.type != 0) ||
+            (point.type == 1 && !fullStorage && !incrementalStorage)) {
+            if (error) *error = QStringLiteral("Veeam restore-point type conflicts with its linked storage file");
+            return false;
+        }
+        ordered->push_back(part->second.part);
+        orderedTypes->push_back(fullStorage ? 0 : 1);
+        orderedNumbers->push_back(point.number);
+    }
+    return true;
+}
+
 struct Bank {
     std::uint64_t offset = 0;
     std::uint64_t size = 0;
@@ -118,11 +530,14 @@ struct Bank {
 };
 
 struct StorageBlock {
+    bool inUse = false;
+    bool encrypted = false;
     std::uint64_t offset = 0;
     std::uint32_t allocatedSize = 0;
     std::uint32_t compressedSize = 0;
     std::uint32_t sourceSize = 0;
-    std::int8_t compression = -1;
+    std::uint8_t compression = 255;
+    std::uint8_t digestEngine = 0;
     std::array<std::uint8_t, 16> digest = {};
 };
 
@@ -131,6 +546,14 @@ struct FibBlock {
     std::uint8_t type = 0;
     std::uint64_t id = 0;
 };
+
+bool matchesStorage(const std::uint8_t* record, const StorageBlock& stored,
+                    std::uint32_t size)
+{
+    return stored.inUse && stored.sourceSize == size &&
+        (record[4] >> 4) == stored.digestEngine &&
+        std::equal(stored.digest.begin(), stored.digest.end(), record + 5);
+}
 
 class VbkContext : public std::enable_shared_from_this<VbkContext> {
 public:
@@ -144,8 +567,6 @@ public:
         if (!readExact(*source_, 0, header, sizeof(header)) || !plausibleHeader(header, sizeof(header)))
             return fail(error, QStringLiteral("Invalid or unsupported VBK storage header"));
         version_ = le32(header);
-        digestType_ = QByteArray(reinterpret_cast<const char*>(header + 12),
-                                 int(le32(header + 8)));
         slotFormat_ = le32(header + 0x107);
         blockSize_ = le32(header + 0x10B);
         const std::uint64_t storageEof = std::uint64_t(source_->capacity());
@@ -218,7 +639,7 @@ public:
 
     bool readDirectory(std::uint64_t rootPage, std::uint64_t count, const QStringList& parent,
                        QVector<ResourceEntry>* resources, std::set<std::uint64_t>* seen,
-                       int depth, QString* error) const
+                       int depth, QString* error, std::set<QString>* directories) const
     {
         if (!resources || !seen || depth > 128 || count > kMaxEntries ||
             resources->size() > int(kMaxEntries - count))
@@ -226,6 +647,7 @@ public:
         if (seen->count(rootPage))
             return fail(error, QStringLiteral("VBK directory metadata contains a cycle"));
         seen->insert(rootPage);
+        if (directories) directories->insert(parent.join(QLatin1Char('/')));
         for (std::uint64_t i = 0; i < count; ++i) {
             std::vector<std::uint8_t> raw;
             if (!vectorItem(rootPage, count, 0xC0, i, &raw, error)) return false;
@@ -245,7 +667,7 @@ public:
                 QStringList childPath = parent;
                 childPath.append(name);
                 if (!readDirectory(childRoot, childCount, childPath, resources,
-                                    seen, depth + 1, error)) return false;
+                                    seen, depth + 1, error, directories)) return false;
             } else if (type == 3) {
                 const std::uint64_t fibRoot = le64(raw.data() + 0x98);
                 const std::uint64_t fibCount = le64(raw.data() + 0xA0);
@@ -260,8 +682,25 @@ public:
                 entry.isEmbeddedFile = true;
                 entry.content = content;
                 resources->push_back(std::move(entry));
-            } else if (type == 2 || type == 4 || type == 5) {
-                return fail(error, QStringLiteral("VBK external, patch, or increment entry is not supported"));
+            } else if (type == 4 || type == 5) {
+                const std::uint64_t incrementRoot = le64(raw.data() + 0x98);
+                const std::uint64_t incrementCount = le64(raw.data() + 0xA0);
+                const std::uint64_t fileSize = le64(raw.data() + 0xA8);
+                std::shared_ptr<VbkFileStore> content = incrementFileStore(
+                    incrementRoot, incrementCount, fileSize, error);
+                if (!content) return false;
+                ResourceEntry entry;
+                entry.type = type == 4
+                    ? QStringLiteral("VEEAM_VBK_PATCH_FILE")
+                    : QStringLiteral("VEEAM_VBK_INCREMENT_FILE");
+                entry.name = name;
+                entry.dataSize = fileSize;
+                entry.hierarchyPath = parent;
+                entry.isEmbeddedFile = true;
+                entry.content = content;
+                resources->push_back(std::move(entry));
+            } else if (type == 2) {
+                return fail(error, QStringLiteral("VBK external file references are not supported"));
             } else {
                 return fail(error, QStringLiteral("Unknown VBK directory record type"));
             }
@@ -274,7 +713,13 @@ public:
     public:
         VbkFileStore(std::shared_ptr<const VbkContext> context, std::uint64_t size,
                      std::vector<FibBlock> blocks)
-            : context_(std::move(context)), size_(size), blocks_(std::move(blocks)) {}
+            : context_(std::move(context)), size_(size), blocks_(std::move(blocks)),
+              incremental_(false) {}
+
+        VbkFileStore(std::shared_ptr<const VbkContext> context, std::uint64_t size,
+                     std::map<std::uint64_t, FibBlock> incrementalBlocks)
+            : context_(std::move(context)), size_(size),
+              incrementalBlocks_(std::move(incrementalBlocks)), incremental_(true) {}
 
         std::int64_t capacity() const override { return static_cast<std::int64_t>(size_); }
         bool validate() const override { return context_ && size_ <= std::uint64_t(std::numeric_limits<std::int64_t>::max()); }
@@ -290,18 +735,106 @@ public:
                 const std::size_t inBlock = std::size_t(at % context_->blockSize_);
                 const std::size_t amount = std::min<std::size_t>(wanted - done,
                     std::size_t(context_->blockSize_) - inBlock);
-                if (blockIndex >= blocks_.size()) return int(done);
-                const FibBlock& fib = blocks_[std::size_t(blockIndex)];
+                FibBlock fib;
+                if (!blockAt(blockIndex, &fib)) return int(done);
                 if (fib.type == 1) {
                     std::fill(dst + done, dst + done + amount, 0);
                 } else if (fib.type == 0 && fib.id < context_->storageBlocks_.size()) {
-                    std::vector<std::uint8_t> decoded;
-                    if (!context_->decodeStorageBlock(context_->storageBlocks_[std::size_t(fib.id)],
-                                                      &decoded)) return int(done);
-                    if (inBlock > decoded.size() || amount > decoded.size() - inBlock)
+                    const auto decoded = context_->decodedBlock(fib.id);
+                    if (!decoded || inBlock > decoded->size() || amount > decoded->size() - inBlock)
                         return int(done);
-                    std::copy(decoded.begin() + std::ptrdiff_t(inBlock),
-                              decoded.begin() + std::ptrdiff_t(inBlock + amount), dst + done);
+                    std::copy(decoded->begin() + std::ptrdiff_t(inBlock),
+                              decoded->begin() + std::ptrdiff_t(inBlock + amount), dst + done);
+                } else {
+                    return int(done);
+                }
+                done += amount;
+            }
+            return int(done);
+        }
+
+        bool incremental() const { return incremental_; }
+        const std::shared_ptr<const VbkContext>& context() const { return context_; }
+        const std::map<std::uint64_t, FibBlock>& incrementalBlocks() const
+        {
+            return incrementalBlocks_;
+        }
+        bool blockAt(std::uint64_t index, FibBlock* block) const
+        {
+            if (!block) return false;
+            if (incremental_) {
+                const auto found = incrementalBlocks_.find(index);
+                if (found == incrementalBlocks_.end()) return false;
+                *block = found->second;
+                return true;
+            }
+            if (index >= blocks_.size()) return false;
+            *block = blocks_[std::size_t(index)];
+            return true;
+        }
+
+    private:
+        std::shared_ptr<const VbkContext> context_;
+        std::uint64_t size_;
+        std::vector<FibBlock> blocks_;
+        std::map<std::uint64_t, FibBlock> incrementalBlocks_;
+        bool incremental_;
+    };
+
+    class VbkOverlayFileStore final : public fs::IByteStore {
+    public:
+        VbkOverlayFileStore(fs::ByteStorePtr base, std::shared_ptr<VbkFileStore> patch,
+                            std::uint64_t size)
+            : base_(std::move(base)), patch_(std::move(patch)), size_(size) {}
+
+        std::int64_t capacity() const override { return static_cast<std::int64_t>(size_); }
+        bool validate() const override
+        {
+            if (!patch_ || !patch_->validate() ||
+                size_ > std::uint64_t(std::numeric_limits<std::int64_t>::max()))
+                return false;
+            if (base_ && (!base_->validate() || base_->capacity() < 0)) return false;
+
+            const std::uint64_t blockSize = patch_->context()->blockSize_;
+            if (!blockSize) return false;
+            const std::uint64_t baseSize = base_ ? std::uint64_t(base_->capacity()) : 0;
+            std::uint64_t coveredThrough = std::min(baseSize, size_);
+            const std::uint64_t totalBlocks = size_ / blockSize +
+                (size_ % blockSize != 0 ? 1 : 0);
+            for (const auto& changed : patch_->incrementalBlocks()) {
+                const std::uint64_t index = changed.first;
+                if (index >= totalBlocks) return false;
+                const std::uint64_t offset = index * blockSize;
+                if (offset > coveredThrough) return false;
+                coveredThrough = std::max(coveredThrough,
+                    std::min(size_, offset + changed.second.size));
+            }
+            return coveredThrough == size_ || (base_ && baseSize >= size_);
+        }
+        int read(std::int64_t position, std::uint8_t* dst, int count) const override
+        {
+            if (!dst || position < 0 || count <= 0 || std::uint64_t(position) >= size_) return 0;
+            const std::uint64_t available = size_ - std::uint64_t(position);
+            const std::size_t wanted = std::size_t(std::min<std::uint64_t>(
+                available, std::uint64_t(count)));
+            std::size_t done = 0;
+            const std::uint64_t blockSize = patch_->context()->blockSize_;
+            while (done < wanted) {
+                const std::uint64_t at = std::uint64_t(position) + done;
+                const std::uint64_t blockIndex = at / blockSize;
+                const std::size_t inBlock = std::size_t(at % blockSize);
+                const std::size_t amount = std::min<std::size_t>(wanted - done,
+                    std::size_t(blockSize) - inBlock);
+                FibBlock changed;
+                if (patch_->blockAt(blockIndex, &changed)) {
+                    const int n = patch_->read(static_cast<std::int64_t>(at), dst + done,
+                                               static_cast<int>(amount));
+                    if (n != int(amount)) return int(done) + std::max(0, n);
+                } else if (base_ && at < std::uint64_t(base_->capacity())) {
+                    const int n = base_->read(static_cast<std::int64_t>(at), dst + done,
+                                              static_cast<int>(amount));
+                    if (n <= 0) return int(done);
+                    if (n < int(amount)) return int(done) + n;
                 } else {
                     return int(done);
                 }
@@ -311,9 +844,9 @@ public:
         }
 
     private:
-        std::shared_ptr<const VbkContext> context_;
+        fs::ByteStorePtr base_;
+        std::shared_ptr<VbkFileStore> patch_;
         std::uint64_t size_;
-        std::vector<FibBlock> blocks_;
     };
 
 private:
@@ -519,16 +1052,21 @@ private:
             std::vector<std::uint8_t> raw;
             if (!vectorItem(root, count, entrySize, i, &raw, error)) return false;
             StorageBlock block;
+            block.inUse = le32(raw.data() + 1) != 0;
             block.offset = le64(raw.data() + 5);
             block.allocatedSize = le32(raw.data() + 13);
             std::copy(raw.begin() + 18, raw.begin() + 34, block.digest.begin());
-            block.compression = signedByte(raw[34]);
+            block.compression = raw[34];
+            block.digestEngine = raw[35];
             block.compressedSize = le32(raw.data() + 36);
             block.sourceSize = le32(raw.data() + 40);
-            if (!block.sourceSize || block.sourceSize > blockSize_ ||
+            if (entrySize == 60)
+                block.encrypted = std::any_of(raw.begin() + 44, raw.end(),
+                    [](std::uint8_t value) { return value != 0; });
+            if (block.inUse && (!block.sourceSize || block.sourceSize > blockSize_ ||
                 !block.compressedSize || block.compressedSize > block.allocatedSize ||
                 block.offset > std::uint64_t(source_->capacity()) ||
-                block.compressedSize > std::uint64_t(source_->capacity()) - block.offset)
+                block.compressedSize > std::uint64_t(source_->capacity()) - block.offset))
                 return fail(error, QStringLiteral("VBK storage block has an invalid range"));
             storageBlocks_.push_back(block);
         }
@@ -570,14 +1108,15 @@ private:
                 if (!vectorItem(tableRoot, tableEntries, descSize, i, &raw, error)) return nullptr;
                 FibBlock block;
                 block.size = le32(raw.data());
-                block.type = raw[4];
+                block.type = raw[4] & 0x0F;
                 block.id = le64(raw.data() + 21);
                 if (!block.size || block.size > blockSize_) {
                     fail(error, QStringLiteral("Invalid VBK file block descriptor"));
                     return nullptr;
                 }
-                if (block.type == 0 && block.id >= storageBlocks_.size()) {
-                    fail(error, QStringLiteral("VBK file block references an unknown storage block"));
+                if (block.type == 0 && (block.id >= storageBlocks_.size() ||
+                    !matchesStorage(raw.data(), storageBlocks_[std::size_t(block.id)], block.size))) {
+                    fail(error, QStringLiteral("VBK file block does not match its storage block"));
                     return nullptr;
                 }
                 if (block.type != 0 && block.type != 1) {
@@ -593,28 +1132,143 @@ private:
             return nullptr;
         }
         blocks.resize(std::size_t(expectedBlocks));
+        for (std::size_t i = 0; i < blocks.size(); ++i) {
+            const std::uint64_t offset = std::uint64_t(i) * blockSize_;
+            const std::uint64_t expected = std::min<std::uint64_t>(blockSize_, size - offset);
+            if (blocks[i].size != expected) {
+                fail(error, QStringLiteral("VBK file block size does not match its position"));
+                return nullptr;
+            }
+        }
+        return std::make_shared<VbkFileStore>(shared_from_this(), size, std::move(blocks));
+    }
+
+    std::shared_ptr<VbkFileStore> incrementFileStore(std::uint64_t root, std::uint64_t count,
+                                                      std::uint64_t size, QString* error) const
+    {
+        if (count > kMaxEntries || size > std::uint64_t(std::numeric_limits<std::int64_t>::max()) ||
+            blockSize_ != kIncrementBlockSize) {
+            fail(error, QStringLiteral("Unsupported VBK incremental file geometry"));
+            return nullptr;
+        }
+        const std::uint64_t totalBlocks = size / kIncrementBlockSize +
+            (size % kIncrementBlockSize != 0 ? 1 : 0);
+        if (count > totalBlocks) {
+            fail(error, QStringLiteral("VBK incremental map exceeds its file size"));
+            return nullptr;
+        }
+
+        if (!count)
+            return std::make_shared<VbkFileStore>(shared_from_this(), size,
+                                                   std::map<std::uint64_t, FibBlock>());
+
+        std::uint64_t previousIndex = 0;
+        bool havePrevious = false;
+        std::map<std::uint64_t, FibBlock> blocks;
+        for (std::uint64_t recordIndex = 0; recordIndex < count; ++recordIndex) {
+                std::vector<std::uint8_t> record;
+                if (!vectorItem(root, count, kIncrementRecordSize, recordIndex, &record, error))
+                    return nullptr;
+                const std::uint8_t* raw = record.data();
+                const std::uint32_t rawSize = le32(raw);
+                const std::uint8_t kind = raw[4] & 0x0F;
+                const std::uint64_t blockId = le64(raw + 0x15);
+                const std::uint64_t blockIndex = le64(raw + 0x1D);
+                if (blockIndex >= totalBlocks ||
+                    (havePrevious && blockIndex <= previousIndex)) {
+                    fail(error, QStringLiteral("Invalid VBK incremental block position"));
+                    return nullptr;
+                }
+                const std::uint64_t expectedSize = std::min<std::uint64_t>(
+                    kIncrementBlockSize, size - blockIndex * kIncrementBlockSize);
+                if (rawSize != expectedSize) {
+                    fail(error, QStringLiteral("Invalid VBK incremental block size"));
+                    return nullptr;
+                }
+                FibBlock block;
+                block.size = rawSize;
+                block.type = kind;
+                block.id = blockId;
+                if (kind == 0) {
+                    if (blockId >= storageBlocks_.size()) {
+                        fail(error, QStringLiteral("VBK incremental block references unknown data"));
+                        return nullptr;
+                    }
+                    const StorageBlock& stored = storageBlocks_[std::size_t(blockId)];
+                    if (!matchesStorage(raw, stored, rawSize)) {
+                        fail(error, QStringLiteral("VBK incremental block descriptor mismatch"));
+                        return nullptr;
+                    }
+                } else if (kind != 1) {
+                    fail(error, QStringLiteral("Unsupported VBK incremental block reference"));
+                    return nullptr;
+                }
+                blocks[blockIndex] = block;
+                previousIndex = blockIndex;
+                havePrevious = true;
+        }
         return std::make_shared<VbkFileStore>(shared_from_this(), size, std::move(blocks));
     }
 
     bool decodeStorageBlock(const StorageBlock& block, std::vector<std::uint8_t>* out) const
     {
-        if (!out || block.compressedSize > 64U * 1024U * 1024U ||
+        if (!out || !block.inUse || block.encrypted || block.compressedSize > 64U * 1024U * 1024U ||
             block.sourceSize > 64U * 1024U * 1024U) return false;
         std::vector<std::uint8_t> bytes(block.compressedSize);
         if (!readExact(*source_, block.offset, bytes.data(), bytes.size())) return false;
-        if (block.compression == -1) {
-            if (bytes.size() < block.sourceSize) return false;
-            out->assign(bytes.begin(), bytes.begin() + block.sourceSize);
-        } else {
-            if (block.compression != 7 || bytes.size() < 12 ||
-                le32(bytes.data()) != kLz4BlockMagic ||
+        if (block.compression == 0 || block.compression == 255) {
+            if (bytes.size() != block.sourceSize) return false;
+            *out = std::move(bytes);
+        } else if (block.compression == 7) {
+            if (bytes.size() < 12 || le32(bytes.data()) != kLz4BlockMagic ||
                 le32(bytes.data() + 8) != block.sourceSize ||
                 !decompressLz4Block(bytes.data() + 12, bytes.size() - 12,
                                     out, block.sourceSize) ||
-                crc32c(out->data(), out->size()) != le32(bytes.data() + 4))
-                return false;
+                crc32c(out->data(), out->size()) != le32(bytes.data() + 4)) return false;
+        } else {
+            const bool framed = bytes.size() >= 16 && le64(bytes.data()) == block.sourceSize &&
+                le64(bytes.data() + 8) == bytes.size() - 16;
+            const bool rle = block.compression == 1 ||
+                (block.compression == 2 && !framed && bytes.size() >= 4 &&
+                 le32(bytes.data()) == block.sourceSize);
+            const bool rawZstd = (block.compression == 5 || block.compression == 8 ||
+                block.compression == 9) && bytes.size() >= 4 && le32(bytes.data()) == 0xFD2FB528U;
+            if (!rle && !framed && !rawZstd) return false;
+            const std::size_t skip = framed ? 16 : 0;
+            const std::uint8_t* payload = bytes.data() + skip;
+            const std::size_t length = bytes.size() - skip;
+            if (rle) {
+                if (length < 4 || le32(payload) != block.sourceSize) return false;
+                out->clear();
+                for (std::size_t i = 4; i < length;) {
+                    const std::uint8_t value = payload[i++];
+                    std::size_t run = 1;
+                    if (i < length && payload[i] == value) {
+                        if (length - i < 2 || payload[i + 1] < 2) return false;
+                        run = payload[i + 1];
+                        i += 2;
+                    }
+                    if (run > block.sourceSize - out->size()) return false;
+                    out->insert(out->end(), run, value);
+                }
+                if (out->size() != block.sourceSize) return false;
+            } else if (block.compression == 2 || block.compression == 3) {
+                if (!compression::inflateZlibExact(payload, length, block.sourceSize, out)) return false;
+            } else if (block.compression == 4) {
+                if (!decompressLz4Block(payload, length, out, block.sourceSize)) return false;
+            } else if (block.compression == 5 || block.compression == 8 || block.compression == 9) {
+                out->resize(block.sourceSize);
+                const std::size_t decoded = ZSTD_decompress(out->data(), out->size(), payload, length);
+                if (ZSTD_isError(decoded) || decoded != block.sourceSize) return false;
+            } else return false;
         }
-        if (digestType_ == QByteArrayLiteral("md5")) {
+        if (block.digestEngine > 1) return false;
+        if (std::all_of(block.digest.begin(), block.digest.end(),
+                        [](std::uint8_t value) { return value == 0; })) return true;
+        if (block.digestEngine == 1) {
+            const auto actual = blake3_128(out->data(), out->size());
+            if (actual != block.digest) return false;
+        } else if (block.digestEngine == 0) {
             const QByteArray actual = QCryptographicHash::hash(
                 QByteArray(reinterpret_cast<const char*>(out->data()), int(out->size())),
                 QCryptographicHash::Md5);
@@ -622,13 +1276,43 @@ private:
                 !std::equal(block.digest.begin(), block.digest.end(),
                             reinterpret_cast<const std::uint8_t*>(actual.constData())))
                 return false;
-        }
+        } else return false;
         return true;
+    }
+
+    std::shared_ptr<const std::vector<std::uint8_t> > decodedBlock(std::uint64_t id) const
+    {
+        typedef std::shared_ptr<const std::vector<std::uint8_t> > Data;
+        if (id >= storageBlocks_.size()) return Data();
+        {
+            std::lock_guard<std::mutex> lock(blockCacheMutex_);
+            const auto found = blockCache_.find(id);
+            if (found != blockCache_.end()) {
+                blockCacheOrder_.splice(blockCacheOrder_.begin(), blockCacheOrder_, found->second.second);
+                return found->second.first;
+            }
+        }
+        auto decoded = std::make_shared<std::vector<std::uint8_t> >();
+        if (!decodeStorageBlock(storageBlocks_[std::size_t(id)], decoded.get())) return Data();
+        const std::uint64_t limit = 32ULL * 1024 * 1024;
+        if (decoded->size() > limit) return decoded;
+        std::lock_guard<std::mutex> lock(blockCacheMutex_);
+        const auto found = blockCache_.find(id);
+        if (found != blockCache_.end()) return found->second.first;
+        while (!blockCacheOrder_.empty() && blockCacheBytes_ + decoded->size() > limit) {
+            const auto old = blockCache_.find(blockCacheOrder_.back());
+            blockCacheBytes_ -= old->second.first->size();
+            blockCache_.erase(old);
+            blockCacheOrder_.pop_back();
+        }
+        blockCacheOrder_.push_front(id);
+        blockCache_[id] = std::make_pair(decoded, blockCacheOrder_.begin());
+        blockCacheBytes_ += decoded->size();
+        return decoded;
     }
 
     fs::ByteStorePtr source_;
     std::uint32_t version_ = 0;
-    QByteArray digestType_;
     std::uint32_t slotFormat_ = 0;
     std::uint32_t blockSize_ = 0;
     std::vector<Bank> banks_;
@@ -641,12 +1325,19 @@ private:
                       std::shared_ptr<const std::vector<std::uint8_t> > > metadataBlobs_;
     mutable std::uint64_t metadataPageCacheBytes_ = 0;
     mutable std::uint64_t metadataBlobCacheBytes_ = 0;
+    mutable std::mutex blockCacheMutex_;
+    mutable std::list<std::uint64_t> blockCacheOrder_;
+    mutable std::map<std::uint64_t, std::pair<
+        std::shared_ptr<const std::vector<std::uint8_t> >, std::list<std::uint64_t>::iterator> > blockCache_;
+    mutable std::uint64_t blockCacheBytes_ = 0;
 
 public:
-    bool enumerate(QVector<ResourceEntry>* resources, QString* error) const
+    bool enumerate(QVector<ResourceEntry>* resources, QString* error,
+                   std::set<QString>* directories = nullptr) const
     {
         std::set<std::uint64_t> seen;
-        return readDirectory(rootPage_, rootCount_, QStringList(), resources, &seen, 0, error);
+        return readDirectory(rootPage_, rootCount_, QStringList(), resources, &seen, 0, error,
+                             directories);
     }
 
     static bool header(const QByteArray& data)
@@ -684,7 +1375,279 @@ ModulePtr VbkModule::open(const fs::ByteStorePtr& file, const QString& sourceNam
     }
     if (!context->enumerate(&module->resources_, &module->info_.error)) {
         module->resources_.clear();
+    } else {
+        for (const ResourceEntry& entry : module->resources_) {
+            if (entry.type == QStringLiteral("VEEAM_VBK_INCREMENT_FILE") ||
+                entry.type == QStringLiteral("VEEAM_VBK_PATCH_FILE")) {
+                module->resources_.clear();
+                module->info_.error = QStringLiteral("Veeam incremental storage requires its parent chain");
+                break;
+            }
+        }
     }
+    return ModulePtr(module.release());
+}
+
+ModulePtr VbkModule::openParts(const std::vector<std::pair<fs::ByteStorePtr, QString> >& parts,
+                               const QString& sourceName, std::uint64_t restorePoint)
+{
+    auto module = peare::makeUnique<VbkModule>();
+    module->info_.filePath = sourceName;
+    module->info_.format = ModuleFormat::VEEAM_VBK;
+    module->info_.description = QStringLiteral("Veeam backup chain");
+    std::vector<std::pair<fs::ByteStorePtr, QString> > manifestOrdered;
+    std::vector<std::pair<fs::ByteStorePtr, QString> > storageParts;
+    std::vector<int> manifestTypes;
+    std::vector<std::uint64_t> manifestNumbers;
+    const std::vector<std::pair<fs::ByteStorePtr, QString> >* chainParts = &parts;
+    int manifestIndex = -1;
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        if (QFileInfo(parts[i].second).suffix().compare(
+                QStringLiteral("vbm"), Qt::CaseInsensitive) == 0) {
+            if (manifestIndex >= 0) {
+                module->info_.error = QStringLiteral("A Veeam chain can contain only one VBM manifest");
+                return ModulePtr(module.release());
+            }
+            manifestIndex = int(i);
+        }
+    }
+    if (manifestIndex >= 0) {
+        for (std::size_t i = 0; i < parts.size(); ++i)
+            if (int(i) != manifestIndex) storageParts.push_back(parts[i]);
+        if (storageParts.empty() ||
+            !orderFromVbm(parts[std::size_t(manifestIndex)].first, storageParts, restorePoint,
+                          &manifestOrdered, &manifestTypes, &manifestNumbers,
+                          &module->info_.error))
+            return ModulePtr(module.release());
+        std::size_t chainStart = manifestTypes.size();
+        const std::size_t latest = manifestTypes.size() - 1;
+        if (manifestTypes[latest] == 1) {
+            for (std::size_t i = latest + 1; i > 0; --i) {
+                if (manifestTypes[i - 1] == 0) {
+                    chainStart = i - 1;
+                    break;
+                }
+            }
+            if (chainStart == manifestTypes.size()) {
+                module->info_.error = QStringLiteral("Veeam forward chain has no full restore point");
+                return ModulePtr(module.release());
+            }
+            for (std::size_t i = chainStart + 1; i < manifestTypes.size(); ++i) {
+                if (manifestTypes[i] != 1) {
+                    module->info_.error = QStringLiteral("Veeam forward chain contains a non-forward restore point");
+                    return ModulePtr(module.release());
+                }
+            }
+        } else if (manifestTypes[latest] == 0) {
+            chainStart = latest;
+            std::size_t reverseStart = latest;
+            while (reverseStart > 0 && manifestTypes[reverseStart - 1] == 1 &&
+                   QFileInfo(manifestOrdered[reverseStart - 1].second).suffix().compare(
+                       QStringLiteral("vrb"), Qt::CaseInsensitive) == 0)
+                --reverseStart;
+            if (reverseStart < latest) {
+                chainStart = reverseStart;
+            }
+        } else {
+            module->info_.error = QStringLiteral("Veeam manifest ends with an unanchored reverse increment");
+            return ModulePtr(module.release());
+        }
+        std::size_t chainEnd = manifestTypes.size();
+        if (restorePoint) {
+            const auto selected = std::find(manifestNumbers.begin(), manifestNumbers.end(), restorePoint);
+            if (selected == manifestNumbers.end() || std::size_t(selected - manifestNumbers.begin()) < chainStart) {
+                module->info_.error = QStringLiteral("Requested Veeam restore point is not in the selected chain");
+                return ModulePtr(module.release());
+            }
+            const std::size_t index = std::size_t(selected - manifestNumbers.begin());
+            if (manifestTypes[latest] == 0) chainStart = index;
+            else chainEnd = index + 1;
+        }
+        manifestOrdered.erase(manifestOrdered.begin() + std::ptrdiff_t(chainEnd), manifestOrdered.end());
+        manifestTypes.erase(manifestTypes.begin() + std::ptrdiff_t(chainEnd), manifestTypes.end());
+        manifestOrdered.erase(manifestOrdered.begin(),
+                              manifestOrdered.begin() + std::ptrdiff_t(chainStart));
+        manifestTypes.erase(manifestTypes.begin(),
+                            manifestTypes.begin() + std::ptrdiff_t(chainStart));
+        if (manifestOrdered.size() == 1 && manifestTypes[0] == 0)
+            return VbkModule::open(manifestOrdered[0].first, manifestOrdered[0].second);
+        chainParts = &manifestOrdered;
+    } else if (restorePoint) {
+        module->info_.error = QStringLiteral("Selecting a Veeam restore point requires a VBM manifest");
+        return ModulePtr(module.release());
+    }
+    const std::vector<std::pair<fs::ByteStorePtr, QString> >& chain = *chainParts;
+    if (chain.size() < 2) {
+        module->info_.error = QStringLiteral("A Veeam chain needs a full backup and an increment");
+        return ModulePtr(module.release());
+    }
+
+    struct Layer {
+        QVector<ResourceEntry> resources;
+        std::set<QString> directories;
+        bool isFull = false;
+        bool hasRegularFiles = false;
+        bool hasIncrement = false;
+    };
+    std::vector<Layer> layers(chain.size());
+    std::uint32_t blockSize = 0;
+    std::size_t fullLayers = 0;
+    for (std::size_t partIndex = 0; partIndex < chain.size(); ++partIndex) {
+        if (!chain[partIndex].first || !chain[partIndex].first->validate()) {
+            module->info_.error = QStringLiteral("Cannot read a Veeam chain source");
+            return ModulePtr(module.release());
+        }
+        std::shared_ptr<VbkContext> context = std::make_shared<VbkContext>(chain[partIndex].first);
+        if (!context->parse(&module->info_.error)) return ModulePtr(module.release());
+        if (partIndex == 0) {
+            blockSize = context->blockSize();
+        } else if (context->blockSize() != blockSize) {
+            module->info_.error = QStringLiteral("Veeam chain block sizes do not match");
+            return ModulePtr(module.release());
+        }
+
+        Layer& layer = layers[partIndex];
+        if (!context->enumerate(&layer.resources, &module->info_.error, &layer.directories))
+            return ModulePtr(module.release());
+        for (const ResourceEntry& entry : layer.resources) {
+            if (entry.type == QStringLiteral("VEEAM_VBK_INCREMENT_FILE") ||
+                entry.type == QStringLiteral("VEEAM_VBK_PATCH_FILE"))
+                layer.hasIncrement = true;
+            else if (entry.type == QStringLiteral("VEEAM_VBK_FILE"))
+                layer.hasRegularFiles = true;
+            else {
+                module->info_.error = QStringLiteral("Unsupported Veeam chain item");
+                return ModulePtr(module.release());
+            }
+        }
+        if (!manifestTypes.empty()) {
+            const int pointType = manifestTypes[partIndex];
+            if (pointType == 0 && layer.hasIncrement) {
+                module->info_.error = QStringLiteral("Veeam manifest restore-point type does not match storage records");
+                return ModulePtr(module.release());
+            }
+            layer.isFull = pointType == 0;
+        } else {
+            layer.isFull = !layer.hasIncrement && layer.hasRegularFiles;
+        }
+        if (layer.isFull) ++fullLayers;
+    }
+    if (fullLayers != 1) {
+        module->info_.error = QStringLiteral("Veeam chain must contain exactly one full backup");
+        return ModulePtr(module.release());
+    }
+
+    const bool forward = layers.front().isFull;
+    const bool reverse = layers.back().isFull;
+    if (forward == reverse) {
+        module->info_.error = QStringLiteral("Veeam chain order is ambiguous or incomplete");
+        return ModulePtr(module.release());
+    }
+    if (!manifestTypes.empty()) {
+        for (std::size_t i = 0; i < manifestTypes.size(); ++i) {
+            const int expected = i == (forward ? 0 : manifestTypes.size() - 1)
+                ? 0 : 1;
+            if (manifestTypes[i] != expected) {
+                module->info_.error = QStringLiteral("Veeam manifest mixes backup methods or has incomplete restore points");
+                return ModulePtr(module.release());
+            }
+            if (i != (forward ? 0 : manifestTypes.size() - 1)) {
+                const QString expectedExtension = forward
+                    ? QStringLiteral("vib") : QStringLiteral("vrb");
+                if (QFileInfo(chain[i].second).suffix().compare(
+                        expectedExtension, Qt::CaseInsensitive) != 0) {
+                    module->info_.error = QStringLiteral("Veeam manifest restore-point type conflicts with storage extension");
+                    return ModulePtr(module.release());
+                }
+            }
+        }
+    }
+
+    const std::size_t baseIndex = forward ? 0 : chain.size() - 1;
+    for (std::size_t i = 0; i < layers.size(); ++i) {
+        if (i == baseIndex) continue;
+        if (manifestTypes.empty() && !layers[i].hasIncrement) {
+            module->info_.error = QStringLiteral("Every Veeam incremental layer must contain changed blocks");
+            return ModulePtr(module.release());
+        }
+    }
+
+    std::map<QString, ResourceEntry> files;
+    for (ResourceEntry& entry : layers[baseIndex].resources) {
+        if (entry.type != QStringLiteral("VEEAM_VBK_FILE")) {
+            module->info_.error = QStringLiteral("Veeam chain base contains incremental data");
+            return ModulePtr(module.release());
+        }
+        QStringList path = entry.hierarchyPath;
+        path.append(entry.name);
+        const QString key = path.join(QLatin1Char('/'));
+        files[key] = std::move(entry);
+    }
+
+    for (std::size_t step = 0; step + 1 < chain.size(); ++step) {
+        const std::size_t layerIndex = forward ? step + 1 : chain.size() - 2 - step;
+        // A directory record lists its current children. Directories absent from
+        // this layer retain their parent contents, as do unchanged disk streams.
+        std::set<QString> present;
+        for (const ResourceEntry& entry : layers[layerIndex].resources) {
+            QStringList path = entry.hierarchyPath;
+            path.append(entry.name);
+            present.insert(path.join(QLatin1Char('/')));
+        }
+        for (auto it = files.begin(); it != files.end();) {
+            QString child = it->first;
+            bool removed = false;
+            for (;;) {
+                const int slash = child.lastIndexOf(QLatin1Char('/'));
+                const QString parent = slash < 0 ? QString() : child.left(slash);
+                if (layers[layerIndex].directories.count(parent) &&
+                    !layers[layerIndex].directories.count(child) && !present.count(child)) {
+                    removed = true;
+                    break;
+                }
+                if (slash < 0) break;
+                child = parent;
+            }
+            if (removed)
+                it = files.erase(it);
+            else
+                ++it;
+        }
+        for (unsigned phase = 0; phase < 2; ++phase) {
+            for (ResourceEntry& entry : layers[layerIndex].resources) {
+                const bool incremental = entry.type == QStringLiteral("VEEAM_VBK_INCREMENT_FILE") ||
+                                         entry.type == QStringLiteral("VEEAM_VBK_PATCH_FILE");
+                if (incremental != (phase == 1)) continue;
+                QStringList path = entry.hierarchyPath;
+                path.append(entry.name);
+                const QString key = path.join(QLatin1Char('/'));
+                if (!incremental) {
+                    files[key] = std::move(entry);
+                    continue;
+                }
+                const auto patch = std::dynamic_pointer_cast<VbkContext::VbkFileStore>(entry.content);
+                if (!patch || !patch->incremental()) {
+                    module->info_.error = QStringLiteral("Invalid Veeam incremental file map");
+                    return ModulePtr(module.release());
+                }
+                const auto base = files.find(key);
+                fs::ByteStorePtr baseContent = base == files.end() ? fs::ByteStorePtr() : base->second.content;
+                auto overlay = std::make_shared<VbkContext::VbkOverlayFileStore>(
+                    baseContent, patch, entry.dataSize);
+                if (!overlay->validate()) {
+                    module->info_.error = QStringLiteral("Veeam incremental file has missing parent blocks");
+                    return ModulePtr(module.release());
+                }
+                entry.content = overlay;
+                entry.type = QStringLiteral("VEEAM_VBK_FILE");
+                files[key] = std::move(entry);
+            }
+        }
+    }
+    module->resources_.reserve(int(files.size()));
+    for (auto& item : files) module->resources_.push_back(std::move(item.second));
+    if (module->resources_.isEmpty())
+        module->info_.error = QStringLiteral("Veeam chain contains no files");
     return ModulePtr(module.release());
 }
 

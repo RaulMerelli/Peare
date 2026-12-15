@@ -81,7 +81,7 @@ public:
                    const QByteArray& tibxPrivateKey = QByteArray(), const QString& tibxKeyPassphrase = QString());
     bool openParts(const std::vector<std::pair<peare::fs::ByteStorePtr, QString> >& parts,
                    const QString& password = QString(), const QByteArray& tibxPrivateKey = QByteArray(),
-                   const QString& tibxKeyPassphrase = QString());
+                   const QString& tibxKeyPassphrase = QString(), std::uint64_t veeamRestorePoint = 0);
     void close();
 
     bool isOpen() const noexcept;

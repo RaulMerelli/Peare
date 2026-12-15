@@ -141,6 +141,7 @@
 #include "../fs/AndroidSuperStore.h"
 #include "../fs/LinuxRaid.h"
 #include "../fs/DynamicDisk.h"
+#include "../fs/PartitionTable.h"
 #include "../fs/FloppyImage.h"
 #include "../fs/QFileByteStore.h"
 
@@ -793,13 +794,28 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
 }
 
 ModulePtr ModuleFactory::openParts(const std::vector<std::pair<fs::ByteStorePtr, QString> >& parts,
-                                   const QString& password, const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase)
+                                   const QString& password, const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase,
+                                   std::uint64_t veeamRestorePoint)
 {
     if (parts.empty() || !parts[0].first) return ModulePtr();
-    if (parts.size() == 1) return open(parts[0].first, parts[0].second, QString(), password, tibxPrivateKey, tibxKeyPassphrase);
-    const std::vector<std::uint8_t> head = parts[0].first->readRange(0, 20);
+    if (parts.size() == 1) return veeamRestorePoint ? ModulePtr() : open(parts[0].first, parts[0].second, QString(), password, tibxPrivateKey, tibxKeyPassphrase);
+    bool hasVbm = false;
+    bool hasVeeamStorage = false;
+    for (const auto& part : parts) {
+        if (QFileInfo(part.second).suffix().compare(QStringLiteral("vbm"), Qt::CaseInsensitive) == 0) {
+            hasVbm = true;
+        } else if (part.first && !hasVeeamStorage) {
+            const std::vector<std::uint8_t> bytes = part.first->readRange(0, 0x110);
+            const QByteArray header(reinterpret_cast<const char*>(bytes.data()), int(bytes.size()));
+            hasVeeamStorage = VbkModule::hasHeader(header);
+        }
+    }
+    if (hasVbm && hasVeeamStorage) return VbkModule::openParts(parts, parts[0].second, veeamRestorePoint);
+    if (veeamRestorePoint) return ModulePtr();
+    const std::vector<std::uint8_t> head = parts[0].first->readRange(0, 0x110);
     const QByteArray header(reinterpret_cast<const char*>(head.data()), static_cast<int>(head.size()));
     const ModuleFormat format = ModuleFormatDetector::detectBuffer(header).format;
+    if (format == ModuleFormat::VEEAM_VBK) return VbkModule::openParts(parts, parts[0].second);
     if (format == ModuleFormat::DAA) return DaaModule::openParts(parts, parts[0].second, password);
     if (format == ModuleFormat::WIM) {
         std::vector<fs::ByteStorePtr> stores;
@@ -891,6 +907,10 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     const QByteArray header(reinterpret_cast<const char*>(head.data()),
                             static_cast<int>(head.size()));
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(header);
+    if (detected.format == ModuleFormat::Unknown && header.size() >= 512 &&
+        quint8(header[510]) == 0x55 && quint8(header[511]) == 0xAA &&
+        fs::hasMbrOrGptPartitionTable(disc))
+        detected.format = ModuleFormat::RAW_DISK;
     if (detected.format == ModuleFormat::PE) {
         ModulePtr sfx = SevenZipModule::openSfx(disc, sourceName, password);
         if (sfx) return sfx;

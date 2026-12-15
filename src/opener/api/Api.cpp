@@ -20,6 +20,7 @@ struct peare_opener_handle_s {
     QString password;
     QByteArray tibxPrivateKey;
     QString tibxKeyPassphrase;
+    std::uint64_t veeamRestorePoint = 0;
 };
 
 // A source to be opened. Exactly one backing is used: a file path, a lazy
@@ -460,6 +461,13 @@ peare_status peare_opener_set_password(peare_opener_handle opener,
     return PEARE_STATUS_OK;
 }
 
+peare_status peare_opener_set_veeam_restore_point(peare_opener_handle opener, uint64_t number)
+{
+    if (!opener || !opener->state) return PEARE_STATUS_INVALID_HANDLE;
+    opener->veeamRestorePoint = number;
+    return PEARE_STATUS_OK;
+}
+
 peare_status peare_opener_set_tibx_private_key(peare_opener_handle opener,
                                                const uint8_t* bytes, size_t length)
 {
@@ -634,7 +642,7 @@ peare_status peare_opener_open_parts(peare_opener_handle opener,
 {
     if (!opener || !opener->state) return PEARE_STATUS_INVALID_HANDLE;
     if (!parts || !part_count) return PEARE_STATUS_INVALID_ARGUMENT;
-    if (part_count == 1) return peare_opener_open(opener, parts[0]);
+    if (part_count == 1) return opener->veeamRestorePoint ? PEARE_STATUS_INVALID_ARGUMENT : peare_opener_open(opener, parts[0]);
     peare::fs::ByteStorePtr guard;
     try {
         std::vector<std::pair<peare::fs::ByteStorePtr, QString> > sources;
@@ -662,7 +670,7 @@ peare_status peare_opener_open_parts(peare_opener_handle opener,
         auto next = std::make_shared<SessionState>();
         next->sourceGuard = guard;
         const bool opened = next->session.openParts(sources, opener->password, opener->tibxPrivateKey,
-                                                    opener->tibxKeyPassphrase);
+                                                    opener->tibxKeyPassphrase, opener->veeamRestorePoint);
         QStringList paths = next->session.sourceFiles();
         for (size_t i = 0; i < part_count; ++i) {
             if (parts[i]->isFile) paths.append(parts[i]->filePath);

@@ -28,6 +28,8 @@ void peare_opener_destroy(peare_opener_handle opener);
 peare_status peare_opener_set_password(
     peare_opener_handle opener,
     const char *password_utf8);
+peare_status peare_opener_set_veeam_restore_point(
+    peare_opener_handle opener, uint64_t number);
 peare_status peare_opener_set_tibx_private_key(
     peare_opener_handle opener,
     const uint8_t *bytes, size_t length);
@@ -192,10 +194,20 @@ valid until all dependent handles are destroyed.
 
 Use `peare_opener_open_parts()` for an ordered set of physical sources. It
 does not concatenate the inputs before format-specific validation. The first
-source identifies the format; multipart TIB, TIBX and WIM are supported. A single
+source identifies the format; multipart TIB, TIBX and WIM are supported. The
+Veeam chain path also accepts a VBM and its storage files in any
+order. Forward chains are verified with VBR 13; reverse chains remain
+unverified with authentic samples. A single
 source is equivalent to `peare_opener_open()`. Unsupported multipart formats
 return `PEARE_STATUS_OPEN_FAILED`. An empty set, null source, or directory
 source in a multi-part set returns `PEARE_STATUS_INVALID_ARGUMENT`.
+
+For Veeam, set the VBM point number with
+`peare_opener_set_veeam_restore_point()` before `peare_opener_open_parts()`.
+Zero (the default) selects the latest complete chain. The setting persists
+until changed. A nonzero selection requires a VBM and the necessary storage
+files; a missing point fails the open. This setting does not affect single-file
+open functions.
 
 Supply each TIBX source with its actual base filename as `name_utf8`. Supply
 the base file first, followed by its numbered continuations in order. Peare

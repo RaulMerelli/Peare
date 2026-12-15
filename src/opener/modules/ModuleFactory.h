@@ -30,7 +30,7 @@ public:
                           const QString& tibxKeyPassphrase = QString());
     static ModulePtr openParts(const std::vector<std::pair<fs::ByteStorePtr, QString> >& parts,
                                const QString& password = QString(), const QByteArray& tibxPrivateKey = QByteArray(),
-                               const QString& tibxKeyPassphrase = QString());
+                               const QString& tibxKeyPassphrase = QString(), std::uint64_t veeamRestorePoint = 0);
 
 private:
     static ModulePtr openStore(const fs::ByteStorePtr& disc, const QString& sourceName,

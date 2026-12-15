@@ -557,6 +557,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/TibxVolumeStore.cpp
     src/opener/compression/Lz4Block.h
     src/opener/compression/Lz4Block.cpp
+    src/opener/compression/Blake3.h
+    src/opener/compression/Blake3.cpp
     src/opener/fs/FatReader.h
     src/opener/fs/FatReader.cpp
     src/opener/fs/AmigaFsReader.h

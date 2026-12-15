@@ -60,8 +60,10 @@ class CallbackSource:
             if self.mode == "partial_then_error" and self.calls > 1:
                 return 13
             self.file.seek(self.source_offset + offset)
-            count = min(capacity, self.size - offset,
-                        1 if self.mode == "partial_then_error" else 127)
+            limit = 1 if self.mode == "partial_then_error" else (
+                1024 * 1024 if self.mode == "bulk" else 127
+            )
+            count = min(capacity, self.size - offset, limit)
             data = self.file.read(count)
             C.memmove(buffer, data, len(data))
             out_read[0] = len(data)
@@ -90,7 +92,7 @@ def _find_resource(opener, name):
     raise AssertionError("Resource not found: " + name)
 
 
-def _open_parts(peare_lib, sources, password=None):
+def _open_parts(peare_lib, sources, password=None, veeam_restore_point=0):
     lib = peare_lib._lib
     lib.peare_opener_open_parts.argtypes = [_HANDLE, C.POINTER(_HANDLE), C.c_size_t]
     lib.peare_opener_open_parts.restype = C.c_int
@@ -98,6 +100,10 @@ def _open_parts(peare_lib, sources, password=None):
     assert lib.peare_opener_create(C.byref(opener)) == 0
     if password is not None:
         assert lib.peare_opener_set_password(opener, password.encode("utf-8")) == 0
+    if veeam_restore_point:
+        lib.peare_opener_set_veeam_restore_point.argtypes = [_HANDLE, C.c_uint64]
+        lib.peare_opener_set_veeam_restore_point.restype = C.c_int
+        assert lib.peare_opener_set_veeam_restore_point(opener, veeam_restore_point) == 0
     handles = (_HANDLE * len(sources))(*(source.handle for source in sources))
     status = lib.peare_opener_open_parts(opener, handles, len(sources))
     if status:

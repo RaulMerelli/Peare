@@ -1,65 +1,87 @@
-# Veeam VBK
+# Veeam Backup Reader
 
-Peare identifies `.vbk` files by their content and reads the internal file tree
-for the tested storage generations 9 and 13. The reader parses the snapshot
-metadata banks, directory records, file block maps, sparse zero blocks, stored
-blocks, and the tested LZ4 block encoding. It verifies MD5 storage-block digests
-when the header declares `md5`.
+The native Opener reads VBK storage and reconstructs forward VIB chains.
+The public multipart API accepts the VBM and its storage files in any order.
+The manifest selects the latest complete chain among supplied restore points.
+Without a manifest, supply exactly one full followed by increments in order.
+An increment alone is not a complete restore point.
 
 ## Coverage
 
-| Feature | Status |
+| Feature | Evidence |
 |---|---|
-| VBK storage generation 7 | Parser path implemented from a structural reference; not sample-verified |
-| VBK storage generation `0x10008` | Parser path implemented from a structural reference; not sample-verified |
-| VBK storage generation 9 | Verified with an authentic sample |
-| VBK storage generation 13 | Verified with an authentic sample |
-| Internal directory and file listing | Verified with both samples |
-| Sparse zero blocks, stored blocks, and LZ4 | Verified where present in the samples |
-| Plain storage blocks | Verified with generation 13 |
-| MD5 storage-block digests | Verified and checked during payload reads |
-| Encrypted data | Legacy layouts reject the documented encrypted-bank flag; no key handling |
-| External, archived, or blob-backed block references | Not supported |
-| Patch or incremental references inside the VBK tree | Not supported |
-| RLE and ZLH/ZLL storage compression tags | Not supported; no matching authentic fixture |
-| Embedded blobs and other compression encodings | Not supported |
-| VIB/VRB chain assembly and VBM metadata | Not supported |
+| VBK generations 9 and 13 | Authentic standalone samples |
+| Generations 7 and 0x10008 | Structural implementation; no authentic verification |
+| Forward VBK/VIB/VBM | VBR 13, three restore points, independent Veeam restores |
+| Active full and forward chain | VBR 13, latest chain checked |
+| Reverse VBK/VRB/VBM | Overlay path implemented; no authentic reverse chain verified |
+| Stored, RLE, LZ4, Zstandard and zlib | Decoding paths implemented; coverage depends on physical block tags |
+| MD5 and BLAKE3-128 | Checked per block when present; BLAKE3 also tested against official vectors |
+| Encrypted banks and blocks | Not supported |
+| External, archived and blob-backed references | Not supported |
 
-Veeam's current user guide names RLE, LZ4, and Zstandard compression choices.
-The Veeam Agent for Linux guide assigns job-setting values 0 through 4 to None,
-RLE, LZ4, Zstd 3, and Zstd 9. These values are not the storage-block tags. The
-structural reference lists the separate on-disk tags `RL` (2), `ZLH` (3),
-`ZLL` (4), and `LZ4` (7). The available references do not establish the mapping
-between the job settings and storage tags, nor the framing of those payloads.
-Peare decodes only the LZ4 tag, exercised by the available samples; it does not
-infer a codec from similar names or numeric IDs.
+Do not treat the reverse path as verified compatibility. A reverse chain
+requires the latest VBK and the intervening VRBs applied backwards. A real
+reverse chain and independent restore results are still required to establish
+its metadata links and block semantics. Veeam deprecated creating new reverse
+jobs in version 13; existing jobs continue to work.
 
-The generation 7 and `0x10008` paths follow the referenced descriptor layouts,
-but no authentic samples for those generations are currently available to
-validate them. These are not verified compatibility claims. Official Veeam
-documentation describes VBK as a full backup and VIB/VRB as incremental backup
-files, but does not publish the VBK binary layout.
+## Chain Resolution
 
-## Test evidence
+VBM Point, Storage and OIB records associate files with restore points.
+The reader checks parent links, rejects missing files and cycles, and selects
+the latest complete chain. It does not infer a chain from timestamps.
+Before opening a multipart VBM chain, call
+`peare_opener_set_veeam_restore_point` with the VBM point number to select a
+historical point. Zero selects the latest point. The required storage files
+must be supplied; selection does not search the filesystem.
+Increment maps replace explicit blocks; absent blocks come from the parent.
+File sizes and directory membership are taken from the selected layer.
+Unsupported references fail rather than being silently replaced with zeros.
 
-Local public-ABI tests can use the two authentic sample files referenced by the
-Dissect archive test suite. Set `PEARE_VBK_SAMPLE_DIR` to a directory containing
-`test9.vbk` and `test13.vbk`, then run `pytest tests/test_veeam_vbk_abi.py`.
-The test checks the exposed tree, file lengths, SHA-256 payload hashes,
-extension-independent detection, and rejection of a short invalid header.
-These external sample files are not included in Peare: their redistribution
-rights are not stated, so they are not treated as license-cleared fixtures.
-The tests skip when the environment variable or either sample is absent.
+Virtual disk resources can contain raw sectors even when their names end in
+`.vhdx`. Nested opening detects the partition table from content. The resource
+is not a byte-for-byte reconstruction of the original VHDX container.
+
+## Verification
+
+The external [VBR 13 fixture](https://github.com/skelsec/adiskreader-testfiles/releases/tag/v1)
+contains generated test data and its creation scripts. The archive is not
+redistributed in this repository. Verify its SHA-256 against the upstream
+checksums before use. The local fixture provenance records Veeam restore
+results and filesystem hashes separately from original disk-container hashes.
+
+Set `PEARE_VEEAM_VBR13_FIXTURE_DIR` to the extracted default chain with its
+`provenance` directory. Set `PEARE_VEEAM_VBR13_SUITE_DIR` to the directory
+containing the scenario folders. Run:
+
+```text
+python -m pytest -p no:cacheprovider tests/test_veeam_vbk_abi.py tests/test_blake3_vectors.py
+```
+
+The ABI tests compare file hashes and nested filesystem contents with Veeam
+restore results. They cover forward points, compression settings, block
+sizes, deduplication settings, active full, and missing parents. Tests skip
+when external fixtures are not configured. System Volume Information is
+excluded from the filesystem comparison. Unallocated sectors are not
+asserted equal to the original source disk.
+
+For separate externally supplied chains, set `PEARE_VEEAM_FORWARD_CHAIN_DIR`
+or `PEARE_VEEAM_REVERSE_CHAIN_DIR` to a directory with the VBM, storage files
+and `expected.json`. The latter records `independent_reader`,
+`restore_point`, `point_number` (the selected VBM point), and `members` keyed
+by path with `size` and `sha256`. A reverse test must select an older point,
+not the latest full backup.
+The reverse test remains skipped until an authentic chain is supplied.
+Do not commit samples without documented redistribution rights.
 
 ## References
 
+- [Veeam reverse incremental behavior](https://helpcenter.veeam.com/docs/vbr/userguide/reversed_incremental_backup.html)
 - [Veeam backup file types](https://helpcenter.veeam.com/docs/vbr/userguide/backup_files.html)
-- [Veeam data compression choices](https://helpcenter.veeam.com/docs/vbr/userguide/compression_deduplication.html)
-- [Veeam Agent for Linux compression settings](https://helpcenter.veeam.com/docs/agentforlinux/userguide/compression_deduplication.html)
-- [Veeam Agent for Linux 3.0 compression settings](https://helpcenter.veeam.com/archive/agentforlinux/30/userguide/backup_job_info.html)
-- [Veeam discussion of the proprietary VBK layout](https://forums.veeam.com/viewtopic.php?f=2&start=0&t=93873)
-- [Dissect VBK API](https://docs.dissect.tools/en/latest/api/dissect/archive/vbk/index.html)
-- [Dissect VBK implementation and tests](https://github.com/fox-it/dissect.archive/tree/main/dissect/archive/vbk)
+- [VBM metadata analysis](https://www.synacktiv.com/publications/using-veeam-metadata-for-efficient-extraction-of-backup-artefacts-13.html)
+- [Dissect VBK](https://github.com/fox-it/dissect.archive/tree/main/dissect/archive/vbk)
+- [VMkatz Veeam reader](https://github.com/nikaiw/VMkatz/tree/main/src/veeam)
 
-Dissect is used only as a technical reference and independent comparison tool.
-Its source code is not part of Peare.
+The external implementations are references, not imported source or runtime
+dependencies.

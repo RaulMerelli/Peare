@@ -74,10 +74,9 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 ### Backup and imaging
 
 - Acronis TIB and TIBX: [reader compatibility](formats/ACRONIS_READER.md).
-- Veeam incremental `.vib`/`.vrb` chains. Standalone VBK generations and their
-  known structural variants are covered in [Veeam VBK](formats/VEEAM_VBK.md);
-  generations 9 and 13 are sample-verified, while generations 7 and `0x10008`
-  remain unverified against authentic samples.
+- Veeam reverse `.vrb` chains and encrypted storage. Forward `.vib` chains
+  are verified with VBR 13. See [Veeam Backup Reader](formats/VEEAM_VBK.md)
+  for remaining limitations and fixture requirements.
 
 ### Firmware and executable images
 

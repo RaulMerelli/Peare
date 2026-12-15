@@ -15,6 +15,7 @@
 #include "modules/MsgModule.h"
 #include "fs/LinuxRaid.h"
 #include "fs/DynamicDisk.h"
+#include "fs/PartitionTable.h"
 #include "fs/AcronisRestoredStore.h"
 #include "fs/TibLegacyReader.h"
 #include "fs/TibxVolumeStore.h"
@@ -218,10 +219,11 @@ bool OpenerSession::openStore(const peare::fs::ByteStorePtr& store, const QStrin
 }
 
 bool OpenerSession::openParts(const std::vector<std::pair<peare::fs::ByteStorePtr, QString> >& parts,
-                              const QString& password, const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase)
+                              const QString& password, const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase,
+                              std::uint64_t veeamRestorePoint)
 {
     close();
-    return adoptModule(ModuleFactory::openParts(parts, password, tibxPrivateKey, tibxKeyPassphrase), parts.empty() ? QString() : parts[0].second);
+    return adoptModule(ModuleFactory::openParts(parts, password, tibxPrivateKey, tibxKeyPassphrase, veeamRestorePoint), parts.empty() ? QString() : parts[0].second);
 }
 
 bool OpenerSession::openBuffer(const QByteArray& data, const QString& sourceName,
@@ -512,6 +514,13 @@ static void probeResource(ResourceEntry& entry)
             entry.content->cheapRandomAccess() &&
             fs::hasDynamicDiskMetadata(entry.content))
             nestedFormat = ModuleFormat::DYNAMIC_DISK;
+
+        // Veeam stores virtual disk sectors, not the original VHDX container.
+        if (nestedFormat == ModuleFormat::Unknown && entry.content &&
+            entry.type == QStringLiteral("VEEAM_VBK_FILE") && prefix.size() >= 512 &&
+            quint8(prefix[510]) == 0x55 && quint8(prefix[511]) == 0xAA &&
+            fs::hasMbrOrGptPartitionTable(entry.content))
+            nestedFormat = ModuleFormat::RAW_DISK;
 
         entry.isContainer = nestedFormat != ModuleFormat::Unknown;
         if (entry.isContainer)
