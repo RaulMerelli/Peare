@@ -1,6 +1,7 @@
 # Veeam Backup Reader
 
-The native Opener reads VBK storage and reconstructs forward VIB chains.
+The native Opener reads VBK storage and reconstructs forward VIB and reverse
+VRB chains.
 The public multipart API accepts the VBM and its storage files in any order.
 The manifest selects the latest complete chain among supplied restore points.
 Without a manifest, supply one full followed by forward increments, or reverse
@@ -16,17 +17,18 @@ reordered increments are rejected. An increment alone is not a restore point.
 | Generations 7 and 0x10008 | Structural implementation; no authentic verification |
 | Forward VBK/VIB/VBM | VBR 13, three restore points, independent Veeam restores |
 | Active full and forward chain | VBR 13, latest chain checked |
-| Reverse VBK/VRB/VBM | Overlay path implemented; no authentic reverse chain verified |
+| Reverse VBK/VRB/VBM | Two points verified with Veeam 13 native transformation and Extract.exe |
 | Stored, RLE, LZ4, Zstandard and zlib | Decoding paths implemented; coverage depends on physical block tags |
 | MD5 and BLAKE3-128 | Checked per block when present; BLAKE3 also tested against official vectors |
 | Encrypted banks and blocks | Not supported |
 | External, archived and blob-backed references | Not supported |
 
-Do not treat the reverse path as verified compatibility. A reverse chain
-requires the latest VBK and the intervening VRBs applied backwards. A real
-reverse chain and independent restore results are still required to establish
-its metadata links and block semantics. Veeam deprecated creating new reverse
-jobs in version 13; existing jobs continue to work.
+A reverse chain requires the latest VBK and the intervening VRBs applied
+backwards. The verified reverse sample was derived from a VBR 13 forward chain
+using Veeam's native transformation engine and model serializers. It is not a
+reverse job created by VBR. This verifies one unencrypted Hyper-V scenario,
+not all versions, workloads or multi-rollback chains. Veeam deprecated creating
+new reverse jobs in version 13; existing jobs continue to work.
 
 ## Chain Resolution
 
@@ -39,14 +41,14 @@ against the manifest, including the selected object's OIB and storage ID.
 Renaming or swapping storage files does not establish a valid chain.
 Before opening a multipart VBM chain, call
 `peare_opener_set_veeam_restore_point` with the VBM point number to select a
-historical point. Zero selects the latest point. The required storage files
+historical point. If any point number is fractional or zero, use the 1-based
+chronological position instead. Zero selects the latest point. The required storage files
 must be supplied; selection does not search the filesystem.
 Increment maps replace explicit blocks; absent blocks come from the parent.
 File sizes and directory membership are taken from the selected layer.
 Unsupported references fail rather than being silently replaced with zeros.
-The VIB point-selection path is covered by the authentic VBR 13 fixture. The
-same lineage-based selection is implemented for VRB points, but reverse-chain
-storage semantics remain unverified without an authentic VRB chain.
+The VIB point-selection path is covered by the VBR 13 fixture. The VRB test
+checks both the historical and latest points against independently restored data.
 Rollback links are followed from the newest full toward older points. This
 direction follows Veeam's `COib.FindOlderOibByLink` behavior; it differs from
 forward increment links.
@@ -89,7 +91,11 @@ and `expected.json`. The latter records `independent_reader`,
 `restore_point`, `point_number` (the selected VBM point), and `members` keyed
 by path with `size` and `sha256`. A reverse test must select an older point,
 not the latest full backup.
-The reverse test remains skipped until an authentic chain is supplied.
+For the Veeam-transformed two-point fixture, set
+`PEARE_VEEAM_REVERSE_GROUND_TRUTH_DIR` to the directory containing the chain
+and its `provenance/` reports. The test compares configuration hashes and
+the contents of both disk filesystems at both points with the upstream restore
+reports. The local sample and its provenance remain outside Git.
 Do not commit samples without documented redistribution rights.
 
 ## References

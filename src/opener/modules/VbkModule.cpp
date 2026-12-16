@@ -116,10 +116,10 @@ bool plausibleHeader(const std::uint8_t* p, std::size_t size)
 
 struct VbmPoint {
     VbmPoint() : number(0), type(-1) {}
-    VbmPoint(std::uint64_t pointNumber, int pointType, const QString& parentId)
+    VbmPoint(double pointNumber, int pointType, const QString& parentId)
         : number(pointNumber), type(pointType), linkId(parentId) {}
 
-    std::uint64_t number = 0;
+    double number = 0;
     int type = -1;
     QString linkId;
 };
@@ -297,13 +297,12 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
             const double number = attributes.value(QLatin1String("Num")).toString().toDouble(&numberOk);
             const int type = attributes.value(QLatin1String("Type")).toInt(&typeOk);
             const QString linkId = attributes.value(QLatin1String("LinkId")).toString().toCaseFolded();
-            if (id.isEmpty() || !numberOk || number < 0 || number > 1.0e9 ||
-                number != std::floor(number) ||
+            if (id.isEmpty() || !numberOk || !std::isfinite(number) || number < 0 || number > 1.0e9 ||
                 !typeOk || type < 0 || linkId.isEmpty() || points.count(id)) {
                 if (error) *error = QStringLiteral("Invalid or duplicate Veeam restore point");
                 return false;
             }
-            points[id] = VbmPoint{static_cast<std::uint64_t>(number), type, linkId};
+            points[id] = VbmPoint{number, type, linkId};
         } else if (tag == QLatin1String("Storage")) {
             const QString id = attributes.value(QLatin1String("Id")).toString().toCaseFolded();
             const QString path = attributes.value(QLatin1String("FilePath")).toString();
@@ -440,6 +439,20 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
         return false;
     }
 
+    // Reverse points can have fractional numbers. Expose their chronological
+    // positions through the integer ABI without rounding distinct points together.
+    std::map<double, std::uint64_t> pointNumbers;
+    bool fractional = false;
+    for (const auto& record : *selectedObjectFiles) {
+        const double number = record.second.point.number;
+        fractional = fractional || number == 0 || number != std::floor(number);
+        pointNumbers.emplace(number, 0);
+    }
+    std::uint64_t ordinal = 0;
+    for (auto& entry : pointNumbers)
+        entry.second = fractional ? ++ordinal : static_cast<std::uint64_t>(entry.first);
+    const auto publicNumber = [&pointNumbers](double number) { return pointNumbers.at(number); };
+
     std::map<QString, QString> oibIdByPointId;
     for (const auto& record : *selectedObjectFiles) {
         if (!oibIdByPointId.emplace(record.second.oib.pointId, record.first).second) {
@@ -494,7 +507,7 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
     QString requestedPointId;
     if (restorePoint) {
         for (const QString& id : suppliedOibIds) {
-            if (selectedObjectFiles->at(id).point.number != restorePoint) continue;
+            if (publicNumber(selectedObjectFiles->at(id).point.number) != restorePoint) continue;
             if (!requestedPointId.isEmpty()) {
                 if (error) *error = QStringLiteral("Veeam restore-point number is ambiguous");
                 return false;
@@ -515,7 +528,7 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
     };
     struct ChainCandidate {
         std::vector<QString> ids;
-        std::uint64_t number;
+        double number;
     };
     std::vector<ChainCandidate> candidates;
     std::set<QString> covered;
@@ -599,13 +612,13 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
             return false;
         }
         std::reverse(chainIds.begin(), chainIds.end());
-        std::uint64_t previousNumber = 0;
+        double previousNumber = -1;
         for (const QString& id : chainIds) {
             if (!suppliedOibIds.count(id)) {
                 if (error) *error = QStringLiteral("Veeam chain is missing a required storage file");
                 return false;
             }
-            const std::uint64_t number = selectedObjectFiles->at(id).point.number;
+            const double number = selectedObjectFiles->at(id).point.number;
             if (number <= previousNumber) {
                 if (error) *error = QStringLiteral("Veeam restore-point links conflict with restore-point numbering");
                 return false;
@@ -639,7 +652,7 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
     ordered->clear();
     orderedTypes->clear();
     orderedNumbers->clear();
-    std::uint64_t previousNumber = 0;
+    double previousNumber = -1;
     QString backupId;
     bool validateStorage = false;
     for (const QString& id : selectedChain->ids)
@@ -683,7 +696,7 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
         }
         ordered->push_back(part->second.part);
         orderedTypes->push_back(fullStorage ? 0 : 1);
-        orderedNumbers->push_back(point.number);
+        orderedNumbers->push_back(publicNumber(point.number));
     }
     return true;
 }

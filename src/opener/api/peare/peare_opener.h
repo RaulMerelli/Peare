@@ -22,7 +22,7 @@ PEARE_OPENER_API peare_status peare_opener_create(peare_opener_handle *out_opene
 PEARE_OPENER_API void peare_opener_destroy(peare_opener_handle opener);
 PEARE_OPENER_API peare_status peare_opener_set_password(peare_opener_handle opener,
                                                         const char *password_utf8);
-/* Select a VBM restore-point number for the next multipart open. Zero selects latest. */
+/* Select a VBM point number, or its 1-based position for fractional or zero numbers. */
 PEARE_OPENER_API peare_status peare_opener_set_veeam_restore_point(peare_opener_handle opener,
                                                                   uint64_t number);
 /* Copies the key bytes; pass NULL and zero length to clear the key. */

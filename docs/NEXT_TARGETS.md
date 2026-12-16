@@ -74,8 +74,9 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 ### Backup and imaging
 
 - Acronis TIB and TIBX: [reader compatibility](formats/ACRONIS_READER.md).
-- Veeam reverse `.vrb` chains and encrypted storage. Forward `.vib` chains
-  are verified with VBR 13. See [Veeam Backup Reader](formats/VEEAM_VBK.md)
+- Veeam encrypted storage and broader reverse `.vrb` workloads and versions.
+  Forward `.vib` and a two-point reverse chain are verified with Veeam 13.
+  See [Veeam Backup Reader](formats/VEEAM_VBK.md)
   for remaining limitations and fixture requirements.
 
 ### Firmware and executable images

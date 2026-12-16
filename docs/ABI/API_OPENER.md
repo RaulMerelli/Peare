@@ -196,16 +196,18 @@ Use `peare_opener_open_parts()` for an ordered set of physical sources. It
 does not concatenate the inputs before format-specific validation. The first
 source identifies the format; multipart TIB, TIBX and WIM are supported. The
 Veeam chain path also accepts a VBM and its storage files in any
-order. Forward chains are verified with VBR 13; reverse chains remain
-unverified with authentic samples. Without a VBM, supply the full followed
-by forward increments in order; their embedded links are checked. Reverse
-chains require a VBM. A single
+order. Forward chains are verified with VBR 13; a two-point reverse chain
+is verified with the Veeam transformation engine. Without a VBM, supply the
+full followed by forward increments, or reverse increments from oldest to
+newest followed by the full. Embedded links are checked. A single
 source is equivalent to `peare_opener_open()`. Unsupported multipart formats
 return `PEARE_STATUS_OPEN_FAILED`. An empty set, null source, or directory
 source in a multi-part set returns `PEARE_STATUS_INVALID_ARGUMENT`.
 
 For Veeam, set the VBM point number with
 `peare_opener_set_veeam_restore_point()` before `peare_opener_open_parts()`.
+If the manifest contains fractional or zero point numbers, use their 1-based
+chronological positions instead. Integer-only manifests retain their numbers.
 Zero (the default) selects the latest complete chain. The setting persists
 until changed. A nonzero selection requires a VBM and the necessary storage
 files; a missing point fails the open. This setting does not affect single-file

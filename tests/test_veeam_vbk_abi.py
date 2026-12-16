@@ -244,7 +244,10 @@ def test_veeam_incremental_chain_matches_independent_restore(peare_lib, kind, va
     if kind == "vrb":
         import xml.etree.ElementTree as ET
         points = ET.parse(manifests[0]).findall(".//Point")
-        numbers = [int(float(point.attrib["Num"])) for point in points]
+        raw_numbers = sorted({float(point.attrib["Num"]) for point in points})
+        numbers = (list(range(1, len(raw_numbers) + 1))
+                   if any(n == 0 or not n.is_integer() for n in raw_numbers)
+                   else [int(n) for n in raw_numbers])
         assert point_number in numbers and point_number < max(numbers), "VRB test must select a historical point"
     assert isinstance(members, dict) and members
     expected_members = {}
@@ -343,6 +346,62 @@ def _veeam_files(lib, opener, expected, prefix=""):
                 offset += len(chunk)
             actual[path] = ("file", size, digest.hexdigest())
     return actual
+
+
+def test_veeam_reverse_restore_points_against_ground_truth(peare_lib):
+    fixture = os.environ.get("PEARE_VEEAM_REVERSE_GROUND_TRUTH_DIR")
+    if not fixture:
+        pytest.skip("Set PEARE_VEEAM_REVERSE_GROUND_TRUTH_DIR to the external reverse fixture")
+    root = Path(fixture)
+    provenance = root / "provenance"
+    reports = json.loads((provenance / "ground_truth_veeam_restore.json").read_text(encoding="utf-8"))
+    restores = {r["run"]: r for r in reports if r["scenario"] == "chain_default"
+                and r["method"] == "Start-VBRRestoreVMFiles" and r["run"] in (1, 2)}
+    assert set(restores) == {1, 2}
+    paths = sorted(p for p in root.iterdir() if p.suffix.lower() in {".vbk", ".vrb", ".vbm"})
+    assert sorted(p.suffix.lower() for p in paths) == [".vbk", ".vbm", ".vrb"]
+    from test_callback_source_abi import CallbackSource, _find_resource, _open_parts
+
+    sources = [CallbackSource(peare_lib, p, mode="bulk", name=p.name) for p in paths]
+    try:
+        for point, restore in restores.items():
+            status, opener = _open_parts(peare_lib, list(reversed(sources)), veeam_restore_point=point)
+            assert status == 0 and opener is not None
+            with opener:
+                expected_names = {r["name"] for r in restore["restored"]}
+                names = {name for name, _, _ in _veeam_resources(opener)
+                         if name != "summary.xml" and not name.startswith("FsAwareMeta:")}
+                assert names == expected_names
+                disks = json.loads((provenance / f"ground_truth_state{point}_files.json")
+                                   .read_text(encoding="utf-8"))["disks"]
+                for record in restore["restored"]:
+                    resource, size = _find_resource(opener, record["name"])
+                    try:
+                        if record["name"].endswith(".vhdx"):
+                            assert size == record["virtual_size"]
+                            disk = next(d for d in disks if d["key"] == Path(record["name"]).stem)
+                            entries = {e["path"].casefold(): e for e in disk["entries"]}
+                            with _veeam_child(peare_lib, opener, resource) as disk_opener:
+                                for index, (_, _, partition) in enumerate(_veeam_resources(disk_opener)):
+                                    if index == (1 if disk["partition_style"] == "GPT" else 0):
+                                        with _veeam_child(peare_lib, disk_opener, partition) as fs:
+                                            actual = _veeam_files(peare_lib, fs, entries)
+                                        break
+                                else:
+                                    pytest.fail("Expected disk partition is missing")
+                            wanted = {p: (("dir",) if e["type"] == "dir" else
+                                          ("file", e["size"], e["sha256"]))
+                                      for p, e in entries.items()}
+                            assert actual == wanted
+                        else:
+                            assert size == record["size"]
+                            data = peare_lib.read_resource(resource, 0, size) if size else b""
+                            assert hashlib.sha256(data).hexdigest() == record["sha256"]
+                    finally:
+                        opener._L.peare_resource_destroy(resource)
+    finally:
+        for source in sources:
+            peare_lib._lib.peare_source_destroy(source.handle)
 
 
 def test_veeam_vbr13_forward_restore_points(peare_lib):
