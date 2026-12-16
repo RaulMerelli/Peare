@@ -30,7 +30,8 @@ jobs in version 13; existing jobs continue to work.
 
 VBM Point, Storage and OIB records associate files with restore points.
 The reader checks parent links, rejects missing files and cycles, and selects
-the latest complete chain. It does not infer a chain from timestamps.
+the chain containing the requested restore point. Without an explicit point,
+it selects the latest complete chain. It does not infer a chain from timestamps.
 Before opening a multipart VBM chain, call
 `peare_opener_set_veeam_restore_point` with the VBM point number to select a
 historical point. Zero selects the latest point. The required storage files
@@ -38,6 +39,9 @@ must be supplied; selection does not search the filesystem.
 Increment maps replace explicit blocks; absent blocks come from the parent.
 File sizes and directory membership are taken from the selected layer.
 Unsupported references fail rather than being silently replaced with zeros.
+The VIB point-selection path is covered by the authentic VBR 13 fixture. The
+same lineage-based selection is implemented for VRB points, but reverse-chain
+storage semantics remain unverified without an authentic VRB chain.
 
 Virtual disk resources can contain raw sectors even when their names end in
 `.vhdx`. Nested opening detects the partition table from content. The resource

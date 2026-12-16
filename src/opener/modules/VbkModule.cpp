@@ -374,25 +374,24 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
     std::vector<QString> tails;
     for (const QString& id : suppliedOibIds)
         if (!suppliedParents.count(id)) tails.push_back(id);
-    QString requestedTail;
+    QString requestedPointId;
     if (restorePoint) {
         for (const QString& id : suppliedOibIds) {
             if (selectedObjectFiles->at(id).point.number != restorePoint) continue;
-            if (!requestedTail.isEmpty()) {
+            if (!requestedPointId.isEmpty()) {
                 if (error) *error = QStringLiteral("Veeam restore-point number is ambiguous");
                 return false;
             }
-            requestedTail = id;
+            requestedPointId = id;
         }
-        if (requestedTail.isEmpty()) {
+        if (requestedPointId.isEmpty()) {
             if (error) *error = QStringLiteral("Requested Veeam restore point is not supplied");
             return false;
         }
-        const QString suffix = QFileInfo(selectedObjectFiles->at(requestedTail).fileName).suffix().toCaseFolded();
+        const QString suffix = QFileInfo(selectedObjectFiles->at(requestedPointId).fileName).suffix().toCaseFolded();
         if ((suffix == QLatin1String("vbk") || suffix == QLatin1String("vib")) &&
-            std::find(tails.begin(), tails.end(), requestedTail) == tails.end())
-            tails.push_back(requestedTail);
-        if (suffix == QLatin1String("vrb")) requestedTail.clear();
+            std::find(tails.begin(), tails.end(), requestedPointId) == tails.end())
+            tails.push_back(requestedPointId);
     }
     const auto suffixFor = [selectedObjectFiles](const QString& id) {
         return QFileInfo(selectedObjectFiles->at(id).fileName).suffix().toCaseFolded();
@@ -477,7 +476,9 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
     }
     const ChainCandidate* selectedChain = nullptr;
     for (const ChainCandidate& candidate : candidates) {
-        if (!requestedTail.isEmpty() && candidate.number != restorePoint) continue;
+        if (!requestedPointId.isEmpty() &&
+            std::find(candidate.ids.begin(), candidate.ids.end(), requestedPointId) == candidate.ids.end())
+            continue;
         if (!selectedChain || candidate.number > selectedChain->number) {
             selectedChain = &candidate;
         } else if (candidate.number == selectedChain->number &&
