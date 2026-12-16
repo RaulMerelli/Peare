@@ -55,6 +55,12 @@ _EXPECTED = {
 }
 
 
+def _vbr13_report_paths(root):
+    provenance = root.parent / "ground_truth"
+    return (provenance / "veeam_restore.json",
+            lambda run: provenance / f"state{run}" / "files.json")
+
+
 @pytest.mark.parametrize("filename", sorted(_EXPECTED))
 def test_veeam_vbk_tree_and_payload_hashes(peare_lib, filename):
     sample_dir = os.environ.get("PEARE_VBK_SAMPLE_DIR")
@@ -344,8 +350,8 @@ def test_veeam_vbr13_forward_restore_points(peare_lib):
     if not fixture:
         pytest.skip("Set PEARE_VEEAM_VBR13_FIXTURE_DIR to the external VBR 13 fixture")
     root = Path(fixture)
-    provenance = root / "provenance"
-    restores = json.loads((provenance / "ground_truth_veeam_restore.json").read_text(encoding="utf-8"))
+    report_path, state_path = _vbr13_report_paths(root)
+    restores = json.loads(report_path.read_text(encoding="utf-8"))
     restores = [r for r in restores if r["scenario"] == "chain_default"
                 and r["method"] == "Start-VBRRestoreVMFiles"]
     assert [r["run"] for r in restores] == [1, 2, 3]
@@ -385,8 +391,7 @@ def test_veeam_vbr13_forward_restore_points(peare_lib):
                     if name.endswith(".vhdx"):
                         assert size == record["virtual_size"]
                         disk_key = name.removesuffix(".vhdx")
-                        truth = json.loads((provenance / f"ground_truth_state{run}_files.json")
-                                           .read_text(encoding="utf-8"))
+                        truth = json.loads(state_path(run).read_text(encoding="utf-8"))
                         disk = next(d for d in truth["disks"] if d["key"] == disk_key)
                         expected = {e["path"].casefold(): e for e in disk["entries"]}
                         partition_index = 1 if disk["partition_style"] == "GPT" else 0
@@ -421,8 +426,8 @@ def test_veeam_vbr13_active_full_historical_points(peare_lib):
     if not suite or not fixture:
         pytest.skip("Set VBR 13 suite and fixture directories to run the variant tests")
     root = Path(suite) / "chain_active_full"
-    reports = json.loads((Path(fixture) / "provenance" / "ground_truth_veeam_restore.json")
-                         .read_text(encoding="utf-8"))
+    report_path, _ = _vbr13_report_paths(Path(fixture))
+    reports = json.loads(report_path.read_text(encoding="utf-8"))
     restores = [r for r in reports if r["scenario"] == "chain_active_full"
                 and r["method"] == "Start-VBRRestoreVMFiles"]
     assert [r["run"] for r in restores] == [1, 2, 3]
@@ -461,8 +466,8 @@ def test_veeam_vbr13_storage_variants(peare_lib, scenario):
     if not suite or not fixture:
         pytest.skip("Set VBR 13 suite and fixture directories to run the variant tests")
     root = Path(suite) / scenario
-    provenance = Path(fixture) / "provenance"
-    reports = json.loads((provenance / "ground_truth_veeam_restore.json").read_text(encoding="utf-8"))
+    report_path, state_path = _vbr13_report_paths(Path(fixture))
+    reports = json.loads(report_path.read_text(encoding="utf-8"))
     reports = [r for r in reports if r["scenario"] == scenario and
                r["method"] == ("Extract.exe -restore" if scenario == "zip" else "Start-VBRRestoreVMFiles")]
     assert reports and all(r.get("session_result") == "Success" or r.get("exit_code") == 0
@@ -483,8 +488,7 @@ def test_veeam_vbr13_storage_variants(peare_lib, scenario):
             try:
                 if name.endswith(".vhdx"):
                     assert size == record["virtual_size"]
-                    truth = json.loads((provenance / f"ground_truth_state{restore['run']}_files.json")
-                                       .read_text(encoding="utf-8"))
+                    truth = json.loads(state_path(restore["run"]).read_text(encoding="utf-8"))
                     disk = next(d for d in truth["disks"] if d["key"] == name.removesuffix(".vhdx"))
                     expected = {e["path"].casefold(): e for e in disk["entries"]}
                     wanted = {p: (("dir",) if e["type"] == "dir" else
@@ -558,6 +562,33 @@ def test_veeam_vbr13_manifest_rejects_swapped_storage(peare_lib):
             peare_lib._lib.peare_source_destroy(source.handle)
 
 
+def test_veeam_reverse_manifest_rejects_swapped_storage(peare_lib):
+    fixture = os.environ.get("PEARE_VEEAM_REVERSE_CHAIN_DIR")
+    if not fixture:
+        pytest.skip("Set PEARE_VEEAM_REVERSE_CHAIN_DIR to an authentic reverse chain")
+    root = Path(fixture)
+    full = sorted(root.glob("*.vbk"))
+    increments = sorted(root.glob("*.vrb"))
+    manifests = sorted(root.glob("*.vbm"))
+    assert len(full) == len(manifests) == 1 and increments
+    if len(increments) < 2:
+        pytest.skip("Two reverse increments are required to test swapped storage")
+    from test_callback_source_abi import CallbackSource, _open_parts
+
+    sources = [CallbackSource(peare_lib, path, mode="bulk", name=path.name)
+               for path in full + increments[2:] + manifests]
+    sources.extend(CallbackSource(peare_lib, path, mode="bulk", name=other.name)
+                   for path, other in zip(increments[:2], reversed(increments[:2])))
+    try:
+        status, opener = _open_parts(peare_lib, sources)
+        if opener is not None:
+            opener.close()
+        assert status != 0 and opener is None
+    finally:
+        for source in sources:
+            peare_lib._lib.peare_source_destroy(source.handle)
+
+
 def test_veeam_vbr13_forward_without_manifest_checks_links(peare_lib):
     fixture = os.environ.get("PEARE_VEEAM_VBR13_FIXTURE_DIR")
     if not fixture:
@@ -592,8 +623,8 @@ def test_veeam_vbr13_forward_without_manifest_checks_links(peare_lib):
     status, actual = open_chain(full + increments)
     assert status == 0 and actual is not None
     try:
-        report = json.loads((root / "provenance" / "ground_truth_veeam_restore.json")
-                            .read_text(encoding="utf-8"))
+        report_path, _ = _vbr13_report_paths(root)
+        report = json.loads(report_path.read_text(encoding="utf-8"))
         restore = next(r for r in report if r["scenario"] == "chain_default"
                        and r["method"] == "Start-VBRRestoreVMFiles" and r["run"] == 3)
         for record in restore["restored"]:

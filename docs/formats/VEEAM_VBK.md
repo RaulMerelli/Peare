@@ -34,7 +34,7 @@ VBM Point, Storage and OIB records associate files with restore points.
 The reader checks parent links, rejects missing files and cycles, and selects
 the chain containing the requested restore point. Without an explicit point,
 it selects the latest complete chain. It does not infer a chain from timestamps.
-For forward chains, the reader also checks each storage's embedded identifiers
+For incremental chains, the reader also checks each storage's embedded identifiers
 against the manifest, including the selected object's OIB and storage ID.
 Renaming or swapping storage files does not establish a valid chain.
 Before opening a multipart VBM chain, call
@@ -47,6 +47,9 @@ Unsupported references fail rather than being silently replaced with zeros.
 The VIB point-selection path is covered by the authentic VBR 13 fixture. The
 same lineage-based selection is implemented for VRB points, but reverse-chain
 storage semantics remain unverified without an authentic VRB chain.
+Rollback links are followed from the newest full toward older points. This
+direction follows Veeam's `COib.FindOlderOibByLink` behavior; it differs from
+forward increment links.
 Forward chains without a VBM are checked using the embedded `OibSummary`
 links. The VBR 13 fixture covers complete, missing and reordered inputs.
 
@@ -62,9 +65,10 @@ redistributed in this repository. Verify its SHA-256 against the upstream
 checksums before use. The local fixture provenance records Veeam restore
 results and filesystem hashes separately from original disk-container hashes.
 
-Set `PEARE_VEEAM_VBR13_FIXTURE_DIR` to the extracted default chain with its
-`provenance` directory. Set `PEARE_VEEAM_VBR13_SUITE_DIR` to the directory
-containing the scenario folders. Run:
+Set `PEARE_VEEAM_VBR13_FIXTURE_DIR` to the extracted `chain_default` directory.
+Its sibling `ground_truth` directory must contain the original restore report
+and per-state `files.json` files. Set `PEARE_VEEAM_VBR13_SUITE_DIR` to the
+directory containing the scenario folders. Run:
 
 ```text
 python -m pytest -p no:cacheprovider tests/test_veeam_vbk_abi.py tests/test_blake3_vectors.py

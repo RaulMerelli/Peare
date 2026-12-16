@@ -494,7 +494,48 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
     };
     std::vector<ChainCandidate> candidates;
     std::set<QString> covered;
+    bool reverseInput = false;
+    for (const QString& id : suppliedOibIds)
+        if (suffixFor(id) == QLatin1String("vrb")) reverseInput = true;
+    if (reverseInput) {
+        QString full;
+        for (const QString& id : suppliedOibIds) {
+            if (suffixFor(id) == QLatin1String("vbk") && full.isEmpty()) full = id;
+            else if (suffixFor(id) != QLatin1String("vrb")) {
+                if (error) *error = QStringLiteral("Veeam reverse chain must contain one full and only rollback files");
+                return false;
+            }
+        }
+        if (full.isEmpty()) {
+            if (error) *error = QStringLiteral("Veeam reverse chain has no full backup");
+            return false;
+        }
+        std::vector<QString> chainIds(1, full);
+        covered.insert(full);
+        QString current = full;
+        while (covered.size() < suppliedOibIds.size()) {
+            QString older;
+            for (const QString& id : suppliedOibIds) {
+                if (parentByOibId.at(id) != current) continue;
+                if (!older.isEmpty() || suffixFor(id) != QLatin1String("vrb") ||
+                    selectedObjectFiles->at(id).point.number >= selectedObjectFiles->at(current).point.number) {
+                    if (error) *error = QStringLiteral("Veeam reverse chain has ambiguous or invalid links");
+                    return false;
+                }
+                older = id;
+            }
+            if (older.isEmpty() || !covered.insert(older).second) {
+                if (error) *error = QStringLiteral("Veeam reverse chain is missing an intermediate storage file");
+                return false;
+            }
+            chainIds.push_back(older);
+            current = older;
+        }
+        std::reverse(chainIds.begin(), chainIds.end());
+        candidates.push_back(ChainCandidate{chainIds, selectedObjectFiles->at(full).point.number});
+    }
     for (const QString& tail : tails) {
+        if (reverseInput) break;
         std::vector<QString> lineage;
         std::set<QString> visited;
         QString current = tail;
@@ -528,19 +569,6 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
             for (std::size_t i = 0; i <= fullIndex; ++i) chainIds.push_back(lineage[i]);
         } else if (suffixFor(tail) == QLatin1String("vbk")) {
             chainIds.push_back(tail);
-            for (std::size_t i = 1; i < lineage.size(); ++i) {
-                if (suffixFor(lineage[i]) != QLatin1String("vrb")) break;
-                if (!suppliedOibIds.count(lineage[i])) {
-                    for (std::size_t j = i + 1; j < lineage.size(); ++j) {
-                        if (suppliedOibIds.count(lineage[j])) {
-                            if (error) *error = QStringLiteral("Veeam reverse chain is missing an intermediate storage file");
-                            return false;
-                        }
-                    }
-                    break;
-                }
-                chainIds.push_back(lineage[i]);
-            }
         } else {
             if (error) *error = QStringLiteral("Veeam chain must end at a VIB restore point or VBK");
             return false;
@@ -588,9 +616,10 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
     orderedNumbers->clear();
     std::uint64_t previousNumber = 0;
     QString backupId;
-    bool validateForward = false;
+    bool validateStorage = false;
     for (const QString& id : selectedChain->ids)
-        if (suffixFor(id) == QLatin1String("vib")) validateForward = true;
+        if (suffixFor(id) == QLatin1String("vib") || suffixFor(id) == QLatin1String("vrb"))
+            validateStorage = true;
     for (const QString& id : selectedChain->ids) {
         const auto part = partsByOibId.find(id);
         if (part == partsByOibId.end()) {
@@ -607,14 +636,13 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
         const bool fullStorage = suffix == QLatin1String("vbk");
         const bool incrementalStorage = suffix == QLatin1String("vib") ||
                                         suffix == QLatin1String("vrb");
-        if ((point.type == 0 && !fullStorage) ||
-            (suffix == QLatin1String("vbk") && point.type != 0) ||
-            (point.type == 1 && !fullStorage && !incrementalStorage)) {
+        if ((!fullStorage && !incrementalStorage) || point.type > 1 ||
+            (!reverseInput && ((point.type == 0) != fullStorage))) {
             if (error) *error = QStringLiteral("Veeam restore-point type conflicts with its linked storage file");
             return false;
         }
         // A filename alone cannot establish that a storage belongs to this manifest.
-        if (validateForward) {
+        if (validateStorage) {
             const VbmOib& expected = selectedObjectFiles->at(id).oib;
             EmbeddedPoint embedded;
             if (!readEmbeddedPoint(part->second.part.first, &embedded, expected.id) ||
