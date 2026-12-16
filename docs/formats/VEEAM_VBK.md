@@ -3,10 +3,10 @@
 The native Opener reads VBK storage and reconstructs forward VIB chains.
 The public multipart API accepts the VBM and its storage files in any order.
 The manifest selects the latest complete chain among supplied restore points.
-Without a manifest, supply exactly one full followed by increments in order.
-The reader checks the embedded restore-point and object links before applying
-forward increments. Missing or reordered increments are rejected. Reverse
-chains require a VBM. An increment alone is not a complete restore point.
+Without a manifest, supply one full followed by forward increments, or reverse
+increments from oldest to newest followed by the full. The reader checks the
+embedded restore-point and object links before applying increments. Missing or
+reordered increments are rejected. An increment alone is not a restore point.
 
 ## Coverage
 
@@ -50,8 +50,8 @@ storage semantics remain unverified without an authentic VRB chain.
 Rollback links are followed from the newest full toward older points. This
 direction follows Veeam's `COib.FindOlderOibByLink` behavior; it differs from
 forward increment links.
-Forward chains without a VBM are checked using the embedded `OibSummary`
-links. The VBR 13 fixture covers complete, missing and reordered inputs.
+Chains without a VBM are checked using the embedded `OibSummary` links.
+The VBR 13 fixture covers complete, missing and reordered forward inputs.
 
 Virtual disk resources can contain raw sectors even when their names end in
 `.vhdx`. Nested opening detects the partition table from content. The resource

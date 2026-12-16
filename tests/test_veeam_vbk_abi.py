@@ -589,6 +589,33 @@ def test_veeam_reverse_manifest_rejects_swapped_storage(peare_lib):
             peare_lib._lib.peare_source_destroy(source.handle)
 
 
+def test_veeam_reverse_without_manifest_matches_manifest(peare_lib):
+    fixture = os.environ.get("PEARE_VEEAM_REVERSE_CHAIN_DIR")
+    if not fixture:
+        pytest.skip("Set PEARE_VEEAM_REVERSE_CHAIN_DIR to an authentic reverse chain")
+    root = Path(fixture)
+    full = sorted(root.glob("*.vbk"))
+    increments = sorted(root.glob("*.vrb"))
+    manifests = sorted(root.glob("*.vbm"))
+    assert len(full) == len(manifests) == 1 and increments
+    from test_callback_source_abi import CallbackSource, _open_parts
+
+    def read_chain(paths):
+        sources = [CallbackSource(peare_lib, path, mode="bulk", name=path.name) for path in paths]
+        opener = None
+        try:
+            status, opener = _open_parts(peare_lib, sources)
+            assert status == 0 and opener is not None
+            return _hash_vbk_resources(peare_lib, opener)
+        finally:
+            if opener is not None:
+                opener.close()
+            for source in sources:
+                peare_lib._lib.peare_source_destroy(source.handle)
+
+    assert read_chain(increments + full) == read_chain(full + increments + manifests)
+
+
 def test_veeam_vbr13_forward_without_manifest_checks_links(peare_lib):
     fixture = os.environ.get("PEARE_VEEAM_VBR13_FIXTURE_DIR")
     if not fixture:
@@ -612,7 +639,7 @@ def test_veeam_vbr13_forward_without_manifest_checks_links(peare_lib):
             for source in sources:
                 peare_lib._lib.peare_source_destroy(source.handle)
 
-    for paths in (full + increments[1:], full + list(reversed(increments))):
+    for paths in (full + increments[1:], full + list(reversed(increments)), increments + full):
         status, opener = open_chain(paths)
         if opener is not None:
             opener.close()

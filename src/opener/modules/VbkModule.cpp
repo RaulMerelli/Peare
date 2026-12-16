@@ -153,6 +153,7 @@ struct EmbeddedPoint {
     QString objectId;
     QString storageId;
     int type = -1;
+    int oibType = -1;
 };
 
 bool readEmbeddedPoint(const fs::ByteStorePtr& source, EmbeddedPoint* point,
@@ -204,6 +205,9 @@ bool readEmbeddedPoint(const fs::ByteStorePtr& source, EmbeddedPoint* point,
             point->oibId = value("Id");
             point->oibLink = value("LinkId");
             point->objectId = value("ObjectId");
+            bool ok = false;
+            point->oibType = value("Type").toInt(&ok);
+            if (!ok) return false;
             oibStorageId = value("StorageId");
             oibPointId = value("PointId");
         }
@@ -232,6 +236,27 @@ bool validateEmbeddedForwardChain(
             return false;
         }
         previous = current;
+    }
+    return true;
+}
+
+bool validateEmbeddedReverseChain(
+    const std::vector<std::pair<fs::ByteStorePtr, QString> >& parts, QString* error)
+{
+    EmbeddedPoint newer;
+    if (!readEmbeddedPoint(parts.back().first, &newer) || newer.oibType != 0) {
+        if (error) *error = QStringLiteral("Cannot validate embedded Veeam full metadata");
+        return false;
+    }
+    for (std::size_t i = parts.size() - 1; i > 0; --i) {
+        EmbeddedPoint older;
+        if (!readEmbeddedPoint(parts[i - 1].first, &older) || older.oibType != 1 ||
+            older.backupId != newer.backupId || older.objectId != newer.objectId ||
+            older.pointLink != newer.pointId || older.oibLink != newer.oibId) {
+            if (error) *error = QStringLiteral("Veeam rollback storage has a missing or incorrect link");
+            return false;
+        }
+        newer = older;
     }
     return true;
 }
@@ -1668,7 +1693,13 @@ ModulePtr VbkModule::openParts(const std::vector<std::pair<fs::ByteStorePtr, QSt
             }
             layer.isFull = pointType == 0;
         } else {
-            layer.isFull = !layer.hasIncrement && layer.hasRegularFiles;
+            EmbeddedPoint embedded;
+            if (!readEmbeddedPoint(chain[partIndex].first, &embedded) ||
+                embedded.oibType < 0 || embedded.oibType > 2) {
+                module->info_.error = QStringLiteral("Cannot identify Veeam chain storage type");
+                return ModulePtr(module.release());
+            }
+            layer.isFull = embedded.oibType == 0;
         }
         if (layer.isFull) ++fullLayers;
     }
@@ -1686,8 +1717,8 @@ ModulePtr VbkModule::openParts(const std::vector<std::pair<fs::ByteStorePtr, QSt
     if (manifestTypes.empty() && forward &&
         !validateEmbeddedForwardChain(chain, &module->info_.error))
         return ModulePtr(module.release());
-    if (manifestTypes.empty() && reverse) {
-        module->info_.error = QStringLiteral("Veeam reverse chains require a VBM manifest");
+    if (manifestTypes.empty() && reverse &&
+        !validateEmbeddedReverseChain(chain, &module->info_.error)) {
         return ModulePtr(module.release());
     }
     if (!manifestTypes.empty()) {
