@@ -151,10 +151,12 @@ struct EmbeddedPoint {
     QString oibId;
     QString oibLink;
     QString objectId;
+    QString storageId;
     int type = -1;
 };
 
-bool readEmbeddedPoint(const fs::ByteStorePtr& source, EmbeddedPoint* point)
+bool readEmbeddedPoint(const fs::ByteStorePtr& source, EmbeddedPoint* point,
+                       const QString& requestedOib = QString())
 {
     if (!source || !point || source->capacity() <= 0) return false;
     const std::uint64_t limit = std::min<std::uint64_t>(
@@ -194,6 +196,10 @@ bool readEmbeddedPoint(const fs::ByteStorePtr& source, EmbeddedPoint* point)
             if (!ok) return false;
         } else if (tag == QLatin1String("Storage")) storageId = value("Id");
         else if (tag == QLatin1String("OIB")) {
+            if (!requestedOib.isEmpty() && value("Id") != requestedOib) {
+                xml.skipCurrentElement();
+                continue;
+            }
             if (!point->oibId.isEmpty()) return false;
             point->oibId = value("Id");
             point->oibLink = value("LinkId");
@@ -203,6 +209,7 @@ bool readEmbeddedPoint(const fs::ByteStorePtr& source, EmbeddedPoint* point)
         }
         xml.skipCurrentElement();
     }
+    point->storageId = storageId;
     return !xml.hasError() && !point->backupId.isEmpty() && !point->pointId.isEmpty() &&
         !point->pointLink.isEmpty() && !point->oibId.isEmpty() && !point->oibLink.isEmpty() &&
         !point->objectId.isEmpty() && !storageId.isEmpty() && storageId == oibStorageId &&
@@ -610,9 +617,10 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
         if (validateForward) {
             const VbmOib& expected = selectedObjectFiles->at(id).oib;
             EmbeddedPoint embedded;
-            if (!readEmbeddedPoint(part->second.part.first, &embedded) ||
+            if (!readEmbeddedPoint(part->second.part.first, &embedded, expected.id) ||
                 embedded.pointId != expected.pointId || embedded.oibId != expected.id ||
                 embedded.oibLink != expected.linkId || embedded.objectId != expected.objectId ||
+                embedded.storageId != expected.storageId ||
                 embedded.pointLink != point.linkId || embedded.type != point.type ||
                 (!backupId.isEmpty() && embedded.backupId != backupId)) {
                 if (error) *error = QStringLiteral("Veeam storage metadata conflicts with its manifest");
