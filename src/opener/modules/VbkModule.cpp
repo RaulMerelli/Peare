@@ -144,6 +144,91 @@ QString normalizedFileName(QString path)
     return path.section(QLatin1Char('/'), -1).toCaseFolded();
 }
 
+struct EmbeddedPoint {
+    QString backupId;
+    QString pointId;
+    QString pointLink;
+    QString oibId;
+    QString oibLink;
+    QString objectId;
+    int type = -1;
+};
+
+bool readEmbeddedPoint(const fs::ByteStorePtr& source, EmbeddedPoint* point)
+{
+    if (!source || !point || source->capacity() <= 0) return false;
+    const std::uint64_t limit = std::min<std::uint64_t>(
+        std::uint64_t(source->capacity()), 32ULL * 1024 * 1024);
+    std::uint64_t size = std::min<std::uint64_t>(limit, 64ULL * 1024);
+    QByteArray tail;
+    int start = -1;
+    for (;;) {
+        tail.resize(int(size));
+        if (!readExact(*source, std::uint64_t(source->capacity()) - size,
+                       reinterpret_cast<std::uint8_t*>(tail.data()), std::size_t(size))) return false;
+        start = tail.lastIndexOf("<OibSummary>");
+        if (start >= 0) break;
+        if (size == limit) return false;
+        size = std::min(limit, size * 2);
+    }
+    const int end = tail.indexOf("</OibSummary>", start);
+    if (end < 0) return false;
+    QXmlStreamReader xml(tail.mid(start, end - start + int(sizeof("</OibSummary>") - 1)));
+    if (!xml.readNextStartElement() || xml.name() != QLatin1String("OibSummary")) return false;
+    QString storageId;
+    QString oibStorageId;
+    QString oibPointId;
+    while (xml.readNextStartElement()) {
+        const QXmlStreamAttributes attributes = xml.attributes();
+        const auto value = [&attributes](const char* name) {
+            return attributes.value(QLatin1String(name)).toString().toCaseFolded();
+        };
+        const QString tag = xml.name().toString();
+        if (tag == QLatin1String("Backup")) point->backupId = value("Id");
+        else if (tag == QLatin1String("Point")) {
+            if (!point->pointId.isEmpty()) return false;
+            point->pointId = value("Id");
+            point->pointLink = value("LinkId");
+            bool ok = false;
+            point->type = value("Type").toInt(&ok);
+            if (!ok) return false;
+        } else if (tag == QLatin1String("Storage")) storageId = value("Id");
+        else if (tag == QLatin1String("OIB")) {
+            if (!point->oibId.isEmpty()) return false;
+            point->oibId = value("Id");
+            point->oibLink = value("LinkId");
+            point->objectId = value("ObjectId");
+            oibStorageId = value("StorageId");
+            oibPointId = value("PointId");
+        }
+        xml.skipCurrentElement();
+    }
+    return !xml.hasError() && !point->backupId.isEmpty() && !point->pointId.isEmpty() &&
+        !point->pointLink.isEmpty() && !point->oibId.isEmpty() && !point->oibLink.isEmpty() &&
+        !point->objectId.isEmpty() && !storageId.isEmpty() && storageId == oibStorageId &&
+        point->pointId == oibPointId;
+}
+
+bool validateEmbeddedForwardChain(
+    const std::vector<std::pair<fs::ByteStorePtr, QString> >& parts, QString* error)
+{
+    EmbeddedPoint previous;
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        EmbeddedPoint current;
+        if (!readEmbeddedPoint(parts[i].first, &current) || current.type != (i ? 1 : 0)) {
+            if (error) *error = QStringLiteral("Cannot validate embedded Veeam chain metadata");
+            return false;
+        }
+        if (i && (current.backupId != previous.backupId || current.objectId != previous.objectId ||
+                  current.pointLink != previous.pointId || current.oibLink != previous.oibId)) {
+            if (error) *error = QStringLiteral("Veeam incremental storage has a missing or incorrect parent");
+            return false;
+        }
+        previous = current;
+    }
+    return true;
+}
+
 bool orderFromVbm(const fs::ByteStorePtr& source,
                   const std::vector<std::pair<fs::ByteStorePtr, QString> >& input,
                   std::uint64_t restorePoint,
@@ -1542,6 +1627,13 @@ ModulePtr VbkModule::openParts(const std::vector<std::pair<fs::ByteStorePtr, QSt
     const bool reverse = layers.back().isFull;
     if (forward == reverse) {
         module->info_.error = QStringLiteral("Veeam chain order is ambiguous or incomplete");
+        return ModulePtr(module.release());
+    }
+    if (manifestTypes.empty() && forward &&
+        !validateEmbeddedForwardChain(chain, &module->info_.error))
+        return ModulePtr(module.release());
+    if (manifestTypes.empty() && reverse) {
+        module->info_.error = QStringLiteral("Veeam reverse chains require a VBM manifest");
         return ModulePtr(module.release());
     }
     if (!manifestTypes.empty()) {

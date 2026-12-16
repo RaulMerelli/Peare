@@ -531,3 +531,60 @@ def test_veeam_vbr13_missing_forward_parent_is_rejected(peare_lib):
     finally:
         for source in sources:
             peare_lib._lib.peare_source_destroy(source.handle)
+
+
+def test_veeam_vbr13_forward_without_manifest_checks_links(peare_lib):
+    fixture = os.environ.get("PEARE_VEEAM_VBR13_FIXTURE_DIR")
+    if not fixture:
+        pytest.skip("Set PEARE_VEEAM_VBR13_FIXTURE_DIR to the external VBR 13 fixture")
+    root = Path(fixture)
+    full = sorted(root.glob("*.vbk"))
+    increments = sorted(root.glob("*.vib"))
+    manifests = sorted(root.glob("*.vbm"))
+    assert len(full) == len(manifests) == 1 and len(increments) >= 2
+
+    from test_callback_source_abi import CallbackSource, _find_resource, _open_parts
+
+    retained_sources = []
+
+    def open_chain(paths):
+        sources = [CallbackSource(peare_lib, path, mode="bulk", name=path.name) for path in paths]
+        retained_sources.extend(sources)
+        try:
+            return _open_parts(peare_lib, sources)
+        finally:
+            for source in sources:
+                peare_lib._lib.peare_source_destroy(source.handle)
+
+    for paths in (full + increments[1:], full + list(reversed(increments))):
+        status, opener = open_chain(paths)
+        if opener is not None:
+            opener.close()
+        assert status != 0 and opener is None
+
+    status, reference = open_chain(full + increments + manifests)
+    assert status == 0 and reference is not None
+    status, actual = open_chain(full + increments)
+    assert status == 0 and actual is not None
+    try:
+        report = json.loads((root / "provenance" / "ground_truth_veeam_restore.json")
+                            .read_text(encoding="utf-8"))
+        restore = next(r for r in report if r["scenario"] == "chain_default"
+                       and r["method"] == "Start-VBRRestoreVMFiles" and r["run"] == 3)
+        for record in restore["restored"]:
+            name = record["name"]
+            left, left_size = _find_resource(reference, name)
+            right, right_size = _find_resource(actual, name)
+            try:
+                assert left_size == right_size
+                for offset in sorted({0, max(0, left_size // 2 - 4096), max(0, left_size - 8192)}):
+                    count = min(8192, left_size - offset)
+                    if count:
+                        assert peare_lib.read_resource(left, offset, count) == \
+                            peare_lib.read_resource(right, offset, count)
+            finally:
+                reference._L.peare_resource_destroy(left)
+                actual._L.peare_resource_destroy(right)
+    finally:
+        reference.close()
+        actual.close()

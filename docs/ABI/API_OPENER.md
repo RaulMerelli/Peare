@@ -197,7 +197,9 @@ does not concatenate the inputs before format-specific validation. The first
 source identifies the format; multipart TIB, TIBX and WIM are supported. The
 Veeam chain path also accepts a VBM and its storage files in any
 order. Forward chains are verified with VBR 13; reverse chains remain
-unverified with authentic samples. A single
+unverified with authentic samples. Without a VBM, supply the full followed
+by forward increments in order; their embedded links are checked. Reverse
+chains require a VBM. A single
 source is equivalent to `peare_opener_open()`. Unsupported multipart formats
 return `PEARE_STATUS_OPEN_FAILED`. An empty set, null source, or directory
 source in a multi-part set returns `PEARE_STATUS_INVALID_ARGUMENT`.
