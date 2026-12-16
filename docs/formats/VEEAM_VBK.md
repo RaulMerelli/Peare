@@ -34,6 +34,9 @@ VBM Point, Storage and OIB records associate files with restore points.
 The reader checks parent links, rejects missing files and cycles, and selects
 the chain containing the requested restore point. Without an explicit point,
 it selects the latest complete chain. It does not infer a chain from timestamps.
+For forward chains, the reader also checks each storage's embedded identifiers
+against the manifest. Renaming or swapping storage files does not establish a
+valid chain.
 Before opening a multipart VBM chain, call
 `peare_opener_set_veeam_restore_point` with the VBM point number to select a
 historical point. Zero selects the latest point. The required storage files
@@ -73,6 +76,8 @@ sizes, deduplication settings, active full, and missing parents. Tests skip
 when external fixtures are not configured. System Volume Information is
 excluded from the filesystem comparison. Unallocated sectors are not
 asserted equal to the original source disk.
+The forward-chain tests also reject storage files supplied under each other's
+names.
 
 For separate externally supplied chains, set `PEARE_VEEAM_FORWARD_CHAIN_DIR`
 or `PEARE_VEEAM_REVERSE_CHAIN_DIR` to a directory with the VBM, storage files

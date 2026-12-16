@@ -580,6 +580,10 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
     orderedTypes->clear();
     orderedNumbers->clear();
     std::uint64_t previousNumber = 0;
+    QString backupId;
+    bool validateForward = false;
+    for (const QString& id : selectedChain->ids)
+        if (suffixFor(id) == QLatin1String("vib")) validateForward = true;
     for (const QString& id : selectedChain->ids) {
         const auto part = partsByOibId.find(id);
         if (part == partsByOibId.end()) {
@@ -601,6 +605,20 @@ bool orderFromVbm(const fs::ByteStorePtr& source,
             (point.type == 1 && !fullStorage && !incrementalStorage)) {
             if (error) *error = QStringLiteral("Veeam restore-point type conflicts with its linked storage file");
             return false;
+        }
+        // A filename alone cannot establish that a storage belongs to this manifest.
+        if (validateForward) {
+            const VbmOib& expected = selectedObjectFiles->at(id).oib;
+            EmbeddedPoint embedded;
+            if (!readEmbeddedPoint(part->second.part.first, &embedded) ||
+                embedded.pointId != expected.pointId || embedded.oibId != expected.id ||
+                embedded.oibLink != expected.linkId || embedded.objectId != expected.objectId ||
+                embedded.pointLink != point.linkId || embedded.type != point.type ||
+                (!backupId.isEmpty() && embedded.backupId != backupId)) {
+                if (error) *error = QStringLiteral("Veeam storage metadata conflicts with its manifest");
+                return false;
+            }
+            backupId = embedded.backupId;
         }
         ordered->push_back(part->second.part);
         orderedTypes->push_back(fullStorage ? 0 : 1);

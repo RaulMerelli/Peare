@@ -533,6 +533,31 @@ def test_veeam_vbr13_missing_forward_parent_is_rejected(peare_lib):
             peare_lib._lib.peare_source_destroy(source.handle)
 
 
+def test_veeam_vbr13_manifest_rejects_swapped_storage(peare_lib):
+    fixture = os.environ.get("PEARE_VEEAM_VBR13_FIXTURE_DIR")
+    if not fixture:
+        pytest.skip("Set PEARE_VEEAM_VBR13_FIXTURE_DIR to the external VBR 13 fixture")
+    root = Path(fixture)
+    full = sorted(root.glob("*.vbk"))
+    increments = sorted(root.glob("*.vib"))
+    manifests = sorted(root.glob("*.vbm"))
+    assert len(full) == len(manifests) == 1 and len(increments) >= 2
+    from test_callback_source_abi import CallbackSource, _open_parts
+
+    sources = [CallbackSource(peare_lib, path, mode="bulk", name=path.name)
+               for path in full + increments[2:] + manifests]
+    sources.extend(CallbackSource(peare_lib, path, mode="bulk", name=other.name)
+                   for path, other in zip(increments[:2], reversed(increments[:2])))
+    try:
+        status, opener = _open_parts(peare_lib, sources)
+        if opener is not None:
+            opener.close()
+        assert status != 0 and opener is None
+    finally:
+        for source in sources:
+            peare_lib._lib.peare_source_destroy(source.handle)
+
+
 def test_veeam_vbr13_forward_without_manifest_checks_links(peare_lib):
     fixture = os.environ.get("PEARE_VEEAM_VBR13_FIXTURE_DIR")
     if not fixture:
