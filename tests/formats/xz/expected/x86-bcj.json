@@ -1,0 +1,12 @@
+{
+  "container_format": "XZ",
+  "tree": [
+    {
+      "path": "x86-bcj",
+      "size": 960,
+      "is_container": false,
+      "format": "XZ",
+      "sha256": "9a109f3b872355dab1f33e4a89de2ce6a66a023c3b18689d6a122318d2938514"
+    }
+  ]
+}

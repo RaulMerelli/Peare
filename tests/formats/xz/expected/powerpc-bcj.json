@@ -1,0 +1,12 @@
+{
+  "container_format": "XZ",
+  "tree": [
+    {
+      "path": "powerpc-bcj",
+      "size": 716,
+      "is_container": false,
+      "format": "XZ",
+      "sha256": "56c82fb8c6068fd01d8ceb2f5db5bac428772c3c187e1f78c6b429c28b24a7af"
+    }
+  ]
+}

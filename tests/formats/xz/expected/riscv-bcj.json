@@ -1,0 +1,12 @@
+{
+  "container_format": "XZ",
+  "tree": [
+    {
+      "path": "riscv-bcj",
+      "size": 1392,
+      "is_container": false,
+      "format": "XZ",
+      "sha256": "a2a72822670306420f371d197ffe82fba8a9bcc3cc8627a437592dd1be08f1a1"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "container_format": "XZ",
+  "tree": [
+    {
+      "path": "delta",
+      "size": 1084,
+      "is_container": false,
+      "format": "XZ",
+      "sha256": "31a6411043f82a6ae55b47fb0143211b2b1457a773ddec57479fc223f985675f"
+    }
+  ]
+}

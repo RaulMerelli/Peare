@@ -1,0 +1,12 @@
+{
+  "container_format": "XZ",
+  "tree": [
+    {
+      "path": "sparc-bcj",
+      "size": 680,
+      "is_container": false,
+      "format": "XZ",
+      "sha256": "8e1617644432a154677da2b40414bf83da2b1764b52d8d5826b1ae4fb8edc8b0"
+    }
+  ]
+}

@@ -122,8 +122,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - Validate format coverage against independent samples for ambiguous `.img` and
   `.bin` inputs. Existing support covers specific disk/floppy images and
   CUE/BIN optical images, not every file with those suffixes.
-- Expand XZ support to blocks using Delta and BCJ filters; current XZ support
-  accepts one LZMA2 filter per block.
 - Validate ISO/UDF combinations and broaden UDF partition-map coverage. Current
   support includes Joliet, standard ISO, raw Mode 2, and UDF Type 1 partitions.
 - The raised ZIP, 7z/LZMA2, ZIPX/XZ, TAR family, TGZ, GZ, XZ, LHA/LZH (including

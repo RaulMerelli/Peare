@@ -142,7 +142,7 @@ package-specific limits on ZIP-based files.
 | `.tar.bz2`, `.tbz`, `.tbz2` | BZIP2-compressed archive | USTAR archive in a BZIP2 stream; compression levels 1-9 | Yes | Yes |
 | `.tar.zst`, `.tzst`, `.tar.zstd` | Zstandard-compressed archive | USTAR archive in a Zstandard frame; compression levels -5 to 22 | Yes | Yes |
 | `.tar.z`, `.taz` | Unix-compress archive | USTAR archive in a Unix compress stream; block and non-block modes, code widths 9-16 bits | Yes | Yes |
-| `.tar.xz`, `.txz` | XZ-compressed archive | USTAR archive in an XZ stream; no check, CRC32, CRC64, or SHA-256 checks | Yes | Yes |
+| `.tar.xz`, `.txz` | XZ-compressed archive | USTAR archive in an XZ stream; XZ filter chains and integrity checks | Yes | Yes |
 | `.tar.lzma` | LZMA-compressed archive | USTAR archive in an LZMA-alone stream; compression levels 1-9 | Yes | Yes |
 | `.wpi` | OS/2 WarpIN | Raw revision 3 and 4 packages; stored and bzip2-compressed payloads. Self-extracting EXE packages are not included. | Yes | No |
 | `.rpm` | Red Hat package | Versions 3 and 4 with CPIO payloads | Yes | Yes |
@@ -150,7 +150,7 @@ package-specific limits on ZIP-based files.
 | `.chm` | Microsoft Compiled HTML Help | ITSF versions 2 and 3 with LZX-compressed content | Yes | No |
 | `.asar` | Electron archive | Packed and unpacked members | Yes | No |
 | `.gz`, `.gzip`, `.tgz` | GZIP | RFC 1952 streams, including concatenated members; the Writer creates one member per selected input file. The Reader also opens `.tgz` streams. | Yes | Yes |
-| `.xz`, `.txz` | XZ | LZMA2 streams, concatenation, stream padding, and no check, CRC32, CRC64, or SHA-256 checks | Yes | Yes |
+| `.xz`, `.txz` | XZ | LZMA2, Delta and x86/PowerPC/IA-64/ARM/ARM Thumb/SPARC/ARM64/RISC-V BCJ filters, concatenation, padding, and no check, CRC32, CRC64, or SHA-256 checks | Yes | Yes |
 | `.lzma` | LZMA-alone | LZMA stream with declared unpacked size; Writer levels 1-9 | Yes | Yes |
 | varies | OS/2 PACK | IBM and Microsoft PACK version 1 | Yes | No |
 | varies | OS/2 PACK2 | FTCOMP `fT19` and `fT21` streams; see [PACK2 verification](formats/OS2_PACK2.md) | Yes | No |

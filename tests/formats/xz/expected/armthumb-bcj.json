@@ -1,0 +1,12 @@
+{
+  "container_format": "XZ",
+  "tree": [
+    {
+      "path": "armthumb-bcj",
+      "size": 992,
+      "is_container": false,
+      "format": "XZ",
+      "sha256": "95ca1597eadc19d5b38b1278bdefd7aa21ee2b2e809095d16657c4903148c5e0"
+    }
+  ]
+}

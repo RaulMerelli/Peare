@@ -3,6 +3,8 @@
 
 #include "../compression/Crc32.h"
 #include "../compression/LzmaDecoder.h"
+#include "../compression/third_party/lzma/Bra.h"
+#include "../compression/third_party/lzma/Delta.h"
 #include "../fs/QFileByteStore.h"
 
 #include <QCryptographicHash>
@@ -28,6 +30,12 @@ struct StreamIndex {
     std::size_t footerEnd = 0;
     std::uint8_t checkId = 0;
     std::vector<BlockIndexEntry> blocks;
+};
+
+struct XzFilter {
+    std::uint64_t id = 0;
+    std::uint32_t offset = 0;
+    unsigned delta = 0;
 };
 
 std::uint32_t readLe32(const std::vector<std::uint8_t>& data, std::size_t offset)
@@ -59,6 +67,48 @@ bool readVli(const std::vector<std::uint8_t>& data, std::size_t end,
         shift += 7;
     }
     return false;
+}
+
+bool parseFilter(const std::vector<std::uint8_t>& data, std::size_t end,
+                 std::size_t* cursor, XzFilter* filter)
+{
+    std::uint64_t size = 0;
+    if (!readVli(data, end, cursor, &filter->id) || !readVli(data, end, cursor, &size) ||
+        size > end - *cursor) return false;
+    if (filter->id == 3) {
+        if (size != 1) return false;
+        filter->delta = unsigned(data[(*cursor)++]) + 1;
+        return true;
+    }
+    if (filter->id < 4 || filter->id > 11 || (size != 0 && size != 4)) return false;
+    if (size == 4) {
+        filter->offset = readLe32(data, *cursor);
+        *cursor += 4;
+    }
+    const unsigned alignments[] = {1, 4, 16, 4, 2, 4, 4, 2};
+    return filter->offset % alignments[filter->id - 4] == 0;
+}
+
+void decodeFilter(const XzFilter& filter, std::vector<std::uint8_t>* data)
+{
+    if (data->empty()) return;
+    if (filter.id == 3) {
+        Byte state[DELTA_STATE_SIZE];
+        Delta_Init(state);
+        Delta_Decode(state, filter.delta, data->data(), data->size());
+        return;
+    }
+    if (filter.id == 4) {
+        UInt32 state = Z7_BRANCH_CONV_ST_X86_STATE_INIT_VAL;
+        z7_BranchConvSt_X86_Dec(data->data(), data->size(), filter.offset, &state);
+        return;
+    }
+    const z7_Func_BranchConv converters[] = {
+        z7_BranchConv_PPC_Dec, z7_BranchConv_IA64_Dec, z7_BranchConv_ARM_Dec,
+        z7_BranchConv_ARMT_Dec, z7_BranchConv_SPARC_Dec, z7_BranchConv_ARM64_Dec,
+        z7_BranchConv_RISCV_Dec
+    };
+    converters[filter.id - 5](data->data(), data->size(), filter.offset);
 }
 
 std::uint64_t crc64(const std::uint8_t* data, std::size_t size)
@@ -208,12 +258,14 @@ bool decodeStream(const std::vector<std::uint8_t>& data, std::size_t streamStart
         if ((flags & 0x80) != 0 &&
             !readVli(data, position + headerSize - 4, &cursor, &declaredUnpacked))
             return false;
-        std::uint64_t filterId = 0;
-        std::uint64_t propertiesSize = 0;
-        if (filterCount != 1 || !readVli(data, position + headerSize - 4, &cursor, &filterId) ||
-            !readVli(data, position + headerSize - 4, &cursor, &propertiesSize) ||
-            filterId != 0x21 || propertiesSize != 1 ||
-            cursor + propertiesSize > position + headerSize - 4)
+        const std::size_t headerEnd = position + headerSize - 4;
+        std::array<XzFilter, 3> filters;
+        for (unsigned i = 0; i + 1 < filterCount; ++i)
+            if (!parseFilter(data, headerEnd, &cursor, &filters[i])) return false;
+        std::uint64_t filterId = 0, propertiesSize = 0;
+        if (!readVli(data, headerEnd, &cursor, &filterId) ||
+            !readVli(data, headerEnd, &cursor, &propertiesSize) ||
+            filterId != 0x21 || propertiesSize != 1 || cursor >= headerEnd)
             return false;
         const std::uint8_t property = data[cursor++];
         while (cursor < position + headerSize - 4) {
@@ -234,6 +286,8 @@ bool decodeStream(const std::vector<std::uint8_t>& data, std::size_t streamStart
                 static_cast<std::size_t>(compressedSize), &property, 1,
                 static_cast<std::size_t>(entry.unpackedSize), &decoded))
             return false;
+        for (unsigned i = filterCount - 1; i > 0; --i)
+            decodeFilter(filters[i - 1], &decoded);
         const std::size_t compressedEnd = payload + static_cast<std::size_t>(compressedSize);
         const std::size_t blockPadding = (4 -
             ((headerSize + static_cast<std::size_t>(compressedSize)) & 3)) & 3;

@@ -11,6 +11,47 @@ import peare_opener as po
 
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_ROOT = REPO / "tests" / "formats" / "xz" / "fixtures"
+INPUT_ROOT = REPO / "tests" / "formats" / "xz" / "inputs"
+
+
+@pytest.mark.parametrize(
+    ("sample_name", "input_name"),
+    [
+        ("delta.xz", "arm.bin"),
+        ("x86-bcj.xz", "x86.bin"),
+        ("x86-wrap.xz", "x86.bin"),
+        ("x86-blocks.xz", "x86.bin"),
+        ("x86-delta.xz", "x86.bin"),
+        ("x86-delta-chain.xz", "x86.bin"),
+        ("arm-bcj.xz", "arm.bin"),
+        ("armthumb-bcj.xz", "armthumb.bin"),
+        ("arm64-bcj.xz", "arm64.bin"),
+        ("riscv-bcj.xz", "riscv.bin"),
+        ("riscv-wrap.xz", "riscv.bin"),
+        ("powerpc-bcj.xz", "powerpc.bin"),
+        ("sparc-bcj.xz", "sparc.bin"),
+    ],
+)
+def test_xz_filter_chains_match_compiler_output(peare_lib, sample_name, input_name):
+    opener = peare_lib.open_file(str(DEFAULT_ROOT / sample_name))
+    assert opener is not None
+    with opener:
+        assert opener.container_format() == "XZ"
+        assert opener.folder_count() == 1
+        assert opener.resource_count(0) == 1
+        resource = po._HANDLE()
+        assert peare_lib._lib.peare_opener_open_resource_at(
+            opener._h, 0, 0, po.C.byref(resource)
+        ) == 0
+        try:
+            blob = po._Blob()
+            assert peare_lib._lib.peare_resource_get_payload(resource, po.C.byref(blob)) == 0
+            try:
+                assert blob.to_bytes() == (INPUT_ROOT / input_name).read_bytes()
+            finally:
+                peare_lib._lib.peare_blob_free(po.C.byref(blob))
+        finally:
+            peare_lib._lib.peare_resource_destroy(resource)
 
 
 @pytest.mark.parametrize(

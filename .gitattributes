@@ -16,3 +16,5 @@ tests/formats/narc/fixtures/payloads/*.txt -text
 tests/formats/quake_pak/fixtures/payloads/*.txt -text
 tests/formats/zpaq/fixtures/input-v1/*.txt -text
 tests/formats/zpaq/fixtures/input-v2/*.txt -text
+tests/formats/xz/fixtures/*.xz binary
+tests/formats/xz/inputs/*.bin binary
