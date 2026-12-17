@@ -144,7 +144,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 ## Improve existing support
 
-- OS/2 PACK2 `fT21`; `fT19` is supported, but the reader does not accept `fT21`.
 - .NET RESX typed objects and resource references.
 - XBE resource structures. The current resource layout is too synthetic.
 - MSI stream and table character decoding.

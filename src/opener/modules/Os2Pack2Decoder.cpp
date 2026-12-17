@@ -19,7 +19,9 @@ const int kFastCount = 512;
 const int kScratchCount = 1536;
 const int kIntermediateBlockLimit = 0x3008;
 const int kHistorySize = 0xCFDC;
+const int kWindowSize = 0x10000;
 const int kHistorySeedOffset = 0xC022;
+const int kPresetLength = 4986;
 const qsizetype kMaxPack2Output = qsizetype(512) * 1024 * 1024;
 
 quint16 readLe16(const QByteArray& data, qsizetype offset, bool* ok = nullptr)
@@ -231,6 +233,7 @@ std::array<quint16, kSymbolCount> arrayFrom(const quint16* values)
 struct StaticTrees {
     HuffTree frequency;
     HuffTree secondary;
+    HuffTree digit21;
 };
 
 StaticTrees makeStaticTrees()
@@ -239,6 +242,13 @@ StaticTrees makeStaticTrees()
     result.frequency = buildTree(arrayFrom(os2pack2data::kFrequencyWeights), nullptr);
     result.secondary = buildTree(arrayFrom(os2pack2data::kSecondaryWeights),
                                  &result.frequency.fast);
+    std::array<quint16, kSymbolCount> weights = arrayFrom(os2pack2data::kSecondaryWeights);
+    weights[252] = 4;
+    weights[253] = 4;
+    weights[254] = 0;
+    weights[255] = 0;
+    weights[257] = 0x78;
+    result.digit21 = buildTree(weights, &result.frequency.fast);
     return result;
 }
 
@@ -302,6 +312,15 @@ public:
         return true;
     }
 
+    bool readBits(int count, int* value)
+    {
+        fill();
+        if (failed_ || count < 1 || count > bitCount_) return false;
+        *value = int(buffer_ >> (16 - count));
+        consume(count);
+        return true;
+    }
+
     qsizetype consumed() const
     {
         return (position_ - start_) - bitCount_ / 8;
@@ -351,14 +370,15 @@ private:
 
 std::array<quint16, kSymbolCount> scaleWeights(
     const std::array<quint16, kSymbolCount>& frequencies, quint16 factorZero,
-    quint16 factorOne)
+    quint16 factorOne, bool ft21)
 {
     std::array<quint16, kSymbolCount> result;
     quint16 maximum = 0;
     for (int i = 0; i < kSymbolCount; ++i) {
         quint16 value = 0;
         if (frequencies[size_t(i)] != 0) {
-            const quint16 factor = os2pack2data::kSymbolClass[i] ? factorOne : factorZero;
+            const bool typeOne = (ft21 && i == 320) || os2pack2data::kSymbolClass[i] != 0;
+            const quint16 factor = typeOne ? factorOne : factorZero;
             value = quint16(quint32(frequencies[size_t(i)]) * factor);
         }
         result[size_t(i)] = value;
@@ -378,8 +398,30 @@ std::array<quint16, kSymbolCount> scaleWeights(
     return result;
 }
 
+struct RecentValue {
+    int first;
+    int second;
+
+    RecentValue() : first(0), second(1) {}
+
+    int expand(int value, bool ft21)
+    {
+        int result = value;
+        if (value == 0x100) result = first;
+        else if (ft21 && value == 0x101) result = second;
+        else if (ft21) {
+            if (std::min(first, second) <= result) ++result;
+            if (std::max(first, second) <= result) ++result;
+        }
+        if (ft21 && value != 0x100) second = first;
+        first = result;
+        return result;
+    }
+};
+
 bool decodeFrame(const QByteArray& data, qsizetype start, qsizetype end,
-                 QByteArray* intermediate, qsizetype* consumed, QString* error)
+                 bool ft21, quint64 virtualPosition, QByteArray* intermediate,
+                 qsizetype* consumed, QString* error)
 {
     bool ok = false;
     const quint16 target = readLe16(data, start, &ok);
@@ -420,27 +462,27 @@ bool decodeFrame(const QByteArray& data, qsizetype start, qsizetype end,
         }
     }
 
+    const HuffTree& digitTree = ft21 ? fixed.digit21 : fixed.secondary;
     const std::array<quint16, kSymbolCount> primaryWeights =
-        scaleWeights(frequencies, factorA, factorB);
-    HuffTree primary = buildTree(primaryWeights, &fixed.secondary.fast);
+        scaleWeights(frequencies, factorA, factorB, ft21);
+    HuffTree primary = buildTree(primaryWeights, &digitTree.fast);
     HuffTree contextual;
     if (factorC == factorB && factorD == factorA) {
         contextual = primary;
     } else if (factorC == 0 && factorD == 0) {
         contextual = buildTree(primaryWeights, &primary.fast);
     } else {
-        contextual = buildTree(scaleWeights(frequencies, factorD, factorC), &primary.fast);
+        contextual = buildTree(scaleWeights(frequencies, factorD, factorC, ft21), &primary.fast);
     }
 
     intermediate->clear();
     intermediate->reserve(target);
     int state = 0;
     int context = 0;
-    quint16 previousStateOne = 0;
-    quint16 previousModeZero = 0;
-    quint16 previousModeOne = 0;
-    quint16 previousModeTwo = 0;
-    quint16 previousStateSix = 0;
+    RecentValue recent[6];
+    quint64 lengthGate = virtualPosition;
+    int lastForm = 0;
+    bool alternate = false;
     std::array<quint16, 48> wordTable;
     std::array<quint16, 48> tokenTable;
     wordTable.fill(0);
@@ -453,42 +495,78 @@ bool decodeFrame(const QByteArray& data, qsizetype start, qsizetype end,
             if (state < 3) {
                 int mode = 0;
                 int extra = 0;
-                if (state == 2 && !bits.readPrefix(&mode, &extra)) {
-                    *error = QStringLiteral("Truncated PACK2 distance prefix");
-                    return false;
+                if (state == 2) {
+                    if (!ft21) {
+                        if (!bits.readPrefix(&mode, &extra)) {
+                            *error = QStringLiteral("Truncated PACK2 distance prefix");
+                            return false;
+                        }
+                    } else {
+                        int prefix = 0;
+                        if (!bits.readBits(1, &prefix)) {
+                            *error = QStringLiteral("Truncated PACK2 distance prefix");
+                            return false;
+                        }
+                        // The first bit selects the width of the remaining field.
+                        if (alternate) {
+                            if (!bits.readBits(1, &extra)) { *error = QStringLiteral("Truncated PACK2 distance prefix"); return false; }
+                            extra |= prefix << 1;
+                            mode = lastForm;
+                        } else if (prefix == 0) {
+                            mode = 0;
+                            if (!bits.readBits(4, &extra)) { *error = QStringLiteral("Truncated PACK2 distance prefix"); return false; }
+                        } else {
+                            int second = 0;
+                            if (!bits.readBits(1, &second)) { *error = QStringLiteral("Truncated PACK2 distance prefix"); return false; }
+                            if (lengthGate < 20736) {
+                                mode = 1;
+                                if (!bits.readBits(5, &extra)) { *error = QStringLiteral("Truncated PACK2 distance prefix"); return false; }
+                                extra |= second << 5;
+                            } else if (second == 0) {
+                                mode = 1;
+                                if (!bits.readBits(6, &extra)) { *error = QStringLiteral("Truncated PACK2 distance prefix"); return false; }
+                            } else {
+                                mode = 2;
+                                if (!bits.readBits(lengthGate < 37120 ? 6 : 7, &extra)) { *error = QStringLiteral("Truncated PACK2 distance prefix"); return false; }
+                            }
+                        }
+                        if (!alternate) lastForm = mode;
+                    }
                 }
-                int symbol = bits.decode(fixed.secondary);
+                int symbol = bits.decode(digitTree);
                 if (symbol < 0) { *error = QStringLiteral("Truncated PACK2 value code"); return false; }
                 if (state == 1) {
-                    if (symbol == 0x100) symbol = previousStateOne;
-                    else previousStateOne = quint16(symbol);
+                    symbol = recent[0].expand(symbol, ft21);
                     intermediate->append(char(symbol & 0xFF));
                 } else {
                     quint16 value = 0;
-                    if (mode == 0) {
-                        if (symbol == 0x100) symbol = previousModeZero;
-                        else previousModeZero = quint16(symbol);
+                    if (ft21 && alternate) {
+                        symbol = recent[5].expand(symbol, true);
+                        value = quint16(((symbol + 0x40) << 2) + extra);
+                    } else if (mode == 0) {
+                        symbol = recent[1].expand(symbol, ft21);
                         value = quint16(((symbol + 0x10) << 4) + extra);
                     } else if (mode == 1) {
-                        if (symbol == 0x100) symbol = previousModeOne;
-                        else previousModeOne = quint16(symbol);
+                        symbol = recent[2].expand(symbol, ft21);
                         value = quint16(((symbol + 0x44) << 6) + extra);
                     } else {
-                        if (symbol == 0x100) symbol = previousModeTwo;
-                        else previousModeTwo = quint16(symbol);
-                        value = quint16(((symbol + 0xA2) << 7) + extra);
+                        symbol = recent[3].expand(symbol, ft21);
+                        const bool narrow = ft21 && lengthGate < 37120;
+                        value = quint16(((symbol + (narrow ? 0x144 : 0xA2)) << (narrow ? 6 : 7)) + extra);
                     }
                     appendLe16(intermediate, value);
                 }
                 state = 0;
             } else {
-                int symbol = bits.decode(fixed.secondary);
+                int symbol = bits.decode(digitTree);
                 if (symbol < 0) { *error = QStringLiteral("Truncated PACK2 long-token value"); return false; }
                 ++state;
                 if (state == 6) {
                     state = 0;
-                    if (symbol == 0x100) symbol = previousStateSix;
-                    else previousStateSix = quint16(symbol);
+                    symbol = recent[4].expand(symbol, ft21);
+                } else if (ft21) {
+                    symbol = symbol < 0x100 ? symbol + 2 : symbol - 0x100;
+                    if (state == 4) lengthGate += quint64(symbol + 0x43);
                 } else {
                     symbol = symbol == 0x100 ? 0 : symbol + 1;
                 }
@@ -503,15 +581,21 @@ bool decodeFrame(const QByteArray& data, qsizetype start, qsizetype end,
             *error = QStringLiteral("Invalid PACK2 main symbol");
             return false;
         }
-        context = os2pack2data::kSymbolClass[symbol];
+        context = ft21 && symbol == 320 ? 1 : os2pack2data::kSymbolClass[symbol];
 
         if (symbol <= 0xFF) {
             intermediate->append(char(symbol));
+            if (ft21) {
+                ++lengthGate;
+                if (symbol == 0x9E) intermediate->append(char(0xFF));
+            }
         } else if (symbol < 0x181) {
             const int tag = symbol - 0x100;
             intermediate->append(char(0x9E));
             intermediate->append(char(tag));
-            state = os2pack2data::kTokenExtraMode[tag];
+            state = ft21 && tag == 0x40 ? 2 : os2pack2data::kTokenExtraMode[tag];
+            if (state != 0) alternate = ft21 && tag == 0x40;
+            if (ft21 && state > 0 && state <= 2) lengthGate += quint64((tag & 0x3F) + 3);
             if (state != 0) {
                 const int oldPointer = tokenPointer;
                 --tokenPointer;
@@ -531,6 +615,7 @@ bool decodeFrame(const QByteArray& data, qsizetype start, qsizetype end,
             const quint16 value = quint16(uchar(intermediate->at(source))) |
                                   (quint16(uchar(intermediate->at(source + 1))) << 8);
             appendLe16(intermediate, value);
+            if (ft21) lengthGate += (value & 0xFF) == 0x9E ? 1 : 2;
             const int oldPointer = wordPointer;
             --wordPointer;
             if (oldPointer == 0) {
@@ -542,23 +627,31 @@ bool decodeFrame(const QByteArray& data, qsizetype start, qsizetype end,
             const int index = symbol - 0x191;
             const quint16 value = wordTable[size_t(wordPointer + index)];
             appendLe16(intermediate, value);
+            if (ft21) lengthGate += (value & 0xFF) == 0x9E ? 1 : 2;
             for (int i = index - 1; i >= 0; --i)
                 wordTable[size_t(wordPointer + i + 1)] = wordTable[size_t(wordPointer + i)];
             wordTable[size_t(wordPointer)] = value;
         } else {
             const int index = symbol - 0x1A1;
             const int oldPosition = tokenTable[size_t(tokenPointer + index)];
-            if (oldPosition < 0 || oldPosition >= intermediate->size()) {
+            if (oldPosition < 1 || oldPosition >= intermediate->size() ||
+                uchar(intermediate->at(oldPosition - 1)) != 0x9E) {
                 *error = QStringLiteral("Invalid PACK2 recent-token reference");
                 return false;
             }
             const uchar tag = uchar(intermediate->at(oldPosition));
+            if (tag > 0x80) { *error = QStringLiteral("Invalid PACK2 recent-token tag"); return false; }
             int tokenBytes = 2;
             if (tag == 0x80) tokenBytes = 4;
             else if (tag & 0x40) tokenBytes = 3;
             if (oldPosition + tokenBytes > intermediate->size()) {
                 *error = QStringLiteral("Truncated PACK2 recent-token reference");
                 return false;
+            }
+            if (ft21) {
+                lengthGate += os2pack2data::kTokenExtraMode[tag] < 3
+                    ? quint64((tag & 0x3F) + 3)
+                    : quint64(uchar(intermediate->at(oldPosition + 1)) + 0x43);
             }
             QByteArray previous = intermediate->mid(oldPosition, tokenBytes);
             intermediate->append(char(0x9E));
@@ -569,13 +662,13 @@ bool decodeFrame(const QByteArray& data, qsizetype start, qsizetype end,
             tokenTable[size_t(tokenPointer)] = newPosition;
         }
 
-        if (intermediate->size() > 0xFFFF) {
+        if (intermediate->size() > (ft21 ? int(target) + 8 : 0xFFFF)) {
             *error = QStringLiteral("PACK2 intermediate stream overflow");
             return false;
         }
     }
 
-    if (intermediate->size() != target) {
+    if (!ft21 && intermediate->size() != target) {
         *error = QStringLiteral("PACK2 intermediate-size mismatch");
         return false;
     }
@@ -599,7 +692,7 @@ QByteArray initialHistory()
 }
 
 bool expandLzBlock(const QByteArray& source, const QByteArray& history,
-                   QByteArray* output, QString* error)
+                   bool ft21, QByteArray* output, QString* error)
 {
     QByteArray window = history;
     const int base = window.size();
@@ -618,7 +711,7 @@ bool expandLzBlock(const QByteArray& source, const QByteArray& history,
             *error = QStringLiteral("Truncated PACK2 LZ escape"); return false;
         }
         const uchar tag = uchar(source.at(position + 1));
-        if (tag == 0x40) {
+        if (tag == (ft21 ? 0xFF : 0x40)) {
             window.append(char(0x9E));
             position += 2;
             continue;
@@ -663,6 +756,52 @@ bool expandLzBlock(const QByteArray& source, const QByteArray& history,
     return true;
 }
 
+bool expandFt21Runs(const QByteArray& source, quint32 limit, QByteArray* output, QString* error)
+{
+    if (source.isEmpty()) { *error = QStringLiteral("Empty fT21 block"); return false; }
+    const uchar marker = uchar(source.at(0));
+    if (marker == 0xFF) {
+        if (quint32(source.size() - 1) > limit) {
+            *error = QStringLiteral("fT21 output exceeds declared size"); return false;
+        }
+        output->append(source.constData() + 1, source.size() - 1);
+        return true;
+    }
+    bool ok = false;
+    const int controlCount = readLe16(source, 1, &ok);
+    const int controlStart = source.size() - controlCount;
+    if (!ok || controlStart < 3) { *error = QStringLiteral("Invalid fT21 control region"); return false; }
+
+    std::array<quint16, kRecordCount> counts{};
+    std::array<quint16, kScratchCount> order{};
+    std::array<quint16, 256> ranks{};
+    for (int i = 0; i < 256; ++i) order[size_t(i)] = quint16(i * 4);
+    for (int i = 0; i < controlStart; ++i) ++counts[uchar(source.at(i))];
+    sortIdsExact(&order, counts, 0, 255);
+    for (int i = 0; i < 256; ++i) ranks[size_t(order[size_t(i)] / 4)] = quint16(255 - i);
+
+    int control = controlStart;
+    for (int pos = 3; pos < controlStart; ++pos) {
+        const uchar value = uchar(source.at(pos));
+        int repetitions = 1;
+        char byte = char(value);
+        if (value == marker) {
+            if (control >= source.size()) { *error = QStringLiteral("Truncated fT21 controls"); return false; }
+            const int rank = ranks[uchar(source.at(control++))];
+            if (rank != 255) {
+                if (++pos >= controlStart) { *error = QStringLiteral("Truncated fT21 run"); return false; }
+                byte = source.at(pos);
+                repetitions = rank + 4;
+            }
+        }
+        if (quint32(output->size()) > limit || quint32(repetitions) > limit - quint32(output->size())) {
+            *error = QStringLiteral("fT21 output exceeds declared size"); return false;
+        }
+        output->append(repetitions, byte);
+    }
+    return true;
+}
+
 } // namespace
 
 bool decompressOs2Pack2(const QByteArray& data, qsizetype start, qsizetype end,
@@ -678,26 +817,32 @@ bool decompressOs2Pack2(const QByteArray& data, qsizetype start, qsizetype end,
         *error = QStringLiteral("Truncated PACK2 compression header");
         return false;
     }
-    if (data.mid(start + 4, 4) != QByteArrayLiteral("fT19")) {
+    if (data.mid(start + 4, 4) != QByteArrayLiteral("fT19") &&
+        data.mid(start + 4, 4) != QByteArrayLiteral("fT21")) {
         *error = QStringLiteral("Unsupported PACK2 compression method");
         return false;
     }
 
     qsizetype position = start + 8;
     QByteArray history = initialHistory();
+    // The fT21 distance widths include the preset dictionary in their position.
+    quint64 virtualPosition = kPresetLength;
+    bool ft21 = data.mid(start + 4, 4) == QByteArrayLiteral("fT21");
     int frameCount = 0;
     while (quint32(decoded->size()) < expectedSize) {
         if (frameCount != 0) {
-            if (position + 4 > end || data.mid(position, 4) != QByteArrayLiteral("fT19")) {
+            const QByteArray marker = data.mid(position, 4);
+            if (position + 4 > end || (marker != QByteArrayLiteral("fT19") && marker != QByteArrayLiteral("fT21"))) {
                 *error = QStringLiteral("Missing PACK2 frame marker");
                 return false;
             }
+            ft21 = marker == QByteArrayLiteral("fT21");
             position += 4;
         }
 
         QByteArray intermediate;
         qsizetype frameConsumed = 0;
-        if (!decodeFrame(data, position, end, &intermediate, &frameConsumed, error)) return false;
+        if (!decodeFrame(data, position, end, ft21, virtualPosition, &intermediate, &frameConsumed, error)) return false;
         position += frameConsumed;
         ++frameCount;
         if (frameCount > 65536) {
@@ -705,6 +850,7 @@ bool decompressOs2Pack2(const QByteArray& data, qsizetype start, qsizetype end,
             return false;
         }
 
+        QByteArray frameOutput;
         int blockPosition = 0;
         while (blockPosition < intermediate.size()) {
             if (blockPosition + 2 > intermediate.size()) {
@@ -722,16 +868,28 @@ bool decompressOs2Pack2(const QByteArray& data, qsizetype start, qsizetype end,
             QByteArray expanded;
             if (uchar(block.at(0)) == 0) {
                 expanded = block.mid(1);
-            } else if (!expandLzBlock(block.mid(1), history, &expanded, error)) {
+            } else if (!expandLzBlock(block.mid(1), history, ft21, &expanded, error)) {
                 return false;
             }
-            if (decoded->size() > int(expectedSize) - expanded.size()) {
-                *error = QStringLiteral("PACK2 decoded-size overflow"); return false;
+            if (quint64(frameOutput.size()) + quint64(expanded.size()) > quint64(kMaxPack2Output)) {
+                *error = QStringLiteral("PACK2 raw block exceeds safety limit"); return false;
             }
-            decoded->append(expanded);
+            frameOutput.append(expanded);
             QByteArray combined = history;
             combined.append(expanded);
-            history = combined.right(kHistorySize);
+            history = combined.right(kWindowSize);
+        }
+        virtualPosition += quint64(frameOutput.size());
+        const quint32 remaining = expectedSize - quint32(decoded->size());
+        if (ft21) {
+            QByteArray finalFrame;
+            if (!expandFt21Runs(frameOutput, remaining, &finalFrame, error)) return false;
+            decoded->append(finalFrame);
+        } else {
+            if (quint32(frameOutput.size()) > remaining) {
+                *error = QStringLiteral("PACK2 decoded-size overflow"); return false;
+            }
+            decoded->append(frameOutput);
         }
     }
 

@@ -153,7 +153,7 @@ package-specific limits on ZIP-based files.
 | `.xz`, `.txz` | XZ | LZMA2 streams, concatenation, stream padding, and no check, CRC32, CRC64, or SHA-256 checks | Yes | Yes |
 | `.lzma` | LZMA-alone | LZMA stream with declared unpacked size; Writer levels 1-9 | Yes | Yes |
 | varies | OS/2 PACK | IBM and Microsoft PACK version 1 | Yes | No |
-| varies | OS/2 PACK2 | FTCOMP `fT19` archives only; `fT21` is not supported | Yes | No |
+| varies | OS/2 PACK2 | FTCOMP `fT19` and `fT21` streams; see [PACK2 verification](formats/OS2_PACK2.md) | Yes | No |
 | `.bz2`, `.bzip2`, `.tbz`, `.tbz2` | Block-sorted compression stream | Levels 1-9; multi-block and concatenated streams; the Writer creates one member per selected input file | Yes | Yes |
 | `.z` | Unix compress | LZW block and non-block modes, code widths 9-16 bits; one input file per stream | Yes | Yes |
 | `.lz`, `.tlz` | Lzip | Version 1 members, including concatenated members; Writer levels 0-9 | Yes | Yes |
