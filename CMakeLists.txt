@@ -626,6 +626,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/TibModule.h
     src/opener/modules/TibModule.cpp
     src/opener/modules/FatModule.h
+    src/opener/modules/LittleFsModule.h
+    src/opener/modules/LittleFsModule.cpp
+    src/opener/fs/LittleFsReader.h
+    src/opener/fs/LittleFsReader.cpp
     src/opener/modules/FatModule.cpp
     src/opener/modules/UdfModule.h
     src/opener/modules/UdfModule.cpp

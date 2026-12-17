@@ -1,0 +1,40 @@
+{
+  "container_format": "LITTLEFS",
+  "tree": [
+    {
+      "path": "new",
+      "size": 0,
+      "is_container": true,
+      "format": "LITTLEFS",
+      "sha256": ""
+    },
+    {
+      "path": "new/empty.txt",
+      "size": 0,
+      "is_container": false,
+      "format": "LITTLEFS",
+      "sha256": ""
+    },
+    {
+      "path": "new/moved.txt",
+      "size": 11450,
+      "is_container": false,
+      "format": "LITTLEFS",
+      "sha256": "b2c56e91f59828dd052773f3c08027d9b0ba91126eb14eac80e49dccbd78a41d"
+    },
+    {
+      "path": "old",
+      "size": 0,
+      "is_container": true,
+      "format": "LITTLEFS",
+      "sha256": ""
+    },
+    {
+      "path": "old/short.txt",
+      "size": 11,
+      "is_container": false,
+      "format": "LITTLEFS",
+      "sha256": "bf419a3002406d6577ebb2111ce580a7a3bfd83ef9734a28740075bf7d08c0f9"
+    }
+  ]
+}

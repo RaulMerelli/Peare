@@ -93,6 +93,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_TIB: return QStringLiteral("TIB");
     case PEARE_CONTAINER_UNREAL_PAK: return QStringLiteral("Unreal PAK");
     case PEARE_CONTAINER_FAT: return QStringLiteral("FAT");
+    case PEARE_CONTAINER_LITTLEFS: return QStringLiteral("LittleFS");
     case PEARE_CONTAINER_UDF: return QStringLiteral("UDF");
     case PEARE_CONTAINER_UFS: return QStringLiteral("UFS");
     case PEARE_CONTAINER_EXFAT: return QStringLiteral("exFAT");

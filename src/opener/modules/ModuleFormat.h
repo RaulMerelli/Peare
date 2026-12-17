@@ -148,7 +148,8 @@ enum class ModuleFormat {
     UEFI_FIRMWARE_VOLUME,
     SIMS3PACK,
     SYMBIAN_SIS,
-    VEEAM_VBK
+    VEEAM_VBK,
+    LITTLEFS
 };
 
 struct ModuleFormatInfo {

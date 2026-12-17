@@ -31,7 +31,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 #### Flash, embedded, and non-volatile-memory filesystems
 
-- 3FS; F2FS; JFFS/JFFS2; UBIFS with its UBI layer; EROFS; YAFFS; LogFS; SPIFFS; LittleFS; CHFS; JesFS; NOVA; WAFL; and Microsoft flash FFS1/FFS2 (distinct from the unrelated Amiga and BSD FFS names).
+- 3FS; F2FS; JFFS/JFFS2; UBIFS with its UBI layer; EROFS; YAFFS; LogFS; SPIFFS; CHFS; JesFS; NOVA; WAFL; and Microsoft flash FFS1/FFS2 (distinct from the unrelated Amiga and BSD FFS names).
 - Embedded and commercial families: Reliance, Reliance Nitro, Reliance Velocity/Edge/Assure, Segger emFile, TrueFFS, ExtremeFFS, LSFS, TFAT, Palm NVFS, and XCFiles/exFAT implementations.
 - Cisco ASDM `.img`; Apple floppy DC42 and DART; Amiga DMS images. For raw-flash formats, preserve the distinction between a filesystem image, NAND/NOR geometry, and any UBI/translation layer.
 

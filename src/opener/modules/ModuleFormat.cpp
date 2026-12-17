@@ -30,6 +30,7 @@
 #include "Sims3PackModule.h"
 #include "SymbianSisModule.h"
 #include "VbkModule.h"
+#include "LittleFsModule.h"
 #include "Ascii85Module.h"
 #include "AsciiHexModule.h"
 #include "Base64Module.h"
@@ -931,6 +932,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    if (LittleFsModule::hasHeader(file.peek(307)) || LittleFsModule::hasFileHeader(file))
+        return {ModuleFormat::LITTLEFS, 0, QStringLiteral("LittleFS volume"), {}};
     if (UefiFirmwareVolumeModule::hasHeader(file.peek(4096)))
         return {ModuleFormat::UEFI_FIRMWARE_VOLUME, 0, QStringLiteral("UEFI firmware volume"), {}};
     if (SymbianSisModule::hasHeader(file.peek(16)))
@@ -1963,6 +1966,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (LittleFsModule::hasHeader(data))
+        return {ModuleFormat::LITTLEFS, 0, QStringLiteral("LittleFS volume"), {}};
     if (SymbianSisModule::hasHeader(data))
         return {ModuleFormat::SYMBIAN_SIS, 0, QStringLiteral("Symbian installation package"), {}};
     if (VbkModule::hasHeader(data))
@@ -2417,6 +2422,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (LittleFsModule::hasHeader(data))
+        return {ModuleFormat::LITTLEFS, 0, QStringLiteral("LittleFS volume"), {}};
     if (SymbianSisModule::hasHeader(data))
         return {ModuleFormat::SYMBIAN_SIS, 0, QStringLiteral("Symbian installation package"), {}};
     if (Sims3PackModule::hasHeader(data))
@@ -2735,6 +2742,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::SIMS3PACK: return QStringLiteral("The Sims 3 package");
     case ModuleFormat::SYMBIAN_SIS: return QStringLiteral("Symbian SIS/SISX");
     case ModuleFormat::VEEAM_VBK: return QStringLiteral("Veeam VBK");
+    case ModuleFormat::LITTLEFS: return QStringLiteral("LittleFS");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");

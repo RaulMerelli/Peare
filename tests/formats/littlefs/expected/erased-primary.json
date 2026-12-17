@@ -1,0 +1,12 @@
+{
+  "container_format": "LITTLEFS",
+  "tree": [
+    {
+      "path": "a.txt",
+      "size": 11,
+      "is_container": false,
+      "format": "LITTLEFS",
+      "sha256": "4f266801b5cab2743f1ca629425290708906bdc8ef34e3e7ef29cdf17ac8ae66"
+    }
+  ]
+}

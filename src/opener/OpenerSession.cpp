@@ -2,6 +2,7 @@
 #include "modules/Compat.h"
 
 #include "modules/ModuleFactory.h"
+#include "modules/LittleFsModule.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
 #include "modules/BrotliModule.h"
@@ -114,6 +115,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::DAA:
     case ModuleFormat::WIM:
     case ModuleFormat::FAT:
+    case ModuleFormat::LITTLEFS:
     case ModuleFormat::UDF:
     case ModuleFormat::EXFAT:
     case ModuleFormat::VMDK:
@@ -411,6 +413,9 @@ static void probeResource(ResourceEntry& entry)
         if (readFailed) return;
         ModuleFormat nestedFormat = prefix.isEmpty() ? ModuleFormat::Unknown
             : ModuleFormatDetector::detectNestedBuffer(prefix).format;
+        if (nestedFormat == ModuleFormat::Unknown && entry.content && entry.content->cheapRandomAccess() &&
+            LittleFsModule::hasAlternateHeader(entry.content))
+            nestedFormat = ModuleFormat::LITTLEFS;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && UnrealPakModule::hasFooter(*entry.content))
             nestedFormat = ModuleFormat::UNREAL_PAK;
@@ -695,6 +700,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("TIBX_VOLUME") ||
             entry.type == QStringLiteral("TIBX_FILE") ||
             entry.type == QStringLiteral("FAT_FILE") ||
+            entry.type == QStringLiteral("LITTLEFS_FILE") ||
             entry.type == QStringLiteral("UDF_FILE") ||
             entry.type == QStringLiteral("UFS_FILE") ||
             entry.type == QStringLiteral("EXFAT_FILE") ||

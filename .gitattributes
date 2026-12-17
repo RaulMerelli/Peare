@@ -18,3 +18,5 @@ tests/formats/zpaq/fixtures/input-v1/*.txt -text
 tests/formats/zpaq/fixtures/input-v2/*.txt -text
 tests/formats/xz/fixtures/*.xz binary
 tests/formats/xz/inputs/*.bin binary
+tests/formats/littlefs/fixtures/*.lfs binary
+tests/formats/littlefs/containers/*.tar binary
