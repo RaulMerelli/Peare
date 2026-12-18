@@ -95,6 +95,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_FAT: return QStringLiteral("FAT");
     case PEARE_CONTAINER_LITTLEFS: return QStringLiteral("LittleFS");
     case PEARE_CONTAINER_SPIFFS: return QStringLiteral("SPIFFS");
+    case PEARE_CONTAINER_JFFS2: return QStringLiteral("JFFS2");
     case PEARE_CONTAINER_UDF: return QStringLiteral("UDF");
     case PEARE_CONTAINER_UFS: return QStringLiteral("UFS");
     case PEARE_CONTAINER_EXFAT: return QStringLiteral("exFAT");

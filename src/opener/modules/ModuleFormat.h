@@ -150,7 +150,8 @@ enum class ModuleFormat {
     SYMBIAN_SIS,
     VEEAM_VBK,
     LITTLEFS,
-    SPIFFS
+    SPIFFS,
+    JFFS2
 };
 
 struct ModuleFormatInfo {

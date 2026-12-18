@@ -4,6 +4,7 @@
 #include "modules/ModuleFactory.h"
 #include "modules/LittleFsModule.h"
 #include "modules/SpiffsModule.h"
+#include "modules/Jffs2Module.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
 #include "modules/BrotliModule.h"
@@ -118,6 +119,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::FAT:
     case ModuleFormat::LITTLEFS:
     case ModuleFormat::SPIFFS:
+    case ModuleFormat::JFFS2:
     case ModuleFormat::UDF:
     case ModuleFormat::EXFAT:
     case ModuleFormat::VMDK:
@@ -418,6 +420,9 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.content && entry.content->cheapRandomAccess() &&
             LittleFsModule::hasAlternateHeader(entry.content))
             nestedFormat = ModuleFormat::LITTLEFS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && Jffs2Module::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::JFFS2;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile) {
             fs::ByteStorePtr image = entry.content;
             if (!image && !entry.data.isEmpty() && entry.data.size() % 64 == 0) {
@@ -714,6 +719,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("TIBX_FILE") ||
             entry.type == QStringLiteral("FAT_FILE") ||
             entry.type == QStringLiteral("LITTLEFS_FILE") || entry.type == QStringLiteral("SPIFFS_FILE") ||
+            entry.type == QStringLiteral("JFFS2_FILE") ||
             entry.type == QStringLiteral("UDF_FILE") ||
             entry.type == QStringLiteral("UFS_FILE") ||
             entry.type == QStringLiteral("EXFAT_FILE") ||

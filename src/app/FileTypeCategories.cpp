@@ -12,7 +12,7 @@ const std::array<FileTypeCategory, 10> fileTypeCategories = {{
      "vmdk;vhd;vhdx;vdi;qcow;qcow2;hdd;img;ima;vfd;dsk;imz;raw;dd;"},
     {"filesystem", "File systems", "disk.ico",
      "fat;fat12;fat16;fat32;exfat;ntfs;ext;ext2;ext3;ext4;xfs;jfs;hpfs;btrfs;squashfs;"
-     "cramfs;lfs;littlefs;spiffs;hfs;hfsx;udf;swap;lvm;"},
+      "cramfs;lfs;littlefs;spiffs;jffs2;jffs;hfs;hfsx;udf;swap;lvm;"},
     {"optical", "CD and DVD images", "optical.ico", "iso;bin;cue;mdf;mds;dmg;udf;"},
     {"font", "Fonts", "font.ico",
      "fnt;fon;font;ttf;ttc;otf;dfont;woff;woff2;eot;bdf;pcf;snf;dwf;afm;pfm;pfa;pfb;"

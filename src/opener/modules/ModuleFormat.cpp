@@ -32,6 +32,7 @@
 #include "VbkModule.h"
 #include "LittleFsModule.h"
 #include "SpiffsModule.h"
+#include "Jffs2Module.h"
 #include "Ascii85Module.h"
 #include "AsciiHexModule.h"
 #include "Base64Module.h"
@@ -933,6 +934,13 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    const QByteArray flashPrefix = file.peek(12);
+    if (Jffs2Module::hasPrefix(flashPrefix) ||
+        (flashPrefix.size() == 12 && quint8(flashPrefix[0]) == 0xff &&
+         quint8(flashPrefix[1]) == 0xff && quint8(flashPrefix[2]) == 0xff &&
+         quint8(flashPrefix[3]) == 0xff &&
+         Jffs2Module::hasHeader(std::make_shared<fs::QFileByteStore>(filePath))))
+        return {ModuleFormat::JFFS2, 0, QStringLiteral("JFFS2 volume"), {}};
     if (LittleFsModule::hasHeader(file.peek(307)) || LittleFsModule::hasFileHeader(file))
         return {ModuleFormat::LITTLEFS, 0, QStringLiteral("LittleFS volume"), {}};
     if (SpiffsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -1969,6 +1977,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (Jffs2Module::hasPrefix(data))
+        return {ModuleFormat::JFFS2, 0, QStringLiteral("JFFS2 volume"), {}};
     if (LittleFsModule::hasHeader(data))
         return {ModuleFormat::LITTLEFS, 0, QStringLiteral("LittleFS volume"), {}};
     if (SymbianSisModule::hasHeader(data))
@@ -2425,6 +2435,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (Jffs2Module::hasPrefix(data))
+        return {ModuleFormat::JFFS2, 0, QStringLiteral("JFFS2 volume"), {}};
     if (LittleFsModule::hasHeader(data))
         return {ModuleFormat::LITTLEFS, 0, QStringLiteral("LittleFS volume"), {}};
     if (SymbianSisModule::hasHeader(data))
@@ -2747,6 +2759,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::VEEAM_VBK: return QStringLiteral("Veeam VBK");
     case ModuleFormat::LITTLEFS: return QStringLiteral("LittleFS");
     case ModuleFormat::SPIFFS: return QStringLiteral("SPIFFS");
+    case ModuleFormat::JFFS2: return QStringLiteral("JFFS2");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");

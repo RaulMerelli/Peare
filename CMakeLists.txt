@@ -634,6 +634,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/SpiffsModule.cpp
     src/opener/fs/SpiffsReader.h
     src/opener/fs/SpiffsReader.cpp
+    src/opener/modules/Jffs2Module.h
+    src/opener/modules/Jffs2Module.cpp
+    src/opener/fs/Jffs2Reader.h
+    src/opener/fs/Jffs2Reader.cpp
     src/opener/modules/FatModule.cpp
     src/opener/modules/UdfModule.h
     src/opener/modules/UdfModule.cpp

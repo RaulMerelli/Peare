@@ -234,6 +234,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::FAT: return PEARE_CONTAINER_FAT;
     case peare::ModuleFormat::LITTLEFS: return PEARE_CONTAINER_LITTLEFS;
     case peare::ModuleFormat::SPIFFS: return PEARE_CONTAINER_SPIFFS;
+    case peare::ModuleFormat::JFFS2: return PEARE_CONTAINER_JFFS2;
     case peare::ModuleFormat::UDF: return PEARE_CONTAINER_UDF;
     case peare::ModuleFormat::UFS: return PEARE_CONTAINER_UFS;
     case peare::ModuleFormat::EXFAT: return PEARE_CONTAINER_EXFAT;
