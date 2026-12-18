@@ -3,6 +3,7 @@
 
 #include "modules/ModuleFactory.h"
 #include "modules/LittleFsModule.h"
+#include "modules/SpiffsModule.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
 #include "modules/BrotliModule.h"
@@ -116,6 +117,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::WIM:
     case ModuleFormat::FAT:
     case ModuleFormat::LITTLEFS:
+    case ModuleFormat::SPIFFS:
     case ModuleFormat::UDF:
     case ModuleFormat::EXFAT:
     case ModuleFormat::VMDK:
@@ -416,6 +418,17 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.content && entry.content->cheapRandomAccess() &&
             LittleFsModule::hasAlternateHeader(entry.content))
             nestedFormat = ModuleFormat::LITTLEFS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile) {
+            fs::ByteStorePtr image = entry.content;
+            if (!image && !entry.data.isEmpty() && entry.data.size() % 64 == 0) {
+                const auto owner = std::make_shared<QByteArray>(entry.data);
+                image = std::make_shared<fs::ExternalStore>(
+                    reinterpret_cast<const std::uint8_t*>(owner->constData()), owner->size(),
+                    std::static_pointer_cast<void>(owner));
+            }
+            if (image && image->cheapRandomAccess() && SpiffsModule::hasHeader(image))
+                nestedFormat = ModuleFormat::SPIFFS;
+        }
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && UnrealPakModule::hasFooter(*entry.content))
             nestedFormat = ModuleFormat::UNREAL_PAK;
@@ -700,7 +713,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("TIBX_VOLUME") ||
             entry.type == QStringLiteral("TIBX_FILE") ||
             entry.type == QStringLiteral("FAT_FILE") ||
-            entry.type == QStringLiteral("LITTLEFS_FILE") ||
+            entry.type == QStringLiteral("LITTLEFS_FILE") || entry.type == QStringLiteral("SPIFFS_FILE") ||
             entry.type == QStringLiteral("UDF_FILE") ||
             entry.type == QStringLiteral("UFS_FILE") ||
             entry.type == QStringLiteral("EXFAT_FILE") ||

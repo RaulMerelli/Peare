@@ -31,6 +31,7 @@
 #include "SymbianSisModule.h"
 #include "VbkModule.h"
 #include "LittleFsModule.h"
+#include "SpiffsModule.h"
 #include "Ascii85Module.h"
 #include "AsciiHexModule.h"
 #include "Base64Module.h"
@@ -934,6 +935,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     }
     if (LittleFsModule::hasHeader(file.peek(307)) || LittleFsModule::hasFileHeader(file))
         return {ModuleFormat::LITTLEFS, 0, QStringLiteral("LittleFS volume"), {}};
+    if (SpiffsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::SPIFFS, 0, QStringLiteral("SPIFFS volume"), {}};
     if (UefiFirmwareVolumeModule::hasHeader(file.peek(4096)))
         return {ModuleFormat::UEFI_FIRMWARE_VOLUME, 0, QStringLiteral("UEFI firmware volume"), {}};
     if (SymbianSisModule::hasHeader(file.peek(16)))
@@ -2743,6 +2746,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::SYMBIAN_SIS: return QStringLiteral("Symbian SIS/SISX");
     case ModuleFormat::VEEAM_VBK: return QStringLiteral("Veeam VBK");
     case ModuleFormat::LITTLEFS: return QStringLiteral("LittleFS");
+    case ModuleFormat::SPIFFS: return QStringLiteral("SPIFFS");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
     case ModuleFormat::RAR5: return QStringLiteral("RAR5");

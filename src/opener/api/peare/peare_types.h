@@ -223,7 +223,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_SIM3PACK,
     PEARE_CONTAINER_SYMBIAN_SIS,
     PEARE_CONTAINER_VEEAM_VBK,
-    PEARE_CONTAINER_LITTLEFS
+    PEARE_CONTAINER_LITTLEFS,
+    PEARE_CONTAINER_SPIFFS
 } peare_container_format;
 
 typedef enum peare_platform {

@@ -110,6 +110,7 @@
 #include "TibModule.h"
 #include "FatModule.h"
 #include "LittleFsModule.h"
+#include "SpiffsModule.h"
 #include "UdfModule.h"
 #include "UfsModule.h"
 #include "ExFatModule.h"
@@ -196,7 +197,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK || format == ModuleFormat::LITTLEFS ||
+    return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK || format == ModuleFormat::LITTLEFS || format == ModuleFormat::SPIFFS ||
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
         format == ModuleFormat::RAR5 ||
         format == ModuleFormat::CAB || format == ModuleFormat::LHA ||
@@ -469,6 +470,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::TIBX) return TibxModule::open(filePath, password, tibxPrivateKey, tibxKeyPassphrase);
     if (info.format == ModuleFormat::TIB) return TibModule::open(filePath, password);
     if (info.format == ModuleFormat::LITTLEFS) return LittleFsModule::open(filePath);
+    if (info.format == ModuleFormat::SPIFFS) return SpiffsModule::open(filePath);
     if (info.format == ModuleFormat::FAT) return FatModule::open(filePath);
     if (info.format == ModuleFormat::UDF) return UdfModule::open(filePath);
     if (info.format == ModuleFormat::UFS) return UfsModule::open(filePath);
@@ -513,6 +515,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
     const ModuleFormatInfo detected = ModuleFormatDetector::detectFile(physicalPath);
     if (detected.format == ModuleFormat::LITTLEFS)
         return LittleFsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::SPIFFS)
+        return SpiffsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::PE) {
         ModulePtr sfx = SevenZipModule::openSfx(
             std::make_shared<fs::QFileByteStore>(physicalPath), logicalName, password);
@@ -914,6 +918,9 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         LittleFsModule::hasAlternateHeader(disc))
         detected.format = ModuleFormat::LITTLEFS;
+    if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
+        SpiffsModule::hasHeader(disc))
+        detected.format = ModuleFormat::SPIFFS;
     if (detected.format == ModuleFormat::Unknown && header.size() >= 512 &&
         quint8(header[510]) == 0x55 && quint8(header[511]) == 0xAA &&
         fs::hasMbrOrGptPartitionTable(disc))
@@ -1140,6 +1147,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::TIBX) return TibxModule::open(disc, sourceName, subPath, password, tibxPrivateKey, tibxKeyPassphrase);
     if (detected.format == ModuleFormat::TIB) return TibModule::open(disc, sourceName, subPath, password);
     if (detected.format == ModuleFormat::LITTLEFS) return LittleFsModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::SPIFFS) return SpiffsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::FAT) return FatModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::UDF) return UdfModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::UFS) return UfsModule::open(disc, sourceName, subPath);
@@ -1331,6 +1339,7 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
     if (LittleFsModule::hasHeader(data.left(307)) || LittleFsModule::hasAlternateHeader(pakProbe))
         return LittleFsModule::open(pakProbe, logicalName);
+    if (SpiffsModule::hasHeader(pakProbe)) return SpiffsModule::open(pakProbe, logicalName);
     if (UnrealPakModule::hasFooter(*pakProbe))
         return UnrealPakModule::open(pakProbe, logicalName, password);
 

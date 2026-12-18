@@ -41,6 +41,7 @@ package-specific limits on ZIP-based files.
 | SquashFS file system | SquashFS version 4 | Yes | No |
 | CramFS file system | Little-endian and big-endian images, 512-byte boot padding, and validated 64-byte U-Boot prefixes | Yes | No |
 | LittleFS file system | On-disk 1.1, 2.0 and 2.1, standalone block images; see [LittleFS](formats/LITTLEFS.md) | Yes | No |
+| SPIFFS file system | Standalone flash images with 16-bit object and page indices; see [SPIFFS](formats/SPIFFS.md) | Yes | No |
 | HFS+ / HFSX file system | HFS+ and HFSX | Yes | No |
 | UDF file system | UDF Type 1 partitions | Yes | No |
 | UFS1 file system | Traditional UFS1 layout, including Solaris/SPARC big-endian volumes | Yes | No |

@@ -20,3 +20,5 @@ tests/formats/xz/fixtures/*.xz binary
 tests/formats/xz/inputs/*.bin binary
 tests/formats/littlefs/fixtures/*.lfs binary
 tests/formats/littlefs/containers/*.tar binary
+tests/formats/spiffs/fixtures/*.bin binary
+tests/formats/spiffs/containers/*.tar binary

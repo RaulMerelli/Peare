@@ -149,7 +149,8 @@ enum class ModuleFormat {
     SIMS3PACK,
     SYMBIAN_SIS,
     VEEAM_VBK,
-    LITTLEFS
+    LITTLEFS,
+    SPIFFS
 };
 
 struct ModuleFormatInfo {
