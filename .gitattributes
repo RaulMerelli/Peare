@@ -24,3 +24,5 @@ tests/formats/spiffs/fixtures/*.bin binary
 tests/formats/spiffs/containers/*.tar binary
 tests/formats/jffs2/fixtures/*.bin binary
 tests/formats/jffs2/containers/*.tar binary
+tests/formats/jffs/fixtures/*.bin binary
+tests/formats/jffs/containers/*.tar binary

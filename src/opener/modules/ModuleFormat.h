@@ -151,7 +151,8 @@ enum class ModuleFormat {
     VEEAM_VBK,
     LITTLEFS,
     SPIFFS,
-    JFFS2
+    JFFS2,
+    JFFS
 };
 
 struct ModuleFormatInfo {

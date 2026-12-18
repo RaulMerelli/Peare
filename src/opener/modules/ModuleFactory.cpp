@@ -112,6 +112,7 @@
 #include "LittleFsModule.h"
 #include "SpiffsModule.h"
 #include "Jffs2Module.h"
+#include "JffsModule.h"
 #include "UdfModule.h"
 #include "UfsModule.h"
 #include "ExFatModule.h"
@@ -198,7 +199,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK || format == ModuleFormat::LITTLEFS || format == ModuleFormat::SPIFFS || format == ModuleFormat::JFFS2 ||
+    return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK || format == ModuleFormat::LITTLEFS || format == ModuleFormat::SPIFFS || format == ModuleFormat::JFFS2 || format == ModuleFormat::JFFS ||
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
         format == ModuleFormat::RAR5 ||
         format == ModuleFormat::CAB || format == ModuleFormat::LHA ||
@@ -473,6 +474,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::LITTLEFS) return LittleFsModule::open(filePath);
     if (info.format == ModuleFormat::SPIFFS) return SpiffsModule::open(filePath);
     if (info.format == ModuleFormat::JFFS2) return Jffs2Module::open(filePath);
+    if (info.format == ModuleFormat::JFFS) return JffsModule::open(filePath);
     if (info.format == ModuleFormat::FAT) return FatModule::open(filePath);
     if (info.format == ModuleFormat::UDF) return UdfModule::open(filePath);
     if (info.format == ModuleFormat::UFS) return UfsModule::open(filePath);
@@ -521,6 +523,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return SpiffsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::JFFS2)
         return Jffs2Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::JFFS)
+        return JffsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::PE) {
         ModulePtr sfx = SevenZipModule::openSfx(
             std::make_shared<fs::QFileByteStore>(physicalPath), logicalName, password);
@@ -928,6 +932,9 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         Jffs2Module::hasHeader(disc))
         detected.format = ModuleFormat::JFFS2;
+    if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
+        JffsModule::hasHeader(disc))
+        detected.format = ModuleFormat::JFFS;
     if (detected.format == ModuleFormat::Unknown && header.size() >= 512 &&
         quint8(header[510]) == 0x55 && quint8(header[511]) == 0xAA &&
         fs::hasMbrOrGptPartitionTable(disc))
@@ -1156,6 +1163,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::LITTLEFS) return LittleFsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::SPIFFS) return SpiffsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::JFFS2) return Jffs2Module::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::JFFS) return JffsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::FAT) return FatModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::UDF) return UdfModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::UFS) return UfsModule::open(disc, sourceName, subPath);
@@ -1348,6 +1356,7 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     if (LittleFsModule::hasHeader(data.left(307)) || LittleFsModule::hasAlternateHeader(pakProbe))
         return LittleFsModule::open(pakProbe, logicalName);
     if (Jffs2Module::hasHeader(pakProbe)) return Jffs2Module::open(pakProbe, logicalName);
+    if (JffsModule::hasHeader(pakProbe)) return JffsModule::open(pakProbe, logicalName);
     if (SpiffsModule::hasHeader(pakProbe)) return SpiffsModule::open(pakProbe, logicalName);
     if (UnrealPakModule::hasFooter(*pakProbe))
         return UnrealPakModule::open(pakProbe, logicalName, password);

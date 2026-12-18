@@ -638,6 +638,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/Jffs2Module.cpp
     src/opener/fs/Jffs2Reader.h
     src/opener/fs/Jffs2Reader.cpp
+    src/opener/modules/JffsModule.h
+    src/opener/modules/JffsModule.cpp
+    src/opener/fs/JffsReader.h
+    src/opener/fs/JffsReader.cpp
     src/opener/modules/FatModule.cpp
     src/opener/modules/UdfModule.h
     src/opener/modules/UdfModule.cpp
