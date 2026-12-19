@@ -1,0 +1,33 @@
+{
+  "container_format": "MINIX",
+  "tree": [
+    {
+      "path": "link",
+      "size": 15,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "1bdc2838216b2c6d4b2636f9dcc010c949641cf4acfb87cb162181de2843e611"
+    },
+    {
+      "path": "nested",
+      "size": 0,
+      "is_container": true,
+      "format": "MINIX",
+      "sha256": ""
+    },
+    {
+      "path": "nested/guide.md",
+      "size": 11450,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "b2c56e91f59828dd052773f3c08027d9b0ba91126eb14eac80e49dccbd78a41d"
+    },
+    {
+      "path": "readme.txt",
+      "size": 4949,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "cb26445c5ad58f77fbe608eb9cea38af725b8d5d1e79661553c8722e5f016d47"
+    }
+  ]
+}

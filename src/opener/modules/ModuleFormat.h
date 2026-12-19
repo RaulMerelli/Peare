@@ -153,7 +153,8 @@ enum class ModuleFormat {
     SPIFFS,
     JFFS2,
     JFFS,
-    Erofs
+    Erofs,
+    MINIX
 };
 
 struct ModuleFormatInfo {

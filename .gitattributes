@@ -31,3 +31,6 @@ tests/formats/erofs/devices/*.erofs binary
 tests/formats/erofs/devices/*.blob binary
 tests/formats/erofs/containers/*.tar binary
 tests/formats/erofs/containers/*.zip binary
+tests/formats/minix/fixtures/*.img binary
+tests/formats/minix/containers/*.tar binary
+tests/formats/minix/containers/*.zip binary

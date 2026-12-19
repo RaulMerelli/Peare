@@ -1,0 +1,19 @@
+{
+  "container_format": "MINIX",
+  "tree": [
+    {
+      "path": "indirect.cpp",
+      "size": 31900,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "8b54601a34c2e0de50be923f4b05e7dacaa378e2ee6234ffab2222b3784125aa"
+    },
+    {
+      "path": "readme.txt",
+      "size": 11450,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "b2c56e91f59828dd052773f3c08027d9b0ba91126eb14eac80e49dccbd78a41d"
+    }
+  ]
+}

@@ -25,7 +25,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - Microsoft ReFS, with version and feature coverage; early NTFS v1.x (Windows NT 3.1/3.5); broader NTFS compressed-data coverage including LZNT1.
 - Broader UFS1/FFS and UFS2/FFS2 coverage; distinguish Solaris, BSD, endian, fragment, and cylinder-group variants. Also identify IBM z/OS HFS and zFS separately from Apple HFS/HFS+.
 - ZFS pools and datasets, including feature flags, pool versions, vdev layouts, and encryption; APFS containers/volumes, snapshots, and encrypted volumes when keys are available; Classic HFS/MFS.
-- Bcachefs, HAMMER/HAMMER2, Btrfs (including Zstandard), NILFS, XFS (including XZ/LZO where applicable), ReiserFS/Reiser4, Minix, BeFS/OpenBFS, SkyFS, Fossil, and Plan 9 filesystems.
+- Bcachefs, HAMMER/HAMMER2, Btrfs (including Zstandard), NILFS, XFS (including XZ/LZO where applicable), ReiserFS/Reiser4, BeFS/OpenBFS, SkyFS, Fossil, and Plan 9 filesystems.
 - Historical and platform-specific disk filesystems: ADFS/DFS, Acorn ADFS, AdvFS, AthFS/AFS, System V BFS/BootFS, z/VM BFS, CP/M, Apple DOS 3.x, ProDOS, IRIX EFS, Files-11/ODS, Flex, HPFS, HTFS, IBM JFS variants, LFS, Macintosh MFS, TiVo MFS, NetWare FS/NSS, NeXT FS, Next3, OFS/FFS/PFS/SFS and variants for Amiga, OS-9, QNX4, Reliance/Reliance Nitro, RTEMS RFS, UDF variants, VxFS, and IBM zFS.
 - Existing readers also need broader variant review where applicable: FAT/FATX/VFAT and embedded variants; Ext feature combinations; XFS; SquashFS compression variants; UDF metadata, sparable, and virtual partition maps; HFS+/HFSX; UFS1/UFS2; and Android/Cisco `.img` layouts.
 
