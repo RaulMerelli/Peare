@@ -44,6 +44,7 @@ package-specific limits on ZIP-based files.
 | SPIFFS file system | Standalone flash images with 16-bit object and page indices; see [SPIFFS](formats/SPIFFS.md) | Yes | No |
 | JFFS2 file system | Standalone flash images; see [JFFS2](formats/JFFS2.md) for codec and verification coverage | Yes | No |
 | JFFS file system | Version 1 flash images; see [JFFS](formats/JFFS.md) for coverage | Yes | No |
+| EROFS file system | Block and chunk layouts, compressed extents, fragments and metadata boxes; see [EROFS](formats/EROFS.md) | Yes | No |
 | HFS+ / HFSX file system | HFS+ and HFSX | Yes | No |
 | UDF file system | UDF Type 1 partitions | Yes | No |
 | UFS1 file system | Traditional UFS1 layout, including Solaris/SPARC big-endian volumes | Yes | No |

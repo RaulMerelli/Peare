@@ -5,6 +5,7 @@
 #include "modules/LittleFsModule.h"
 #include "modules/SpiffsModule.h"
 #include "modules/Jffs2Module.h"
+#include "modules/ErofsModule.h"
 #include "modules/JffsModule.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
@@ -121,6 +122,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::LITTLEFS:
     case ModuleFormat::SPIFFS:
     case ModuleFormat::JFFS2:
+    case ModuleFormat::Erofs:
     case ModuleFormat::JFFS:
     case ModuleFormat::UDF:
     case ModuleFormat::EXFAT:
@@ -425,6 +427,9 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && Jffs2Module::hasHeader(entry.content))
             nestedFormat = ModuleFormat::JFFS2;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && ErofsModule::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::Erofs;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && JffsModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::JFFS;

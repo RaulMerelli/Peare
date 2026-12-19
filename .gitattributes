@@ -26,3 +26,8 @@ tests/formats/jffs2/fixtures/*.bin binary
 tests/formats/jffs2/containers/*.tar binary
 tests/formats/jffs/fixtures/*.bin binary
 tests/formats/jffs/containers/*.tar binary
+tests/formats/erofs/fixtures/*.erofs binary
+tests/formats/erofs/devices/*.erofs binary
+tests/formats/erofs/devices/*.blob binary
+tests/formats/erofs/containers/*.tar binary
+tests/formats/erofs/containers/*.zip binary

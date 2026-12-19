@@ -226,7 +226,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_LITTLEFS,
     PEARE_CONTAINER_SPIFFS,
     PEARE_CONTAINER_JFFS2,
-    PEARE_CONTAINER_JFFS
+    PEARE_CONTAINER_JFFS,
+    PEARE_CONTAINER_EROFS
 } peare_container_format;
 
 typedef enum peare_platform {

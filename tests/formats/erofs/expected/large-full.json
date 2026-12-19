@@ -1,0 +1,82 @@
+{
+  "container_format": "EROFS",
+  "tree": [
+    {
+      "path": "README.md",
+      "size": 4949,
+      "is_container": false,
+      "format": "EROFS",
+      "sha256": "cb26445c5ad58f77fbe608eb9cea38af725b8d5d1e79661553c8722e5f016d47"
+    },
+    {
+      "path": "docs",
+      "size": 0,
+      "is_container": true,
+      "format": "EROFS",
+      "sha256": ""
+    },
+    {
+      "path": "docs/SUPPORTED_FORMATS.md",
+      "size": 26337,
+      "is_container": false,
+      "format": "EROFS",
+      "sha256": "e998c02c4521db0b043c5be9a74f6a682d50c3988895e2ccb32f35e684241d4f"
+    },
+    {
+      "path": "docs/architecture",
+      "size": 0,
+      "is_container": true,
+      "format": "EROFS",
+      "sha256": ""
+    },
+    {
+      "path": "docs/architecture/ARCHITECTURE.md",
+      "size": 5237,
+      "is_container": false,
+      "format": "EROFS",
+      "sha256": "220f2ffb9ae40dedfede9bc470f59cd09e4781a03f486e8cf880cc9adc9b9181"
+    },
+    {
+      "path": "docs/development",
+      "size": 0,
+      "is_container": true,
+      "format": "EROFS",
+      "sha256": ""
+    },
+    {
+      "path": "docs/development/ADDING_OPENER.md",
+      "size": 11450,
+      "is_container": false,
+      "format": "EROFS",
+      "sha256": "b2c56e91f59828dd052773f3c08027d9b0ba91126eb14eac80e49dccbd78a41d"
+    },
+    {
+      "path": "src",
+      "size": 0,
+      "is_container": true,
+      "format": "EROFS",
+      "sha256": ""
+    },
+    {
+      "path": "src/opener",
+      "size": 0,
+      "is_container": true,
+      "format": "EROFS",
+      "sha256": ""
+    },
+    {
+      "path": "src/opener/fs",
+      "size": 0,
+      "is_container": true,
+      "format": "EROFS",
+      "sha256": ""
+    },
+    {
+      "path": "src/opener/fs/Jffs2Reader.cpp",
+      "size": 18064,
+      "is_container": false,
+      "format": "EROFS",
+      "sha256": "2b6f1436957a13a091e7e09fccf99f56501633ca54c8b61db9feb3ac71a3e002"
+    }
+  ]
+}

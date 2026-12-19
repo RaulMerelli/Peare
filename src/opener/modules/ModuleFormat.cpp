@@ -33,6 +33,7 @@
 #include "LittleFsModule.h"
 #include "SpiffsModule.h"
 #include "Jffs2Module.h"
+#include "ErofsModule.h"
 #include "JffsModule.h"
 #include "Ascii85Module.h"
 #include "AsciiHexModule.h"
@@ -936,6 +937,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
     const QByteArray flashPrefix = file.peek(12);
+    if (ErofsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (JffsModule::hasPrefix(file.peek(60)) ||
         (flashPrefix.size() == 12 && quint8(flashPrefix[0]) == 0xff &&
          quint8(flashPrefix[1]) == 0xff && quint8(flashPrefix[2]) == 0xff &&
@@ -1984,6 +1987,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (ErofsModule::hasPrefix(data))
+        return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (JffsModule::hasPrefix(data))
         return {ModuleFormat::JFFS, 0, QStringLiteral("JFFS volume"), {}};
     if (Jffs2Module::hasPrefix(data))
@@ -2444,6 +2449,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (ErofsModule::hasPrefix(data))
+        return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (JffsModule::hasPrefix(data))
         return {ModuleFormat::JFFS, 0, QStringLiteral("JFFS volume"), {}};
     if (Jffs2Module::hasPrefix(data))
@@ -2771,6 +2778,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::LITTLEFS: return QStringLiteral("LittleFS");
     case ModuleFormat::SPIFFS: return QStringLiteral("SPIFFS");
     case ModuleFormat::JFFS2: return QStringLiteral("JFFS2");
+    case ModuleFormat::Erofs: return QStringLiteral("EROFS");
     case ModuleFormat::JFFS: return QStringLiteral("JFFS");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
