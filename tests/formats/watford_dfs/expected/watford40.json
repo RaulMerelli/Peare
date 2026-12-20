@@ -1,0 +1,40 @@
+{
+  "container_format": "WATFORD_DFS",
+  "tree": [
+    {
+      "path": "Drive 0",
+      "size": 0,
+      "is_container": true,
+      "format": "WATFORD_DFS",
+      "sha256": ""
+    },
+    {
+      "path": "Drive 0/$",
+      "size": 0,
+      "is_container": true,
+      "format": "WATFORD_DFS",
+      "sha256": ""
+    },
+    {
+      "path": "Drive 0/$/SMALL",
+      "size": 28,
+      "is_container": false,
+      "format": "WATFORD_DFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "Drive 0/A",
+      "size": 0,
+      "is_container": true,
+      "format": "WATFORD_DFS",
+      "sha256": ""
+    },
+    {
+      "path": "Drive 0/A/LONG",
+      "size": 32777,
+      "is_container": false,
+      "format": "WATFORD_DFS",
+      "sha256": "8a9c25b7106e87038062a9e0fb93b165a1803ef1de64ba78b9ff5861b4686d07"
+    }
+  ]
+}

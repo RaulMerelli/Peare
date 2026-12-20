@@ -11,7 +11,8 @@ sequential DSD side layouts, and sector-count-trimmed single-sided images. File
 data is returned byte-for-byte, and reads are positioned and lazy. The standard
 Acorn catalog limit of 31 files per side is supported.
 
-This is not a reader for Watford DFS, HDFS, or Acorn CP/M. It does not interpret
+This is not a reader for Watford DFS, HDFS, or Acorn CP/M. See the separate
+[Watford DFS reader](WATFORD_DFS.md). It does not interpret
 flux-level or nibble images. Standard DFS has no signature, so detection relies
 on strict catalog and image-size checks; unusual or damaged catalogs may be
 rejected. DFS load/execute addresses and lock state are parsed from the catalog

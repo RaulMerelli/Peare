@@ -158,7 +158,8 @@ enum class ModuleFormat {
     ROMFS,
     PRODOS,
     APPLE_DOS,
-    ACORN_DFS
+    ACORN_DFS,
+    WATFORD_DFS
 };
 
 struct ModuleFormatInfo {

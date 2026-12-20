@@ -7,9 +7,11 @@ namespace fs {
 
 class AcornDfsReader final : public IDiscFileSystem {
 public:
-    explicit AcornDfsReader(ByteStorePtr image);
+    explicit AcornDfsReader(ByteStorePtr image, bool watford = false);
     static bool hasHeader(const ByteStorePtr& image);
     static bool hasPrefix(const std::uint8_t* data, std::size_t size);
+    static bool hasWatfordHeader(const ByteStorePtr& image);
+    static bool hasWatfordPrefix(const std::uint8_t* data, std::size_t size);
 
     std::string friendlyName() const override;
     bool valid() const override { return valid_; }
@@ -41,6 +43,7 @@ private:
     ByteStorePtr image_;
     Side sides_[2];
     unsigned sideCount_ = 0;
+    bool watford_ = false;
     bool doubleSided_ = false, interleaved_ = false, valid_ = false;
     std::string error_;
 };

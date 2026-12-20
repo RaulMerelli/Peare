@@ -49,7 +49,8 @@ private:
 
 }  // namespace
 
-AcornDfsReader::AcornDfsReader(ByteStorePtr image) : image_(std::move(image)) {
+AcornDfsReader::AcornDfsReader(ByteStorePtr image, bool watford)
+    : image_(std::move(image)), watford_(watford) {
     if (!image_ || image_->capacity() < 512) {
         error_ = "Image is too short for an Acorn DFS catalog";
         return;
@@ -95,10 +96,20 @@ bool AcornDfsReader::hasPrefix(const std::uint8_t* data, std::size_t size) {
     return hasHeader(std::make_shared<MemoryStore>(data, size));
 }
 
+bool AcornDfsReader::hasWatfordHeader(const ByteStorePtr& image) {
+    return AcornDfsReader(image, true).valid();
+}
+
+bool AcornDfsReader::hasWatfordPrefix(const std::uint8_t* data, std::size_t size) {
+    if (!data || size > static_cast<std::size_t>(std::numeric_limits<std::int64_t>::max())) return false;
+    return hasWatfordHeader(std::make_shared<MemoryStore>(data, size));
+}
+
 std::string AcornDfsReader::friendlyName() const {
     if (!valid_) return "Acorn DFS";
     const unsigned tracks = sides_[0].sectorCount / 10;
-    std::string name = "Acorn DFS " + std::to_string(tracks) + "-track";
+    std::string name = watford_ ? "Watford DFS " : "Acorn DFS ";
+    name += std::to_string(tracks) + "-track";
     if (doubleSided_) name += interleaved_ ? " double-sided (interleaved)" : " double-sided (sequential)";
     else name += " single-sided";
     return name;
@@ -129,10 +140,27 @@ bool AcornDfsReader::parseCatalog(unsigned side, bool doubleSided, bool interlea
     for (unsigned i = 0; i < 4; ++i) if (!validTextByte(catalog[256 + i])) return false;
 
     const unsigned countByte = catalog[261];
-    const unsigned sectorCount = ((catalog[262] & 3) << 8) | catalog[263];
-    if (countByte > 248 || countByte % 8 != 0 || (catalog[262] & 0xcc) != 0 ||
+    const unsigned sectorCount = ((catalog[262] & (watford_ ? 7 : 3)) << 8) | catalog[263];
+    if (countByte > 248 || countByte % 8 != 0 ||
+        (catalog[262] & (watford_ ? 0xc8 : 0xcc)) != 0 ||
         sectorCount < 2 || sectorCount % 10 != 0 ||
         (expectedSectors && sectorCount != expectedSectors)) return false;
+
+    std::uint8_t secondCatalog[512];
+    unsigned secondCount = 0;
+    if (watford_) {
+        const std::uint64_t secondOffset = doubleSided
+            ? (interleaved ? (std::uint64_t(2 / 10) * 20 + side * 10 + 2 % 10) * 256
+                           : (std::uint64_t(side) * expectedSectors + 2) * 256)
+            : std::uint64_t(2) * 256;
+        if (sectorCount < 4 || !image_->readExactlyChecked(secondOffset, secondCatalog,
+                                                            sizeof(secondCatalog))) return false;
+        for (unsigned i = 0; i < 8; ++i) if (secondCatalog[i] != 0xaa) return false;
+        for (unsigned i = 0; i < 4; ++i) if (secondCatalog[256 + i] != 0) return false;
+        secondCount = secondCatalog[261];
+        if (secondCount > 248 || secondCount % 8 != 0 ||
+            secondCatalog[262] != catalog[262] || secondCatalog[263] != catalog[263]) return false;
+    }
 
     const std::uint64_t sideBytes = std::uint64_t(sectorCount) * 256;
     if (doubleSided) {
@@ -143,47 +171,60 @@ bool AcornDfsReader::parseCatalog(unsigned side, bool doubleSided, bool interlea
     parsed.sectorCount = sectorCount;
     parsed.number = side;
     std::set<std::string> names;
-    std::uint64_t highestEnd = 2;
-    const unsigned count = countByte / 8;
-    for (unsigned i = 0; i < count; ++i) {
-        const std::uint8_t* nameRecord = catalog + 8 + i * 8;
-        const std::uint8_t* details = catalog + 264 + i * 8;
-        std::string name;
-        bool padding = false;
-        for (unsigned n = 0; n < 7; ++n) {
-            const std::uint8_t value = nameRecord[n];
-            if (value & 0x80) return false;
-            if (value == ' ') { padding = true; continue; }
-            if (!validTextByte(value) || value == 0 || padding) return false;
-            name.push_back(static_cast<char>(value));
-        }
-        const std::uint8_t directoryByte = nameRecord[7];
-        const std::uint8_t directoryValue = directoryByte & 0x7f;
-        if (name.empty() || !validTextByte(directoryValue) || directoryValue == 0 ||
-            directoryValue == '/' || directoryValue == '\\') return false;
-        std::string directory(1, static_cast<char>(directoryValue));
-        std::string unique = directory + "." + name;
-        for (std::size_t n = 0; n < unique.size(); ++n)
-            unique[n] = static_cast<char>(std::toupper(static_cast<unsigned char>(unique[n])));
-        if (!names.insert(unique).second) return false;
+    std::uint64_t highestEnd = watford_ ? 4 : 2;
+    const unsigned catalogs = watford_ ? 2 : 1;
+    for (unsigned section = 0; section < catalogs; ++section) {
+        const std::uint8_t* source = section == 0 ? catalog : secondCatalog;
+        const unsigned sectionCount = (section == 0 ? countByte : secondCount) / 8;
+        for (unsigned i = 0; i < sectionCount; ++i) {
+            const std::uint8_t* nameRecord = source + 8 + i * 8;
+            const std::uint8_t* details = source + 264 + i * 8;
+            std::string name;
+            bool padding = false;
+            for (unsigned n = 0; n < 7; ++n) {
+                std::uint8_t value = nameRecord[n];
+                if (value & 0x80) {
+                    if (!watford_ || (n != 5 && n != 6)) return false;
+                    value &= 0x7f;
+                }
+                if (value == ' ') { padding = true; continue; }
+                if (!validTextByte(value) || value == 0 || padding) return false;
+                name.push_back(static_cast<char>(value));
+            }
+            const std::uint8_t directoryByte = nameRecord[7];
+            const std::uint8_t directoryValue = directoryByte & 0x7f;
+            if (name.empty() || !validTextByte(directoryValue) || directoryValue == 0 ||
+                directoryValue == '/' || directoryValue == '\\') return false;
+            std::string directory(1, static_cast<char>(directoryValue));
+            std::string unique = directory + "." + name;
+            for (std::size_t n = 0; n < unique.size(); ++n)
+                unique[n] = static_cast<char>(std::toupper(static_cast<unsigned char>(unique[n])));
+            if (!names.insert(unique).second) return false;
 
-        const unsigned load = word(details) | (unsigned((details[6] >> 2) & 3) << 16);
-        const unsigned exec = word(details + 2) | (unsigned((details[6] >> 6) & 3) << 16);
-        const unsigned length = word(details + 4) | (unsigned((details[6] >> 4) & 3) << 16);
-        const unsigned start = details[7] | (unsigned(details[6] & 3) << 8);
-        (void)load;
-        (void)exec;
-        if (length && (start < 2 || std::uint64_t(start) + (length + 255) / 256 > sectorCount))
-            return false;
-        if (length) highestEnd = std::max(highestEnd, std::uint64_t(start) + (length + 255) / 256);
-        File file;
-        file.directory = directory;
-        file.name = name;
-        file.length = length;
-        file.startSector = start;
-        parsed.files.push_back(file);
+            const unsigned load = word(details) | (unsigned((details[6] >> 2) & 3) << 16);
+            const unsigned exec = word(details + 2) | (unsigned((details[6] >> 6) & 3) << 16);
+            unsigned length = word(details + 4) | (unsigned((details[6] >> 4) & 3) << 16);
+            unsigned start = details[7] | (unsigned(details[6] & 3) << 8);
+            (void)load;
+            (void)exec;
+            if (watford_) {
+                if (nameRecord[5] & 0x80) length |= 0x40000;
+                if (nameRecord[6] & 0x80) start |= 0x400;
+            }
+            const unsigned firstDataSector = watford_ ? 4 : 2;
+            if (length && (start < firstDataSector ||
+                           std::uint64_t(start) + (length + 255) / 256 > sectorCount))
+                return false;
+            if (length) highestEnd = std::max(highestEnd, std::uint64_t(start) + (length + 255) / 256);
+            File file;
+            file.directory = directory;
+            file.name = name;
+            file.length = length;
+            file.startSector = start;
+            parsed.files.push_back(file);
+        }
     }
-    if (highestEnd > 2) {
+    if (highestEnd > (watford_ ? 4 : 2)) {
         const unsigned lastSector = static_cast<unsigned>(highestEnd - 1);
         std::uint64_t lastOffset = std::uint64_t(lastSector) * 256;
         if (doubleSided && interleaved)

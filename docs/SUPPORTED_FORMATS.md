@@ -50,6 +50,7 @@ package-specific limits on ZIP-based files.
 | ProDOS file system | Raw ProDOS block-order and DOS 3.3 sector-order images; seedling, sapling, tree, and GS/OS forks; see [ProDOS](formats/PRODOS.md) | Yes | No |
 | Apple DOS file system | DOS 3.2/3.3; 13-, 16-, and 32-sector geometries including tested 50-track/32-sector and 80-track/16-sector images; see [Apple DOS](formats/APPLE_DOS.md) | Yes | No |
 | Acorn DFS file system | Standard Acorn DFS 40/80-track SSD and DSD images, interleaved and sequential side layouts; see [Acorn DFS](formats/ACORN_DFS.md) | Yes | No |
+| Watford DFS file system | Watford extended catalogue, up to 62 files; 40/80-track SSD and DSD, interleaved and sequential side layouts; see [Watford DFS](formats/WATFORD_DFS.md) | Yes | No |
 | HFS+ / HFSX file system | HFS+ and HFSX | Yes | No |
 | UDF file system | UDF Type 1 partitions | Yes | No |
 | UFS1 file system | Traditional UFS1 layout, including Solaris/SPARC big-endian volumes | Yes | No |
