@@ -1,0 +1,33 @@
+{
+  "container_format": "PRODOS",
+  "tree": [
+    {
+      "path": "README.txt",
+      "size": 81,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "8d2477e04a9be266c2bef0fe13e8e960ce87584116c1868826f666cc36ed524a"
+    },
+    {
+      "path": "peare.s..le.txt",
+      "size": 0,
+      "is_container": true,
+      "format": "PRODOS",
+      "sha256": ""
+    },
+    {
+      "path": "peare.s..le.txt/Data Fork",
+      "size": 28,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "peare.s..le.txt/Resource Fork",
+      "size": 25,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "ad3f61a078f9c4d3e45520983aff7ce94e9b6c25a63ac740c5bd01453c1eb17b"
+    }
+  ]
+}

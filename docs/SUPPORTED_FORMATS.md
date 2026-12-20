@@ -47,6 +47,7 @@ package-specific limits on ZIP-based files.
 | EROFS file system | Block and chunk layouts, compressed extents, fragments and metadata boxes; see [EROFS](formats/EROFS.md) | Yes | No |
 | MINIX file system | V1, V2 and V3; see [MINIX](formats/MINIX.md) for coverage | Yes | No |
 | ROMFS file system | Standard big-endian ROMFS; see [ROMFS](formats/ROMFS.md) for coverage | Yes | No |
+| ProDOS file system | Raw ProDOS block-order and DOS 3.3 sector-order images; seedling, sapling, tree, and GS/OS forks; see [ProDOS](formats/PRODOS.md) | Yes | No |
 | HFS+ / HFSX file system | HFS+ and HFSX | Yes | No |
 | UDF file system | UDF Type 1 partitions | Yes | No |
 | UFS1 file system | Traditional UFS1 layout, including Solaris/SPARC big-endian volumes | Yes | No |

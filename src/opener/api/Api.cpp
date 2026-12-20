@@ -238,6 +238,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::Erofs: return PEARE_CONTAINER_EROFS;
     case peare::ModuleFormat::MINIX: return PEARE_CONTAINER_MINIX;
     case peare::ModuleFormat::ROMFS: return PEARE_CONTAINER_ROMFS;
+    case peare::ModuleFormat::PRODOS: return PEARE_CONTAINER_PRODOS;
     case peare::ModuleFormat::JFFS: return PEARE_CONTAINER_JFFS;
     case peare::ModuleFormat::UDF: return PEARE_CONTAINER_UDF;
     case peare::ModuleFormat::UFS: return PEARE_CONTAINER_UFS;

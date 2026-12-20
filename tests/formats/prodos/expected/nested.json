@@ -1,0 +1,68 @@
+{
+  "container_format": "ZIP",
+  "tree": [
+    {
+      "path": "blocks.po",
+      "size": 524288,
+      "is_container": true,
+      "format": "PRODOS",
+      "sha256": ""
+    },
+    {
+      "path": "blocks.po/FORK",
+      "size": 0,
+      "is_container": true,
+      "format": "PRODOS",
+      "sha256": ""
+    },
+    {
+      "path": "blocks.po/FORK/Data Fork",
+      "size": 28,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "blocks.po/FORK/Resource Fork",
+      "size": 25,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "ad3f61a078f9c4d3e45520983aff7ce94e9b6c25a63ac740c5bd01453c1eb17b"
+    },
+    {
+      "path": "blocks.po/LARGE.TXT",
+      "size": 185137,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "24894418bb6a3797cccf75cb7fd264de5bb7ea4735a78037342dc891096a09eb"
+    },
+    {
+      "path": "blocks.po/NESTED",
+      "size": 0,
+      "is_container": true,
+      "format": "PRODOS",
+      "sha256": ""
+    },
+    {
+      "path": "blocks.po/NESTED/DEEP",
+      "size": 0,
+      "is_container": true,
+      "format": "PRODOS",
+      "sha256": ""
+    },
+    {
+      "path": "blocks.po/NESTED/DEEP/ADDING...NER.md",
+      "size": 11450,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "b2c56e91f59828dd052773f3c08027d9b0ba91126eb14eac80e49dccbd78a41d"
+    },
+    {
+      "path": "blocks.po/NESTED/DEEP/README.txt",
+      "size": 81,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "8d2477e04a9be266c2bef0fe13e8e960ce87584116c1868826f666cc36ed524a"
+    }
+  ]
+}

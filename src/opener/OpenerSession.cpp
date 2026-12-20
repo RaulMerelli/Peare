@@ -7,6 +7,7 @@
 #include "modules/Jffs2Module.h"
 #include "modules/ErofsModule.h"
 #include "modules/MinixModule.h"
+#include "modules/ProDosModule.h"
 #include "modules/JffsModule.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
@@ -164,6 +165,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::PARALLELS_HDD:
     case ModuleFormat::PS2_ROMDIR:
     case ModuleFormat::MAC_RESOURCE_FORK:
+    case ModuleFormat::PRODOS:
     case ModuleFormat::APPLE_SINGLE:
     case ModuleFormat::APPLE_DOUBLE:
     case ModuleFormat::MAC_BINARY:
@@ -439,6 +441,20 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile &&
             !entry.content && MinixModule::hasPrefix(entry.data))
             nestedFormat = ModuleFormat::MINIX;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && ProDosModule::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::PRODOS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile &&
+            !entry.content && ProDosModule::hasPrefix(entry.data))
+            nestedFormat = ModuleFormat::PRODOS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->capacity() >= 1067) {
+            const std::int64_t size = entry.content->capacity();
+            const QByteArray prodosPrefix = readHead(
+                size == 143360 || size == 163840 ? 2859 : 1067);
+            if (!readFailed && ProDosModule::hasPrefix(prodosPrefix))
+                nestedFormat = ModuleFormat::PRODOS;
+        }
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && JffsModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::JFFS;

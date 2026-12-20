@@ -99,6 +99,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_EROFS: return QStringLiteral("EROFS");
     case PEARE_CONTAINER_MINIX: return QStringLiteral("MINIX");
     case PEARE_CONTAINER_ROMFS: return QStringLiteral("ROMFS");
+    case PEARE_CONTAINER_PRODOS: return QStringLiteral("ProDOS");
     case PEARE_CONTAINER_JFFS: return QStringLiteral("JFFS");
     case PEARE_CONTAINER_UDF: return QStringLiteral("UDF");
     case PEARE_CONTAINER_UFS: return QStringLiteral("UFS");
