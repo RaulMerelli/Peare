@@ -1,0 +1,19 @@
+{
+  "container_format": "DART",
+  "tree": [
+    {
+      "path": "Disk data",
+      "size": 819200,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "408e90668aedf479c3ce5cd671e5277fc066be122be565b99d55557f4f54da01"
+    },
+    {
+      "path": "Sector tags",
+      "size": 19200,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "f9625fe45fe5317de5d9a5eaf2f7f5a026fd0e73bb42fe75f1e62d429ec862a7"
+    }
+  ]
+}

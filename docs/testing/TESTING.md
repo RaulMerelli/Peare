@@ -432,3 +432,6 @@ not filesystem samples.
 Disk Copy 4.2 ABI tests use independently generated CiderPress II images.
 They compare the exposed data and tags and open nested ProDOS volumes. See the
 [fixture record](../../tests/formats/dc42/fixtures/README.md) for limitations.
+
+DART ABI tests compare decoded data and tags with hashes of the independent
+source disk. See the [fixture record](../../tests/formats/dart/fixtures/README.md).

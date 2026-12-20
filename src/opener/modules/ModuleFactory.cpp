@@ -115,6 +115,7 @@
 #include "ErofsModule.h"
 #include "F2fsModule.h"
 #include "Dc42Module.h"
+#include "DartModule.h"
 #include "MinixModule.h"
 #include "ProDosModule.h"
 #include "AppleDosModule.h"
@@ -209,7 +210,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    if (format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS ||
+    if (format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS ||
         format == ModuleFormat::APPLE_DOS ||
         format == ModuleFormat::ACORN_DFS ||
         format == ModuleFormat::WATFORD_DFS ||
@@ -493,6 +494,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::Erofs) return ErofsModule::open(filePath);
     if (info.format == ModuleFormat::F2FS) return F2fsModule::open(filePath);
     if (info.format == ModuleFormat::DC42) return Dc42Module::open(filePath);
+    if (info.format == ModuleFormat::DART) return DartModule::open(filePath);
     if (info.format == ModuleFormat::MINIX) return MinixModule::open(filePath);
     if (info.format == ModuleFormat::PRODOS) return ProDosModule::open(filePath);
     if (info.format == ModuleFormat::APPLE_DOS) return AppleDosModule::open(filePath);
@@ -555,6 +557,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return F2fsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::DC42)
         return Dc42Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::DART)
+        return DartModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::MINIX)
         return MinixModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::PRODOS)
@@ -975,6 +979,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         detected.format = ModuleFormat::F2FS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && Dc42Module::hasHeader(disc))
         detected.format = ModuleFormat::DC42;
+    if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && DartModule::hasHeader(disc))
+        detected.format = ModuleFormat::DART;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && MinixModule::hasHeader(disc))
         detected.format = ModuleFormat::MINIX;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && ProDosModule::hasHeader(disc))
@@ -1230,6 +1236,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::Erofs) return ErofsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::F2FS) return F2fsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::DC42) return Dc42Module::open(disc, sourceName);
+    if (detected.format == ModuleFormat::DART) return DartModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::MINIX) return MinixModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::PRODOS) return ProDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::APPLE_DOS)
@@ -1433,6 +1440,7 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
     if (F2fsModule::hasPrefix(data)) return F2fsModule::open(pakProbe, logicalName);
     if (Dc42Module::hasPrefix(data)) return Dc42Module::open(pakProbe, logicalName);
+    if (DartModule::hasPrefix(data)) return DartModule::open(pakProbe, logicalName);
     if (LittleFsModule::hasHeader(data.left(307)) || LittleFsModule::hasAlternateHeader(pakProbe))
         return LittleFsModule::open(pakProbe, logicalName);
     if (Jffs2Module::hasHeader(pakProbe)) return Jffs2Module::open(pakProbe, logicalName);

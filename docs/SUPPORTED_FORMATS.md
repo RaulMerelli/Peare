@@ -112,6 +112,7 @@ package-specific limits on ZIP-based files.
 | `.img`, `.ima`, `.vfd` | Raw floppy image | Standard raw floppy images | Yes | Yes |
 | `.imz` | WinImage floppy image | Unencrypted ZIP-compatible image with one standard-capacity `.ima` or `.img` member | Yes | No |
 | `.image`, `.dc42` | Apple Disk Copy 4.2 | GCR and MFM disk data, optional sector tags and checksums; see [DC42](formats/DC42.md). | Yes | No |
+| `.dart`, `.image` | Apple DART | Fast RLE, best LZHUF and raw chunks; see [DART](formats/DART.md). | Yes | No |
 | `.dsk` | OS/2 XDF floppy image | 3.5-inch, 1.84 MiB XDF | Yes | Yes |
 | `.img`, `.ima`, `.raw` | Raw MBR/GPT disk | MBR and GPT partitioned disks | Yes | Yes |
 | varies | Apple Partition Map | Partitioned disk images | Yes | No |
