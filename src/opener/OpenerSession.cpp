@@ -8,6 +8,7 @@
 #include "modules/ErofsModule.h"
 #include "modules/MinixModule.h"
 #include "modules/ProDosModule.h"
+#include "modules/AppleDosModule.h"
 #include "modules/JffsModule.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
@@ -166,6 +167,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::PS2_ROMDIR:
     case ModuleFormat::MAC_RESOURCE_FORK:
     case ModuleFormat::PRODOS:
+    case ModuleFormat::APPLE_DOS:
     case ModuleFormat::APPLE_SINGLE:
     case ModuleFormat::APPLE_DOUBLE:
     case ModuleFormat::MAC_BINARY:
@@ -444,6 +446,9 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && ProDosModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::PRODOS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && AppleDosModule::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::APPLE_DOS;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile &&
             !entry.content && ProDosModule::hasPrefix(entry.data))
             nestedFormat = ModuleFormat::PRODOS;
@@ -454,6 +459,15 @@ static void probeResource(ResourceEntry& entry)
                 size == 143360 || size == 163840 ? 2859 : 1067);
             if (!readFailed && ProDosModule::hasPrefix(prodosPrefix))
                 nestedFormat = ModuleFormat::PRODOS;
+        }
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content) {
+            const std::int64_t size = entry.content->capacity();
+            if (size == 116480 || size == 133120 || size == 143360 || size == 163840 ||
+                size == 204800 || size == 327680 || size == 409600) {
+                const QByteArray diskImage = readHead(static_cast<int>(size));
+                if (!readFailed && AppleDosModule::hasPrefix(diskImage))
+                    nestedFormat = ModuleFormat::APPLE_DOS;
+            }
         }
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && JffsModule::hasHeader(entry.content))

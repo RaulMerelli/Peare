@@ -230,7 +230,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_EROFS,
     PEARE_CONTAINER_MINIX,
     PEARE_CONTAINER_ROMFS,
-    PEARE_CONTAINER_PRODOS
+    PEARE_CONTAINER_PRODOS,
+    PEARE_CONTAINER_APPLE_DOS
 } peare_container_format;
 
 typedef enum peare_platform {

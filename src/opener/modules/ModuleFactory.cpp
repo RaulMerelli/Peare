@@ -115,6 +115,7 @@
 #include "ErofsModule.h"
 #include "MinixModule.h"
 #include "ProDosModule.h"
+#include "AppleDosModule.h"
 #include "RomFsModule.h"
 #include "JffsModule.h"
 #include "UdfModule.h"
@@ -204,6 +205,7 @@ bool isZipFamily(ModuleFormat format)
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
     if (format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS ||
+        format == ModuleFormat::APPLE_DOS ||
         format == ModuleFormat::ROMFS) return true;
     return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK || format == ModuleFormat::LITTLEFS || format == ModuleFormat::SPIFFS || format == ModuleFormat::JFFS2 || format == ModuleFormat::JFFS ||
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
@@ -483,6 +485,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::Erofs) return ErofsModule::open(filePath);
     if (info.format == ModuleFormat::MINIX) return MinixModule::open(filePath);
     if (info.format == ModuleFormat::PRODOS) return ProDosModule::open(filePath);
+    if (info.format == ModuleFormat::APPLE_DOS) return AppleDosModule::open(filePath);
     if (info.format == ModuleFormat::ROMFS) return RomFsModule::open(filePath);
     if (info.format == ModuleFormat::JFFS) return JffsModule::open(filePath);
     if (info.format == ModuleFormat::FAT) return FatModule::open(filePath);
@@ -539,6 +542,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return MinixModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::PRODOS)
         return ProDosModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::APPLE_DOS)
+        return AppleDosModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::ROMFS)
         return RomFsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::JFFS)
@@ -949,6 +954,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && ProDosModule::hasHeader(disc))
         detected.format = ModuleFormat::PRODOS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
+        AppleDosModule::hasHeader(disc)) detected.format = ModuleFormat::APPLE_DOS;
+    if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         LittleFsModule::hasAlternateHeader(disc))
         detected.format = ModuleFormat::LITTLEFS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
@@ -1191,6 +1198,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::Erofs) return ErofsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::MINIX) return MinixModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::PRODOS) return ProDosModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::APPLE_DOS)
+        return AppleDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::ROMFS) return RomFsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::JFFS) return JffsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::FAT) return FatModule::open(disc, sourceName, subPath);

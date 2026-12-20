@@ -1,0 +1,117 @@
+{
+  "container_format": "ZIP",
+  "tree": [
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos32.do",
+      "size": 116480,
+      "is_container": true,
+      "format": "APPLE_DOS",
+      "sha256": ""
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos32.do/EXT_WRITER_FEATURE_MATRIX.MD",
+      "size": 32777,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8a9c25b7106e87038062a9e0fb93b165a1803ef1de64ba78b9ff5861b4686d07"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos32.do/SAMPLE-DATA.TXT",
+      "size": 28,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33-32sector.do",
+      "size": 409600,
+      "is_container": true,
+      "format": "APPLE_DOS",
+      "sha256": ""
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33-32sector.do/EXT_WRITER_FEATURE_MATRIX.MD",
+      "size": 32777,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8a9c25b7106e87038062a9e0fb93b165a1803ef1de64ba78b9ff5861b4686d07"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33-32sector.do/SAMPLE-DATA.TXT",
+      "size": 28,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33-80track.do",
+      "size": 327680,
+      "is_container": true,
+      "format": "APPLE_DOS",
+      "sha256": ""
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33-80track.do/EXT_WRITER_FEATURE_MATRIX.MD",
+      "size": 32777,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8a9c25b7106e87038062a9e0fb93b165a1803ef1de64ba78b9ff5861b4686d07"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33-80track.do/SAMPLE-DATA.TXT",
+      "size": 28,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33.do",
+      "size": 143360,
+      "is_container": true,
+      "format": "APPLE_DOS",
+      "sha256": ""
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33.do/BIG-RTIME.BIN",
+      "size": 480,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "c67bde25704fac06c82bfd8b54ef012fe9fd88df336e354efd26d96a6a84076a"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33.do/EXT_WRITER_FEATURE_MATRIX.MD",
+      "size": 32777,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8a9c25b7106e87038062a9e0fb93b165a1803ef1de64ba78b9ff5861b4686d07"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33.do/SAMPLE-DATA.TXT",
+      "size": 28,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33.po",
+      "size": 143360,
+      "is_container": true,
+      "format": "APPLE_DOS",
+      "sha256": ""
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33.po/EXT_WRITER_FEATURE_MATRIX.MD",
+      "size": 32777,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8a9c25b7106e87038062a9e0fb93b165a1803ef1de64ba78b9ff5861b4686d07"
+    },
+    {
+      "path": "tests/formats/apple_dos/fixtures/dos33.po/SAMPLE-DATA.TXT",
+      "size": 28,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    }
+  ]
+}

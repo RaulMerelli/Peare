@@ -650,6 +650,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/ProDosModule.cpp
     src/opener/fs/ProDosReader.h
     src/opener/fs/ProDosReader.cpp
+    src/opener/modules/AppleDosModule.h
+    src/opener/modules/AppleDosModule.cpp
+    src/opener/fs/AppleDosReader.h
+    src/opener/fs/AppleDosReader.cpp
     src/opener/modules/RomFsModule.h
     src/opener/modules/RomFsModule.cpp
     src/opener/fs/RomFsReader.h
