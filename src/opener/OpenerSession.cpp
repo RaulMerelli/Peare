@@ -9,6 +9,7 @@
 #include "modules/MinixModule.h"
 #include "modules/ProDosModule.h"
 #include "modules/AppleDosModule.h"
+#include "modules/AcornDfsModule.h"
 #include "modules/JffsModule.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
@@ -168,6 +169,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::MAC_RESOURCE_FORK:
     case ModuleFormat::PRODOS:
     case ModuleFormat::APPLE_DOS:
+    case ModuleFormat::ACORN_DFS:
     case ModuleFormat::APPLE_SINGLE:
     case ModuleFormat::APPLE_DOUBLE:
     case ModuleFormat::MAC_BINARY:
@@ -449,6 +451,9 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && AppleDosModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::APPLE_DOS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && AcornDfsModule::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::ACORN_DFS;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile &&
             !entry.content && ProDosModule::hasPrefix(entry.data))
             nestedFormat = ModuleFormat::PRODOS;

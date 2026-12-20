@@ -157,7 +157,8 @@ enum class ModuleFormat {
     MINIX,
     ROMFS,
     PRODOS,
-    APPLE_DOS
+    APPLE_DOS,
+    ACORN_DFS
 };
 
 struct ModuleFormatInfo {

@@ -654,6 +654,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/AppleDosModule.cpp
     src/opener/fs/AppleDosReader.h
     src/opener/fs/AppleDosReader.cpp
+    src/opener/modules/AcornDfsModule.h
+    src/opener/modules/AcornDfsModule.cpp
+    src/opener/fs/AcornDfsReader.h
+    src/opener/fs/AcornDfsReader.cpp
     src/opener/modules/RomFsModule.h
     src/opener/modules/RomFsModule.cpp
     src/opener/fs/RomFsReader.h

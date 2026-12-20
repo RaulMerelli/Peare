@@ -37,6 +37,7 @@
 #include "MinixModule.h"
 #include "ProDosModule.h"
 #include "AppleDosModule.h"
+#include "AcornDfsModule.h"
 #include "RomFsModule.h"
 #include "JffsModule.h"
 #include "Ascii85Module.h"
@@ -949,6 +950,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::PRODOS, 0, QStringLiteral("ProDOS volume"), {}};
     if (AppleDosModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::APPLE_DOS, 0, QStringLiteral("Apple DOS volume"), {}};
+    if (AcornDfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::ACORN_DFS, 0, QStringLiteral("Acorn DFS volume"), {}};
     if (ErofsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (JffsModule::hasPrefix(file.peek(60)) ||
@@ -2009,6 +2012,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::PRODOS, 0, QStringLiteral("ProDOS volume"), {}};
     if (AppleDosModule::hasPrefix(data))
         return {ModuleFormat::APPLE_DOS, 0, QStringLiteral("Apple DOS volume"), {}};
+    if (AcornDfsModule::hasPrefix(data))
+        return {ModuleFormat::ACORN_DFS, 0, QStringLiteral("Acorn DFS volume"), {}};
     if (JffsModule::hasPrefix(data))
         return {ModuleFormat::JFFS, 0, QStringLiteral("JFFS volume"), {}};
     if (Jffs2Module::hasPrefix(data))
@@ -2479,6 +2484,8 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         return {ModuleFormat::PRODOS, 0, QStringLiteral("ProDOS volume"), {}};
     if (AppleDosModule::hasPrefix(data))
         return {ModuleFormat::APPLE_DOS, 0, QStringLiteral("Apple DOS volume"), {}};
+    if (AcornDfsModule::hasPrefix(data))
+        return {ModuleFormat::ACORN_DFS, 0, QStringLiteral("Acorn DFS volume"), {}};
     if (JffsModule::hasPrefix(data))
         return {ModuleFormat::JFFS, 0, QStringLiteral("JFFS volume"), {}};
     if (Jffs2Module::hasPrefix(data))
@@ -2811,6 +2818,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::ROMFS: return QStringLiteral("ROMFS");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");
     case ModuleFormat::APPLE_DOS: return QStringLiteral("Apple DOS");
+    case ModuleFormat::ACORN_DFS: return QStringLiteral("Acorn DFS");
     case ModuleFormat::JFFS: return QStringLiteral("JFFS");
     case ModuleFormat::SEVEN_ZIP: return QStringLiteral("7-Zip");
     case ModuleFormat::RAR4: return QStringLiteral("RAR4");
