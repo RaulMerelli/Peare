@@ -45,6 +45,7 @@ package-specific limits on ZIP-based files.
 | JFFS2 file system | Standalone flash images; see [JFFS2](formats/JFFS2.md) for codec and verification coverage | Yes | No |
 | JFFS file system | Version 1 flash images; see [JFFS](formats/JFFS.md) for coverage | Yes | No |
 | EROFS file system | Block and chunk layouts, compressed extents, fragments and metadata boxes; see [EROFS](formats/EROFS.md) | Yes | No |
+| F2FS file system | Checkpoint, NAT, inline and indexed data, sparse files and compressed clusters; see [F2FS](formats/F2FS.md) | Yes | No |
 | MINIX file system | V1, V2 and V3; see [MINIX](formats/MINIX.md) for coverage | Yes | No |
 | ROMFS file system | Standard big-endian ROMFS; see [ROMFS](formats/ROMFS.md) for coverage | Yes | No |
 | ProDOS file system | Raw ProDOS block-order and DOS 3.3 sector-order images; seedling, sapling, tree, and GS/OS forks; see [ProDOS](formats/PRODOS.md) | Yes | No |

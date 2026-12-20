@@ -160,7 +160,8 @@ enum class ModuleFormat {
     APPLE_DOS,
     ACORN_DFS,
     WATFORD_DFS,
-    ADFS
+    ADFS,
+    F2FS
 };
 
 struct ModuleFormatInfo {

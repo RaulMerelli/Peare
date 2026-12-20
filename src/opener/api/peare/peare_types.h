@@ -234,7 +234,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_APPLE_DOS,
     PEARE_CONTAINER_ACORN_DFS,
     PEARE_CONTAINER_WATFORD_DFS,
-    PEARE_CONTAINER_ADFS
+    PEARE_CONTAINER_ADFS,
+    PEARE_CONTAINER_F2FS
 } peare_container_format;
 
 typedef enum peare_platform {

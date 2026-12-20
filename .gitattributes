@@ -1,5 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+tests/formats/f2fs/samples/*.zst binary
+tests/formats/f2fs/samples/*.gz binary
 tests/formats/unreal-pak/fixtures/*.pak binary
 tests/formats/unreal-pak/fixtures/encrypted/*.pak binary
 tests/formats/ace/fixtures/*.ace binary

@@ -6,6 +6,7 @@
 #include "modules/SpiffsModule.h"
 #include "modules/Jffs2Module.h"
 #include "modules/ErofsModule.h"
+#include "modules/F2fsModule.h"
 #include "modules/MinixModule.h"
 #include "modules/ProDosModule.h"
 #include "modules/AppleDosModule.h"
@@ -129,6 +130,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::SPIFFS:
     case ModuleFormat::JFFS2:
     case ModuleFormat::Erofs:
+    case ModuleFormat::F2FS:
     case ModuleFormat::MINIX:
     case ModuleFormat::ROMFS:
     case ModuleFormat::JFFS:
@@ -443,6 +445,9 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && ErofsModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::Erofs;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && F2fsModule::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::F2FS;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && MinixModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::MINIX;

@@ -42,12 +42,14 @@ inline bool copyLzoMatch(std::vector<std::uint8_t>* out, std::size_t distance, s
 }
 
 inline std::vector<std::uint8_t> decompressLzo1xBlock(const std::vector<std::uint8_t>& src,
-                                               std::size_t expected) {
+                                               std::size_t expected, bool allowRle = false) {
     std::vector<std::uint8_t> out;
     out.reserve(expected);
     if (src.empty()) return out;
 
     std::size_t inPos = 0;
+    const bool rle = allowRle && src.size() >= 5 && src[0] == 17 && src[1] == 1;
+    if (rle) inPos = 2;
     LzoState state = LzoState::Literal;
     const std::uint8_t first = src[inPos];
     if (first > 17) {
@@ -82,6 +84,19 @@ inline std::vector<std::uint8_t> decompressLzo1xBlock(const std::vector<std::uin
             if (inPos >= src.size()) return std::vector<std::uint8_t>();
             distance = (std::size_t(src[inPos++]) << 2) + (op >> 2) + offset;
         } else if (op <= 31) {
+            if (rle && (op & 0xf8) == 0x18 && inPos + 3 <= src.size() &&
+                (src[inPos] & 0xfc) == 0xfc && src[inPos + 1] == 0xff) {
+                const std::size_t run = 4 + (op & 7) + (std::size_t(src[inPos + 2]) << 3);
+                const unsigned tail = src[inPos] & 3;
+                inPos += 3;
+                if (out.size() > expected || run > expected - out.size())
+                    return std::vector<std::uint8_t>();
+                out.insert(out.end(), run, 0);
+                if (!copyLzoLiteral(src, &inPos, &out, tail, expected))
+                    return std::vector<std::uint8_t>();
+                state = tail ? LzoState::ShortMatch : LzoState::Literal;
+                continue;
+            }
             if ((op & 0x07) == 0) {
                 if (!readLzoLength(src, &inPos, 9, &matchLen))
                     return std::vector<std::uint8_t>();
