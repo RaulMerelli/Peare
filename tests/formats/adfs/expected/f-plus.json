@@ -1,0 +1,677 @@
+{
+  "container_format": "ADFS",
+  "tree": [
+    {
+      "path": "DIR",
+      "size": 0,
+      "is_container": true,
+      "format": "ADFS",
+      "sha256": ""
+    },
+    {
+      "path": "DIR/DATA",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "DIR/MARK",
+      "size": 6,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "ed5b8120601641c516d02ed9dc643a59648524248d5e2af877da39ea253c723e"
+    },
+    {
+      "path": "LARGE",
+      "size": 11200,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "18744119aba89757d2547120358bfa988c3d54d0f5e4b607ccd2a31834741eca"
+    },
+    {
+      "path": "LongFilenameForBigDirectory",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry00",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry01",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry02",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry03",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry04",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry05",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry06",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry07",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry08",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry09",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry10",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry11",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry12",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry13",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry14",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry15",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry16",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry17",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry18",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry19",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry20",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry21",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry22",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry23",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry24",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry25",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry26",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry27",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry28",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry29",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry30",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry31",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry32",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry33",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry34",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry35",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry36",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry37",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry38",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry39",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry40",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry41",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry42",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry43",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry44",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry45",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry46",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry47",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry48",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry49",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry50",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry51",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry52",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry53",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry54",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry55",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry56",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry57",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry58",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry59",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry60",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry61",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry62",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry63",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry64",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry65",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry66",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry67",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry68",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry69",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry70",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry71",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry72",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry73",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry74",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry75",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry76",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry77",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry78",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry79",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry80",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry81",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry82",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry83",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry84",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry85",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry86",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry87",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry88",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "ManyNamedEntry89",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "SMALL",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    }
+  ]
+}

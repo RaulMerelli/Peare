@@ -11,6 +11,7 @@
 #include "modules/AppleDosModule.h"
 #include "modules/AcornDfsModule.h"
 #include "modules/WatfordDfsModule.h"
+#include "modules/AdfsModule.h"
 #include "modules/JffsModule.h"
 #include "modules/UnrealPakModule.h"
 #include "modules/LzmaModule.h"
@@ -172,6 +173,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::APPLE_DOS:
     case ModuleFormat::ACORN_DFS:
     case ModuleFormat::WATFORD_DFS:
+    case ModuleFormat::ADFS:
     case ModuleFormat::APPLE_SINGLE:
     case ModuleFormat::APPLE_DOUBLE:
     case ModuleFormat::MAC_BINARY:
@@ -453,6 +455,12 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && AppleDosModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::APPLE_DOS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && AdfsModule::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::ADFS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && !entry.content &&
+            AdfsModule::hasPrefix(entry.data))
+            nestedFormat = ModuleFormat::ADFS;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && WatfordDfsModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::WATFORD_DFS;

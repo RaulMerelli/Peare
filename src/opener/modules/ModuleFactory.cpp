@@ -118,6 +118,7 @@
 #include "AppleDosModule.h"
 #include "AcornDfsModule.h"
 #include "WatfordDfsModule.h"
+#include "AdfsModule.h"
 #include "RomFsModule.h"
 #include "JffsModule.h"
 #include "UdfModule.h"
@@ -210,6 +211,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::APPLE_DOS ||
         format == ModuleFormat::ACORN_DFS ||
         format == ModuleFormat::WATFORD_DFS ||
+        format == ModuleFormat::ADFS ||
         format == ModuleFormat::ROMFS) return true;
     return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK || format == ModuleFormat::LITTLEFS || format == ModuleFormat::SPIFFS || format == ModuleFormat::JFFS2 || format == ModuleFormat::JFFS ||
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
@@ -491,6 +493,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::PRODOS) return ProDosModule::open(filePath);
     if (info.format == ModuleFormat::APPLE_DOS) return AppleDosModule::open(filePath);
     if (info.format == ModuleFormat::WATFORD_DFS) return WatfordDfsModule::open(filePath);
+    if (info.format == ModuleFormat::ADFS) return AdfsModule::open(filePath);
     if (info.format == ModuleFormat::ACORN_DFS) return AcornDfsModule::open(filePath);
     if (info.format == ModuleFormat::ROMFS) return RomFsModule::open(filePath);
     if (info.format == ModuleFormat::JFFS) return JffsModule::open(filePath);
@@ -966,6 +969,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         AppleDosModule::hasHeader(disc)) detected.format = ModuleFormat::APPLE_DOS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
+        AdfsModule::hasHeader(disc)) detected.format = ModuleFormat::ADFS;
+    if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         WatfordDfsModule::hasHeader(disc)) detected.format = ModuleFormat::WATFORD_DFS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         AcornDfsModule::hasHeader(disc)) detected.format = ModuleFormat::ACORN_DFS;
@@ -1216,6 +1221,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return AppleDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::WATFORD_DFS)
         return WatfordDfsModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::ADFS)
+        return AdfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::ACORN_DFS)
         return AcornDfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::ROMFS) return RomFsModule::open(disc, sourceName, subPath);

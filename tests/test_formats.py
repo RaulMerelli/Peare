@@ -33,6 +33,7 @@ FORMATS = TESTS / "formats"
 _SKIP_NAMES = ("-flat.vmdk", "store.bin", ".gitattributes")
 _SKIP_SUFFIXES = {".md", ".txt"}
 _SKIP_FORMAT_FIXTURES = {
+    ("adfs", "hard-8mb.dsc"),
     ("daa", "encrypted.daa"),
     ("daa", "split-three.part01.daa"),
     ("daa", "split-three.part02.daa"),

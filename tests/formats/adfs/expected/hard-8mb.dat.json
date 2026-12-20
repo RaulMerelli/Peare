@@ -1,0 +1,40 @@
+{
+  "container_format": "ADFS",
+  "tree": [
+    {
+      "path": "DIR",
+      "size": 0,
+      "is_container": true,
+      "format": "ADFS",
+      "sha256": ""
+    },
+    {
+      "path": "DIR/DATA",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "DIR/MARK",
+      "size": 6,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "ed5b8120601641c516d02ed9dc643a59648524248d5e2af877da39ea253c723e"
+    },
+    {
+      "path": "LARGE",
+      "size": 2800000,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "bb31e269907c6e296500bea3366be0fd81e903d026fc08ac9c66b9389a3c6f0c"
+    },
+    {
+      "path": "SMALL",
+      "size": 28,
+      "is_container": false,
+      "format": "ADFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    }
+  ]
+}

@@ -658,6 +658,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/AcornDfsModule.cpp
     src/opener/modules/WatfordDfsModule.h
     src/opener/modules/WatfordDfsModule.cpp
+    src/opener/modules/AdfsModule.h
+    src/opener/modules/AdfsModule.cpp
+    src/opener/fs/AdfsReader.h
+    src/opener/fs/AdfsReader.cpp
     src/opener/fs/AcornDfsReader.h
     src/opener/fs/AcornDfsReader.cpp
     src/opener/modules/RomFsModule.h
