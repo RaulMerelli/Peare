@@ -116,6 +116,7 @@
 #include "F2fsModule.h"
 #include "Dc42Module.h"
 #include "DartModule.h"
+#include "TwoImgModule.h"
 #include "MinixModule.h"
 #include "ProDosModule.h"
 #include "AppleDosModule.h"
@@ -210,7 +211,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    if (format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS ||
+    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS ||
         format == ModuleFormat::APPLE_DOS ||
         format == ModuleFormat::ACORN_DFS ||
         format == ModuleFormat::WATFORD_DFS ||
@@ -495,6 +496,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::F2FS) return F2fsModule::open(filePath);
     if (info.format == ModuleFormat::DC42) return Dc42Module::open(filePath);
     if (info.format == ModuleFormat::DART) return DartModule::open(filePath);
+    if (info.format == ModuleFormat::TWOIMG) return TwoImgModule::open(filePath);
     if (info.format == ModuleFormat::MINIX) return MinixModule::open(filePath);
     if (info.format == ModuleFormat::PRODOS) return ProDosModule::open(filePath);
     if (info.format == ModuleFormat::APPLE_DOS) return AppleDosModule::open(filePath);
@@ -559,6 +561,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return Dc42Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::DART)
         return DartModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::TWOIMG)
+        return TwoImgModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::MINIX)
         return MinixModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::PRODOS)
@@ -1237,6 +1241,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::F2FS) return F2fsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::DC42) return Dc42Module::open(disc, sourceName);
     if (detected.format == ModuleFormat::DART) return DartModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::TWOIMG) return TwoImgModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::MINIX) return MinixModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::PRODOS) return ProDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::APPLE_DOS)
@@ -1441,6 +1446,7 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     if (F2fsModule::hasPrefix(data)) return F2fsModule::open(pakProbe, logicalName);
     if (Dc42Module::hasPrefix(data)) return Dc42Module::open(pakProbe, logicalName);
     if (DartModule::hasPrefix(data)) return DartModule::open(pakProbe, logicalName);
+    if (TwoImgModule::hasPrefix(data)) return TwoImgModule::open(pakProbe, logicalName);
     if (LittleFsModule::hasHeader(data.left(307)) || LittleFsModule::hasAlternateHeader(pakProbe))
         return LittleFsModule::open(pakProbe, logicalName);
     if (Jffs2Module::hasHeader(pakProbe)) return Jffs2Module::open(pakProbe, logicalName);

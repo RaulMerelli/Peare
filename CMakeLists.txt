@@ -648,6 +648,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/Dc42Module.cpp
     src/opener/modules/DartModule.h
     src/opener/modules/DartModule.cpp
+    src/opener/modules/TwoImgModule.h
+    src/opener/modules/TwoImgModule.cpp
+    src/opener/fs/AppleNibble.h
+    src/opener/fs/AppleNibble.cpp
     src/opener/fs/F2fsReader.h
     src/opener/fs/F2fsReader.cpp
     src/opener/modules/MinixModule.h

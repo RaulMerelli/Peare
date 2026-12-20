@@ -100,6 +100,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_F2FS: return QStringLiteral("F2FS");
     case PEARE_CONTAINER_DC42: return QStringLiteral("DC42");
     case PEARE_CONTAINER_DART: return QStringLiteral("DART");
+    case PEARE_CONTAINER_TWOIMG: return QStringLiteral("2IMG");
     case PEARE_CONTAINER_MINIX: return QStringLiteral("MINIX");
     case PEARE_CONTAINER_ROMFS: return QStringLiteral("ROMFS");
     case PEARE_CONTAINER_PRODOS: return QStringLiteral("ProDOS");

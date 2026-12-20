@@ -237,7 +237,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_ADFS,
     PEARE_CONTAINER_F2FS,
     PEARE_CONTAINER_DC42,
-    PEARE_CONTAINER_DART
+    PEARE_CONTAINER_DART,
+    PEARE_CONTAINER_TWOIMG
 } peare_container_format;
 
 typedef enum peare_platform {

@@ -1,0 +1,26 @@
+{
+  "container_format": "TWOIMG",
+  "tree": [
+    {
+      "path": "Comment",
+      "size": 23,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "c4ad6bde248441d48a40957f77eda1d987c0d32bcc2e17ef692852227b5499e1"
+    },
+    {
+      "path": "Disk data",
+      "size": 143360,
+      "is_container": true,
+      "format": "APPLE_DOS",
+      "sha256": ""
+    },
+    {
+      "path": "Disk data/HELLO.TXT",
+      "size": 256,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "58f5bef7fe8ebfff821a21422f1c23a306134e89d8b5965933e236ffe8157228"
+    }
+  ]
+}

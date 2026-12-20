@@ -1,0 +1,26 @@
+{
+  "container_format": "TWOIMG",
+  "tree": [
+    {
+      "path": "Disk data",
+      "size": 143360,
+      "is_container": true,
+      "format": "APPLE_DOS",
+      "sha256": ""
+    },
+    {
+      "path": "Disk data/HELLO.TXT",
+      "size": 256,
+      "is_container": false,
+      "format": "APPLE_DOS",
+      "sha256": "58f5bef7fe8ebfff821a21422f1c23a306134e89d8b5965933e236ffe8157228"
+    },
+    {
+      "path": "Nibble data",
+      "size": 232960,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "5bdde5871404ab7e48f00ce90c1bd65a575c86f072be035ff877820d5738c06a"
+    }
+  ]
+}

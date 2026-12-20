@@ -435,3 +435,9 @@ They compare the exposed data and tags and open nested ProDOS volumes. See the
 
 DART ABI tests compare decoded data and tags with hashes of the independent
 source disk. See the [fixture record](../../tests/formats/dart/fixtures/README.md).
+
+## 2IMG Tests
+
+`tests/test_twoimg_abi.py` checks original sections, nested filesystem
+extraction and independent sector hashes for CiderPress II 2IMG fixtures.
+See the [fixture notes](../../tests/formats/twoimg/fixtures/README.md).

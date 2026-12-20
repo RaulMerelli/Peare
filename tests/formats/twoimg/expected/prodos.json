@@ -1,0 +1,33 @@
+{
+  "container_format": "TWOIMG",
+  "tree": [
+    {
+      "path": "Comment",
+      "size": 31,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "e7b2b0e7410414b33db0bfc13642ddc280a0bf3ed4a84740641fab4349899d59"
+    },
+    {
+      "path": "Creator data",
+      "size": 37,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "Disk data",
+      "size": 819200,
+      "is_container": true,
+      "format": "PRODOS",
+      "sha256": ""
+    },
+    {
+      "path": "Disk data/HELLO.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    }
+  ]
+}
