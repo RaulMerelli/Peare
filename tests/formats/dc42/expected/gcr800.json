@@ -1,0 +1,26 @@
+{
+  "container_format": "DC42",
+  "tree": [
+    {
+      "path": "Disk data",
+      "size": 819200,
+      "is_container": true,
+      "format": "PRODOS",
+      "sha256": ""
+    },
+    {
+      "path": "Disk data/HELLO.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "PRODOS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "Sector tags",
+      "size": 9600,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "e9a15a094703faaea3fdf53af7e04da21717008ab4bb228799712b2fced03c65"
+    }
+  ]
+}

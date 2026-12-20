@@ -36,7 +36,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 - 3FS; UBIFS with its UBI layer; YAFFS; LogFS; CHFS; JesFS; NOVA; WAFL; and Microsoft flash FFS1/FFS2 (distinct from the unrelated Amiga and BSD FFS names).
 - Embedded and commercial families: Reliance, Reliance Nitro, Reliance Velocity/Edge/Assure, Segger emFile, TrueFFS, ExtremeFFS, LSFS, TFAT, Palm NVFS, and XCFiles/exFAT implementations.
-- Cisco ASDM `.img`; Apple floppy DC42 and DART; Amiga DMS images. For raw-flash formats, preserve the distinction between a filesystem image, NAND/NOR geometry, and any UBI/translation layer.
+- Cisco ASDM `.img`; Apple DART; Amiga DMS images. [Apple Disk Copy 4.2](formats/DC42.md) is supported separately. For raw-flash formats, preserve the distinction between a filesystem image, NAND/NOR geometry, and any UBI/translation layer.
 
 #### Record-oriented, mainframe, and structured storage
 
@@ -66,7 +66,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - VMware: VMDK extent/layout variants, including monolithic and split flat/sparse, streamOptimized, hosted sparse, and VMFS-oriented variants; descriptor/extent combinations and parent chains.
 - VirtualBox and other hypervisors: VDI fixed/dynamic/differencing; Parallels `.hdd` bundles and `.hds` extents; Virtuozzo/OpenVZ ploop images, deltas, and snapshot metadata; Xen XVA/VHD variants; Virtual PC/Connectix VHD.
 - Apple: UDIF `.dmg`, sparse `.sparseimage`, banded `.sparsebundle`, and modern sparse ASIF images; validate container and inner partition/filesystem layers separately.
-- Emulator and legacy hardfiles: Amiga `.hdf`; `.hda`; 86Box `.hdx`; PC-98 `.nhd`; generic `.dsk`; Bochs images; Apple DC42/DART; and other documented emulator-specific layouts.
+- Emulator and legacy hardfiles: Amiga `.hdf`; `.hda`; 86Box `.hdx`; PC-98 `.nhd`; generic `.dsk`; Bochs images; Apple DART; and other documented emulator-specific layouts.
 - Optical/removable images and containers: ISO 9660/UDF, CUE/BIN, CCD/IMG/SUB, MDS/MDF, NRG, CHD, CSO, and other track-based or compressed disc images. Keep these distinct from hard-disk virtual formats even when they use `.img` or `.bin`.
 - Include the requested suffixes explicitly in discovery/tests: `.raw`, `.img`, `.bin`, `.hdd`, `.hds`, `.qed`, `.cow`, `.vhds`/`.vhdset`, `.avhd`, `.avhdx`, `.dmg`, `.sparseimage`, `.sparsebundle`, `.hdf`, `.hda`, `.hdx`, `.nhd`, `.dsk`, plus Bochs and ploop images (whose filenames/layouts are not standardized to one suffix).
 - VDI, Parallels HDD, QCOW/QCOW2, VHD/VHDX, VMDK, XVA, raw floppy/disk, and selected optical images already appear in the support matrix. For them, target the missing variants and coverage, not a duplicate format claim.

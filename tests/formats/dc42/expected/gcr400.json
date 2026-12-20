@@ -1,0 +1,19 @@
+{
+  "container_format": "DC42",
+  "tree": [
+    {
+      "path": "Disk data",
+      "size": 409600,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "2630923dca93fda358e090b3cc2ad4cc3bfa573ec69e387c0a39ceb2fb439567"
+    },
+    {
+      "path": "Sector tags",
+      "size": 4800,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "24ddaa4710480313757f965c38d60208a334556cb244f830d5006a893edd8da7"
+    }
+  ]
+}

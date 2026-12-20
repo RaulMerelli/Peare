@@ -161,7 +161,8 @@ enum class ModuleFormat {
     ACORN_DFS,
     WATFORD_DFS,
     ADFS,
-    F2FS
+    F2FS,
+    DC42
 };
 
 struct ModuleFormatInfo {

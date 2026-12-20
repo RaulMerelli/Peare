@@ -111,6 +111,7 @@ package-specific limits on ZIP-based files.
 | `.adz` | Amiga compressed floppy image | Single-member GZIP stream containing an 880 KiB floppy image with a valid Amiga DOS file system | Yes | No |
 | `.img`, `.ima`, `.vfd` | Raw floppy image | Standard raw floppy images | Yes | Yes |
 | `.imz` | WinImage floppy image | Unencrypted ZIP-compatible image with one standard-capacity `.ima` or `.img` member | Yes | No |
+| `.image`, `.dc42` | Apple Disk Copy 4.2 | GCR and MFM disk data, optional sector tags and checksums; see [DC42](formats/DC42.md). | Yes | No |
 | `.dsk` | OS/2 XDF floppy image | 3.5-inch, 1.84 MiB XDF | Yes | Yes |
 | `.img`, `.ima`, `.raw` | Raw MBR/GPT disk | MBR and GPT partitioned disks | Yes | Yes |
 | varies | Apple Partition Map | Partitioned disk images | Yes | No |

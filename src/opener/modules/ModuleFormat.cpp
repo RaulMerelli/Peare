@@ -35,6 +35,7 @@
 #include "Jffs2Module.h"
 #include "ErofsModule.h"
 #include "F2fsModule.h"
+#include "Dc42Module.h"
 #include "MinixModule.h"
 #include "ProDosModule.h"
 #include "AppleDosModule.h"
@@ -963,6 +964,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (F2fsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::F2FS, 0, QStringLiteral("F2FS volume"), {}};
+    if (Dc42Module::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::DC42, 0, QStringLiteral("Apple Disk Copy 4.2"), {}};
     if (JffsModule::hasPrefix(file.peek(60)) ||
         (flashPrefix.size() == 12 && quint8(flashPrefix[0]) == 0xff &&
          quint8(flashPrefix[1]) == 0xff && quint8(flashPrefix[2]) == 0xff &&
@@ -2017,6 +2020,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (F2fsModule::hasPrefix(data))
         return {ModuleFormat::F2FS, 0, QStringLiteral("F2FS volume"), {}};
+    if (Dc42Module::hasPrefix(data))
+        return {ModuleFormat::DC42, 0, QStringLiteral("Apple Disk Copy 4.2"), {}};
     if (MinixModule::hasPrefix(data))
         return {ModuleFormat::MINIX, 0, QStringLiteral("MINIX volume"), {}};
     if (ProDosModule::hasPrefix(data))
@@ -2495,6 +2500,8 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (F2fsModule::hasPrefix(data))
         return {ModuleFormat::F2FS, 0, QStringLiteral("F2FS volume"), {}};
+    if (Dc42Module::hasPrefix(data))
+        return {ModuleFormat::DC42, 0, QStringLiteral("Apple Disk Copy 4.2"), {}};
     if (MinixModule::hasPrefix(data))
         return {ModuleFormat::MINIX, 0, QStringLiteral("MINIX volume"), {}};
     if (ProDosModule::hasPrefix(data))
@@ -2836,6 +2843,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::JFFS2: return QStringLiteral("JFFS2");
     case ModuleFormat::Erofs: return QStringLiteral("EROFS");
     case ModuleFormat::F2FS: return QStringLiteral("F2FS");
+    case ModuleFormat::DC42: return QStringLiteral("DC42");
     case ModuleFormat::MINIX: return QStringLiteral("MINIX");
     case ModuleFormat::ROMFS: return QStringLiteral("ROMFS");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");

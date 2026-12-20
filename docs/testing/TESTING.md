@@ -428,3 +428,7 @@ The DOS FAT12 test uses Peare rollback-journal state fixtures next to a
 disposable copy. It checks legacy and checksummed recovery, then rejects
 malformed or corrupted journals without changing the image. These fixtures are
 not filesystem samples.
+
+Disk Copy 4.2 ABI tests use independently generated CiderPress II images.
+They compare the exposed data and tags and open nested ProDOS volumes. See the
+[fixture record](../../tests/formats/dc42/fixtures/README.md) for limitations.
