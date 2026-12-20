@@ -125,6 +125,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::JFFS2:
     case ModuleFormat::Erofs:
     case ModuleFormat::MINIX:
+    case ModuleFormat::ROMFS:
     case ModuleFormat::JFFS:
     case ModuleFormat::UDF:
     case ModuleFormat::EXFAT:
@@ -748,6 +749,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("HPFS_FILE") ||
             entry.type == QStringLiteral("SQUASHFS_FILE") ||
             entry.type == QStringLiteral("CRAMFS_FILE") ||
+            entry.type == QStringLiteral("ROMFS_FILE") ||
             entry.type == QStringLiteral("HFS_FILE") ||
             entry.type == QStringLiteral("BTRFS_FILE") ||
             entry.type == QStringLiteral("LVM_LOGICAL_VOLUME") ||

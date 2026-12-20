@@ -154,7 +154,8 @@ enum class ModuleFormat {
     JFFS2,
     JFFS,
     Erofs,
-    MINIX
+    MINIX,
+    ROMFS
 };
 
 struct ModuleFormatInfo {

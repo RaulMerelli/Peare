@@ -646,6 +646,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/MinixModule.cpp
     src/opener/fs/MinixReader.h
     src/opener/fs/MinixReader.cpp
+    src/opener/modules/RomFsModule.h
+    src/opener/modules/RomFsModule.cpp
+    src/opener/fs/RomFsReader.h
+    src/opener/fs/RomFsReader.cpp
     src/opener/modules/JffsModule.h
     src/opener/modules/JffsModule.cpp
     src/opener/fs/JffsReader.h

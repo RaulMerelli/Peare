@@ -1,0 +1,33 @@
+{
+  "container_format": "ROMFS",
+  "tree": [
+    {
+      "path": "README.txt",
+      "size": 81,
+      "is_container": false,
+      "format": "ROMFS",
+      "sha256": "8d2477e04a9be266c2bef0fe13e8e960ce87584116c1868826f666cc36ed524a"
+    },
+    {
+      "path": "nested",
+      "size": 0,
+      "is_container": true,
+      "format": "ROMFS",
+      "sha256": ""
+    },
+    {
+      "path": "nested/empty.txt",
+      "size": 0,
+      "is_container": false,
+      "format": "ROMFS",
+      "sha256": ""
+    },
+    {
+      "path": "nested/payload.bin",
+      "size": 69,
+      "is_container": false,
+      "format": "ROMFS",
+      "sha256": "91dc0ffcefb9b9e5eed6882ff6017697a9c1f465ef00310e9698efe842185c0a"
+    }
+  ]
+}
