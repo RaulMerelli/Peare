@@ -164,7 +164,8 @@ enum class ModuleFormat {
     F2FS,
     DC42,
     DART,
-    TWOIMG
+    TWOIMG,
+    PASCAL
 };
 
 struct ModuleFormatInfo {

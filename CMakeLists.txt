@@ -662,6 +662,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/ProDosModule.cpp
     src/opener/fs/ProDosReader.h
     src/opener/fs/ProDosReader.cpp
+    src/opener/modules/PascalModule.h
+    src/opener/modules/PascalModule.cpp
+    src/opener/fs/PascalReader.h
+    src/opener/fs/PascalReader.cpp
     src/opener/modules/AppleDosModule.h
     src/opener/modules/AppleDosModule.cpp
     src/opener/fs/AppleDosReader.h

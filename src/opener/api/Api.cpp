@@ -243,6 +243,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::MINIX: return PEARE_CONTAINER_MINIX;
     case peare::ModuleFormat::ROMFS: return PEARE_CONTAINER_ROMFS;
     case peare::ModuleFormat::PRODOS: return PEARE_CONTAINER_PRODOS;
+    case peare::ModuleFormat::PASCAL: return PEARE_CONTAINER_PASCAL;
     case peare::ModuleFormat::APPLE_DOS: return PEARE_CONTAINER_APPLE_DOS;
     case peare::ModuleFormat::ACORN_DFS: return PEARE_CONTAINER_ACORN_DFS;
     case peare::ModuleFormat::WATFORD_DFS: return PEARE_CONTAINER_WATFORD_DFS;

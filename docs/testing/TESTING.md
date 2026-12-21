@@ -441,3 +441,10 @@ source disk. See the [fixture record](../../tests/formats/dart/fixtures/README.m
 `tests/test_twoimg_abi.py` checks original sections, nested filesystem
 extraction and independent sector hashes for CiderPress II 2IMG fixtures.
 See the [fixture notes](../../tests/formats/twoimg/fixtures/README.md).
+
+## Apple Pascal Tests
+
+`tests/test_apple_pascal_abi.py` checks block and DOS sector order, directory
+entries crossing block boundaries, positioned reads, and nested opening against
+CiderPress II output and project-owned payloads. See the
+[fixture notes](../../tests/formats/apple_pascal/fixtures/README.md).

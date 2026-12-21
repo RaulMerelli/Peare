@@ -1,0 +1,19 @@
+{
+  "container_format": "PASCAL",
+  "tree": [
+    {
+      "path": "BIG.TEXT",
+      "size": 1084,
+      "is_container": false,
+      "format": "PASCAL",
+      "sha256": "31a6411043f82a6ae55b47fb0143211b2b1457a773ddec57479fc223f985675f"
+    },
+    {
+      "path": "HELLO.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "PASCAL",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    }
+  ]
+}

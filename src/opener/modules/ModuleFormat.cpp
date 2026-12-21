@@ -40,6 +40,7 @@
 #include "TwoImgModule.h"
 #include "MinixModule.h"
 #include "ProDosModule.h"
+#include "PascalModule.h"
 #include "AppleDosModule.h"
 #include "AcornDfsModule.h"
 #include "WatfordDfsModule.h"
@@ -954,6 +955,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::MINIX, 0, QStringLiteral("MINIX volume"), {}};
     if (ProDosModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::PRODOS, 0, QStringLiteral("ProDOS volume"), {}};
+    if (PascalModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::PASCAL, 0, QStringLiteral("Apple Pascal volume"), {}};
     if (AppleDosModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::APPLE_DOS, 0, QStringLiteral("Apple DOS volume"), {}};
     if (WatfordDfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2036,6 +2039,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::MINIX, 0, QStringLiteral("MINIX volume"), {}};
     if (ProDosModule::hasPrefix(data))
         return {ModuleFormat::PRODOS, 0, QStringLiteral("ProDOS volume"), {}};
+    if (PascalModule::hasPrefix(data))
+        return {ModuleFormat::PASCAL, 0, QStringLiteral("Apple Pascal volume"), {}};
     if (AppleDosModule::hasPrefix(data))
         return {ModuleFormat::APPLE_DOS, 0, QStringLiteral("Apple DOS volume"), {}};
     if (WatfordDfsModule::hasPrefix(data))
@@ -2520,6 +2525,8 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         return {ModuleFormat::MINIX, 0, QStringLiteral("MINIX volume"), {}};
     if (ProDosModule::hasPrefix(data))
         return {ModuleFormat::PRODOS, 0, QStringLiteral("ProDOS volume"), {}};
+    if (PascalModule::hasPrefix(data))
+        return {ModuleFormat::PASCAL, 0, QStringLiteral("Apple Pascal volume"), {}};
     if (AppleDosModule::hasPrefix(data))
         return {ModuleFormat::APPLE_DOS, 0, QStringLiteral("Apple DOS volume"), {}};
     if (WatfordDfsModule::hasPrefix(data))
@@ -2863,6 +2870,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::MINIX: return QStringLiteral("MINIX");
     case ModuleFormat::ROMFS: return QStringLiteral("ROMFS");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");
+    case ModuleFormat::PASCAL: return QStringLiteral("Apple Pascal");
     case ModuleFormat::APPLE_DOS: return QStringLiteral("Apple DOS");
     case ModuleFormat::ACORN_DFS: return QStringLiteral("Acorn DFS");
     case ModuleFormat::WATFORD_DFS: return QStringLiteral("Watford DFS");
