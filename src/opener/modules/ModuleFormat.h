@@ -167,7 +167,8 @@ enum class ModuleFormat {
     TWOIMG,
     PASCAL,
     CPM,
-    HFS
+    HFS,
+    MFS
 };
 
 struct ModuleFormatInfo {

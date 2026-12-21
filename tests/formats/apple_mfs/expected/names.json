@@ -1,0 +1,40 @@
+{
+  "container_format": "MFS",
+  "tree": [
+    {
+      "path": "%2E",
+      "size": 37,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "%2E%2E",
+      "size": 37,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "A%25B",
+      "size": 37,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "A%2FB",
+      "size": 37,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "Café",
+      "size": 37,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    }
+  ]
+}

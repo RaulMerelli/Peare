@@ -608,6 +608,9 @@ add_library(PeareOpener SHARED
     src/opener/fs/HfsPlusReader.cpp
     src/opener/fs/HfsReader.h
     src/opener/fs/HfsReader.cpp
+    src/opener/fs/MacRoman.h
+    src/opener/fs/MfsReader.h
+    src/opener/fs/MfsReader.cpp
     src/opener/fs/DmgDisk.h
     src/opener/fs/DmgDisk.cpp
     src/opener/fs/BtrfsReader.h
@@ -767,6 +770,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/HfsPlusModule.cpp
     src/opener/modules/HfsModule.h
     src/opener/modules/HfsModule.cpp
+    src/opener/modules/MfsModule.h
+    src/opener/modules/MfsModule.cpp
     src/opener/modules/DmgModule.h
     src/opener/modules/DmgModule.cpp
     src/opener/modules/BtrfsModule.h

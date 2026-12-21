@@ -1,0 +1,40 @@
+{
+  "container_format": "MFS",
+  "tree": [
+    {
+      "path": "Dual Fork",
+      "size": 0,
+      "is_container": true,
+      "format": "MFS",
+      "sha256": ""
+    },
+    {
+      "path": "Dual Fork/Data Fork",
+      "size": 28,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    },
+    {
+      "path": "Dual Fork/Resource Fork",
+      "size": 25,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": "ad3f61a078f9c4d3e45520983aff7ce94e9b6c25a63ac740c5bd01453c1eb17b"
+    },
+    {
+      "path": "Empty",
+      "size": 0,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": ""
+    },
+    {
+      "path": "Hello",
+      "size": 37,
+      "is_container": false,
+      "format": "MFS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    }
+  ]
+}

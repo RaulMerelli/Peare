@@ -43,6 +43,7 @@
 #include "PascalModule.h"
 #include "CpmModule.h"
 #include "HfsModule.h"
+#include "MfsModule.h"
 #include "AppleDosModule.h"
 #include "AcornDfsModule.h"
 #include "WatfordDfsModule.h"
@@ -971,6 +972,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::CPM, 0, QStringLiteral("Apple II CP/M volume"), {}};
     if (HfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::HFS, 0, QStringLiteral("Macintosh HFS volume"), {}};
+    if (MfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::MFS, 0, QStringLiteral("Macintosh MFS volume"), {}};
     if (ErofsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (F2fsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2473,6 +2476,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
     }
     if (HfsModule::hasPrefix(data))
         return {ModuleFormat::HFS, 0, QStringLiteral("Macintosh HFS volume"), {}};
+    if (MfsModule::hasPrefix(data))
+        return {ModuleFormat::MFS, 0, QStringLiteral("Macintosh MFS volume"), {}};
 
     // NTFS boot sector: "NTFS    " OEM name at offset 3 plus the 0x55AA signature.
     if (data.size() >= 512 &&
@@ -2517,6 +2522,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (MfsModule::hasPrefix(data))
+        return {ModuleFormat::MFS, 0, QStringLiteral("Macintosh MFS volume"), {}};
     if (HfsModule::hasPrefix(data))
         return {ModuleFormat::HFS, 0, QStringLiteral("Macintosh HFS volume"), {}};
     if (RomFsModule::hasPrefix(data))
@@ -2883,6 +2890,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::PASCAL: return QStringLiteral("Apple Pascal");
     case ModuleFormat::CPM: return QStringLiteral("CP/M");
     case ModuleFormat::HFS: return QStringLiteral("HFS");
+    case ModuleFormat::MFS: return QStringLiteral("MFS");
     case ModuleFormat::APPLE_DOS: return QStringLiteral("Apple DOS");
     case ModuleFormat::ACORN_DFS: return QStringLiteral("Acorn DFS");
     case ModuleFormat::WATFORD_DFS: return QStringLiteral("Watford DFS");

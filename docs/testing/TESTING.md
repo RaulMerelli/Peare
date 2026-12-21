@@ -461,3 +461,9 @@ ZIP nesting and the Disk Copy 4.2 wrapper. See [HFS fixtures](../../tests/format
 `tests/test_apple_cpm_abi.py` checks DOS and ProDOS sector order, the 800 KiB
 allocation layout, and multi-extent file reads against independent CiderPress II
 output. See the [fixture notes](../../tests/formats/apple_cpm/fixtures/README.md).
+
+## Macintosh MFS Tests
+
+`tests/test_apple_mfs_abi.py` checks flat directories, Mac Roman names, fork
+payloads, fragmented allocation chains, nested ZIP access and corrupt chains
+through the public ABI. See the [fixture notes](../../tests/formats/apple_mfs/fixtures/README.md).

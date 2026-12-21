@@ -12,6 +12,7 @@
 #include "modules/PascalModule.h"
 #include "modules/CpmModule.h"
 #include "modules/HfsModule.h"
+#include "modules/MfsModule.h"
 #include "modules/AppleDosModule.h"
 #include "modules/AcornDfsModule.h"
 #include "modules/WatfordDfsModule.h"
@@ -178,6 +179,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::PASCAL:
     case ModuleFormat::CPM:
     case ModuleFormat::HFS:
+    case ModuleFormat::MFS:
     case ModuleFormat::APPLE_DOS:
     case ModuleFormat::ACORN_DFS:
     case ModuleFormat::WATFORD_DFS:
@@ -494,6 +496,11 @@ static void probeResource(ResourceEntry& entry)
             nestedFormat = ModuleFormat::HFS;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && !entry.content &&
             HfsModule::hasPrefix(entry.data)) nestedFormat = ModuleFormat::HFS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && MfsModule::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::MFS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && !entry.content &&
+            MfsModule::hasPrefix(entry.data)) nestedFormat = ModuleFormat::MFS;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             (entry.content->capacity() == 143360 || entry.content->capacity() == 819200)) {
             const std::int64_t size = entry.content->capacity();
@@ -837,6 +844,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("CRAMFS_FILE") ||
             entry.type == QStringLiteral("ROMFS_FILE") ||
             entry.type == QStringLiteral("HFS_FILE") ||
+            entry.type == QStringLiteral("MFS_FILE") ||
             entry.type == QStringLiteral("BTRFS_FILE") ||
             entry.type == QStringLiteral("LVM_LOGICAL_VOLUME") ||
             entry.type == QStringLiteral("LINUX_RAID_VOLUME") ||
