@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).parent / "formats"
 FIXTURES = ROOT / "apple_cpm" / "fixtures"
 HELLO = ROOT / "dc42" / "payloads" / "HELLO.TXT"
-BIG = Path(__file__).resolve().parents[1] / "src" / "opener" / "fs" / "F2fsReader.cpp"
+BIG = FIXTURES.parent / "large-payload.bin"
 SMALL = ROOT / "xz" / "inputs" / "arm.bin"
 
 

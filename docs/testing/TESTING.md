@@ -449,6 +449,13 @@ entries crossing block boundaries, positioned reads, and nested opening against
 CiderPress II output and project-owned payloads. See the
 [fixture notes](../../tests/formats/apple_pascal/fixtures/README.md).
 
+## Classic HFS Tests
+
+The public Opener ABI reads CiderPress II HFS fixtures with nested directories,
+Mac Roman names, separate forks, multi-node catalogs and overflow extents.
+Tests compare payloads with the original inputs and exercise positioned reads,
+ZIP nesting and the Disk Copy 4.2 wrapper. See [HFS fixtures](../../tests/formats/apple_hfs/fixtures/README.md).
+
 ## Apple II CP/M Tests
 
 `tests/test_apple_cpm_abi.py` checks DOS and ProDOS sector order, the 800 KiB

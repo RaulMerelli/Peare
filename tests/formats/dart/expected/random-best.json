@@ -4,9 +4,23 @@
     {
       "path": "Disk data",
       "size": 819200,
+      "is_container": true,
+      "format": "HFS",
+      "sha256": ""
+    },
+    {
+      "path": "Disk data/random1.bin",
+      "size": 262144,
       "is_container": false,
-      "format": "UNKNOWN",
-      "sha256": "408e90668aedf479c3ce5cd671e5277fc066be122be565b99d55557f4f54da01"
+      "format": "HFS",
+      "sha256": "03629e08ef7b71e9745d03eecf0ee66685aa8045279dc0178b5d2d370c27e077"
+    },
+    {
+      "path": "Disk data/random2.bin",
+      "size": 262144,
+      "is_container": false,
+      "format": "HFS",
+      "sha256": "03629e08ef7b71e9745d03eecf0ee66685aa8045279dc0178b5d2d370c27e077"
     },
     {
       "path": "Sector tags",

@@ -4,9 +4,16 @@
     {
       "path": "Disk data",
       "size": 409600,
+      "is_container": true,
+      "format": "HFS",
+      "sha256": ""
+    },
+    {
+      "path": "Disk data/HELLO.TXT",
+      "size": 37,
       "is_container": false,
-      "format": "UNKNOWN",
-      "sha256": "2630923dca93fda358e090b3cc2ad4cc3bfa573ec69e387c0a39ceb2fb439567"
+      "format": "HFS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
     },
     {
       "path": "Sector tags",

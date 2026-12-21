@@ -606,6 +606,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/CramFsReader.cpp
     src/opener/fs/HfsPlusReader.h
     src/opener/fs/HfsPlusReader.cpp
+    src/opener/fs/HfsReader.h
+    src/opener/fs/HfsReader.cpp
     src/opener/fs/DmgDisk.h
     src/opener/fs/DmgDisk.cpp
     src/opener/fs/BtrfsReader.h
@@ -763,6 +765,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/CramFsModule.cpp
     src/opener/modules/HfsPlusModule.h
     src/opener/modules/HfsPlusModule.cpp
+    src/opener/modules/HfsModule.h
+    src/opener/modules/HfsModule.cpp
     src/opener/modules/DmgModule.h
     src/opener/modules/DmgModule.cpp
     src/opener/modules/BtrfsModule.h

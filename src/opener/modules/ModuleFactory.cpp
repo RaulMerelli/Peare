@@ -149,6 +149,7 @@
 #include "SquashFsModule.h"
 #include "CramFsModule.h"
 #include "HfsPlusModule.h"
+#include "HfsModule.h"
 #include "DmgModule.h"
 #include "BtrfsModule.h"
 #include "RegistryModule.h"
@@ -213,7 +214,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS || format == ModuleFormat::PASCAL || format == ModuleFormat::CPM ||
+    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS || format == ModuleFormat::PASCAL || format == ModuleFormat::CPM || format == ModuleFormat::HFS ||
         format == ModuleFormat::APPLE_DOS ||
         format == ModuleFormat::ACORN_DFS ||
         format == ModuleFormat::WATFORD_DFS ||
@@ -503,6 +504,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::PRODOS) return ProDosModule::open(filePath);
     if (info.format == ModuleFormat::PASCAL) return PascalModule::open(filePath);
     if (info.format == ModuleFormat::CPM) return CpmModule::open(filePath);
+    if (info.format == ModuleFormat::HFS) return HfsModule::open(filePath);
     if (info.format == ModuleFormat::APPLE_DOS) return AppleDosModule::open(filePath);
     if (info.format == ModuleFormat::WATFORD_DFS) return WatfordDfsModule::open(filePath);
     if (info.format == ModuleFormat::ADFS) return AdfsModule::open(filePath);
@@ -575,6 +577,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return PascalModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::CPM)
         return CpmModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::HFS)
+        return HfsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::APPLE_DOS)
         return AppleDosModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::WATFORD_DFS)
@@ -1005,6 +1009,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         AdfsModule::hasHeader(disc)) detected.format = ModuleFormat::ADFS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && CpmModule::hasHeader(disc))
         detected.format = ModuleFormat::CPM;
+    if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && HfsModule::hasHeader(disc))
+        detected.format = ModuleFormat::HFS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         WatfordDfsModule::hasHeader(disc)) detected.format = ModuleFormat::WATFORD_DFS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
@@ -1258,6 +1264,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::PRODOS) return ProDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::PASCAL) return PascalModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::CPM) return CpmModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::HFS) return HfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::APPLE_DOS)
         return AppleDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::WATFORD_DFS)

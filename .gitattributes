@@ -11,7 +11,12 @@ tests/formats/apple_pascal/fixtures/*.po binary
 tests/formats/apple_pascal/containers/*.zip binary
 tests/formats/apple_cpm/fixtures/*.do binary
 tests/formats/apple_cpm/fixtures/*.po binary
+tests/formats/apple_cpm/fixtures/*.bin binary
+tests/formats/apple_cpm/*.bin binary
 tests/formats/apple_cpm/containers/*.zip binary
+tests/formats/apple_hfs/fixtures/*.po binary
+tests/formats/apple_hfs/fixtures/*.image binary
+tests/formats/apple_hfs/containers/*.zip binary
 tests/formats/dc42/payloads/*.TXT -text
 tests/formats/unreal-pak/fixtures/*.pak binary
 tests/formats/unreal-pak/fixtures/encrypted/*.pak binary
