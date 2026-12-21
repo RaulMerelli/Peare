@@ -41,6 +41,7 @@
 #include "MinixModule.h"
 #include "ProDosModule.h"
 #include "PascalModule.h"
+#include "CpmModule.h"
 #include "AppleDosModule.h"
 #include "AcornDfsModule.h"
 #include "WatfordDfsModule.h"
@@ -965,6 +966,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::ACORN_DFS, 0, QStringLiteral("Acorn DFS volume"), {}};
     if (AdfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::ADFS, 0, QStringLiteral("Acorn ADFS volume"), {}};
+    if (CpmModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::CPM, 0, QStringLiteral("Apple II CP/M volume"), {}};
     if (ErofsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::Erofs, 0, QStringLiteral("EROFS volume"), {}};
     if (F2fsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2871,6 +2874,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::ROMFS: return QStringLiteral("ROMFS");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");
     case ModuleFormat::PASCAL: return QStringLiteral("Apple Pascal");
+    case ModuleFormat::CPM: return QStringLiteral("CP/M");
     case ModuleFormat::APPLE_DOS: return QStringLiteral("Apple DOS");
     case ModuleFormat::ACORN_DFS: return QStringLiteral("Acorn DFS");
     case ModuleFormat::WATFORD_DFS: return QStringLiteral("Watford DFS");

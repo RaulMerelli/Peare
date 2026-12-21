@@ -1,0 +1,180 @@
+{
+  "container_format": "CPM",
+  "tree": [
+    {
+      "path": "BIG.TEX",
+      "size": 1084,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "31a6411043f82a6ae55b47fb0143211b2b1457a773ddec57479fc223f985675f"
+    },
+    {
+      "path": "FILE00.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE01.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE02.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE03.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE04.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE05.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE06.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE07.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE08.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE09.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE10.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE11.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE12.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE13.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE14.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE15.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE16.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE17.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE18.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE19.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE20.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE21.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "FILE22.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "LARGE.BIN",
+      "size": 21747,
+      "is_container": false,
+      "format": "CPM",
+      "sha256": "042197eebd6e808126a687edb79aee62eb0dba1152586717501aab75d3504048"
+    }
+  ]
+}

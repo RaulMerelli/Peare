@@ -165,7 +165,8 @@ enum class ModuleFormat {
     DC42,
     DART,
     TWOIMG,
-    PASCAL
+    PASCAL,
+    CPM
 };
 
 struct ModuleFormatInfo {

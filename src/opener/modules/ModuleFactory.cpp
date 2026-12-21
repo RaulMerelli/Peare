@@ -120,6 +120,7 @@
 #include "MinixModule.h"
 #include "ProDosModule.h"
 #include "PascalModule.h"
+#include "CpmModule.h"
 #include "AppleDosModule.h"
 #include "AcornDfsModule.h"
 #include "WatfordDfsModule.h"
@@ -212,7 +213,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS || format == ModuleFormat::PASCAL ||
+    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS || format == ModuleFormat::PASCAL || format == ModuleFormat::CPM ||
         format == ModuleFormat::APPLE_DOS ||
         format == ModuleFormat::ACORN_DFS ||
         format == ModuleFormat::WATFORD_DFS ||
@@ -501,6 +502,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::MINIX) return MinixModule::open(filePath);
     if (info.format == ModuleFormat::PRODOS) return ProDosModule::open(filePath);
     if (info.format == ModuleFormat::PASCAL) return PascalModule::open(filePath);
+    if (info.format == ModuleFormat::CPM) return CpmModule::open(filePath);
     if (info.format == ModuleFormat::APPLE_DOS) return AppleDosModule::open(filePath);
     if (info.format == ModuleFormat::WATFORD_DFS) return WatfordDfsModule::open(filePath);
     if (info.format == ModuleFormat::ADFS) return AdfsModule::open(filePath);
@@ -571,6 +573,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return ProDosModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::PASCAL)
         return PascalModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::CPM)
+        return CpmModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::APPLE_DOS)
         return AppleDosModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::WATFORD_DFS)
@@ -999,6 +1003,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         AppleDosModule::hasHeader(disc)) detected.format = ModuleFormat::APPLE_DOS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         AdfsModule::hasHeader(disc)) detected.format = ModuleFormat::ADFS;
+    if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && CpmModule::hasHeader(disc))
+        detected.format = ModuleFormat::CPM;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
         WatfordDfsModule::hasHeader(disc)) detected.format = ModuleFormat::WATFORD_DFS;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() &&
@@ -1251,6 +1257,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::MINIX) return MinixModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::PRODOS) return ProDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::PASCAL) return PascalModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::CPM) return CpmModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::APPLE_DOS)
         return AppleDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::WATFORD_DFS)
@@ -1732,7 +1739,9 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     if (direct.format == ModuleFormat::EGG)
         return EggModule::open(data, logicalName, password);
 
-    const ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(data);
+    ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(data);
+    if (detected.format == ModuleFormat::Unknown && CpmModule::hasImage(data))
+        detected.format = ModuleFormat::CPM;
     if (detected.format == ModuleFormat::PE) {
         ModulePtr sfx = SevenZipModule::openSfx(data, logicalName, password);
         if (sfx) return sfx;

@@ -70,7 +70,7 @@ generated data or a fixture.
 | [BZIP2 format specification](https://github.com/dsnet/compress/blob/master/doc/bzip2-format.pdf) | BZIP2 block and stream decoding | Format reference only |
 | [XAR format reference](https://github.com/mackyle/xar/wiki/xarformat) | XAR header, table of contents, and heap | Format reference only |
 | [DiscUtils](https://github.com/LTRData/DiscUtils) | Byte-store design reference | This reference is separate from the DiscUtils code listed in the ported-code table. |
-| [CiderPress II](https://github.com/fadden/CiderPress2/tree/v1.2.0) | Disk Copy, DART, LZHUF, 2IMG and Apple Pascal format behavior; independent fixtures | Reference only; no source code is included. Fixture attribution is recorded with the samples. |
+| [CiderPress II](https://github.com/fadden/CiderPress2/tree/v1.2.0) | Disk Copy, DART, LZHUF, 2IMG, Apple Pascal and Apple II CP/M format behavior; independent fixtures | Reference only; no source code is included. Fixture attribution is recorded with the samples. |
 | [wimlib WOF structures](https://github.com/ebiggers/wimlib/blob/master/include/wimlib/wof.h) | WOF WIM-provider on-disk layout | Format reference only; separate from the wimlib code listed above. |
 | [dissect.archive](https://github.com/fox-it/dissect.archive) | TIBX format research and independent sample comparisons | Reference and test data only; no source code is included |
 | [RFC 8017](https://www.rfc-editor.org/rfc/rfc8017), [RFC 7468](https://www.rfc-editor.org/rfc/rfc7468), [RFC 5958](https://www.rfc-editor.org/rfc/rfc5958) | RSA, PEM, and PKCS#8 decoding for TIBX private keys | Specification references only |

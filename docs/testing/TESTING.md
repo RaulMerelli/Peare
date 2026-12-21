@@ -448,3 +448,9 @@ See the [fixture notes](../../tests/formats/twoimg/fixtures/README.md).
 entries crossing block boundaries, positioned reads, and nested opening against
 CiderPress II output and project-owned payloads. See the
 [fixture notes](../../tests/formats/apple_pascal/fixtures/README.md).
+
+## Apple II CP/M Tests
+
+`tests/test_apple_cpm_abi.py` checks DOS and ProDOS sector order, the 800 KiB
+allocation layout, and multi-extent file reads against independent CiderPress II
+output. See the [fixture notes](../../tests/formats/apple_cpm/fixtures/README.md).

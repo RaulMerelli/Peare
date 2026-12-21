@@ -10,6 +10,7 @@
 #include "modules/MinixModule.h"
 #include "modules/ProDosModule.h"
 #include "modules/PascalModule.h"
+#include "modules/CpmModule.h"
 #include "modules/AppleDosModule.h"
 #include "modules/AcornDfsModule.h"
 #include "modules/WatfordDfsModule.h"
@@ -174,6 +175,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::MAC_RESOURCE_FORK:
     case ModuleFormat::PRODOS:
     case ModuleFormat::PASCAL:
+    case ModuleFormat::CPM:
     case ModuleFormat::APPLE_DOS:
     case ModuleFormat::ACORN_DFS:
     case ModuleFormat::WATFORD_DFS:
@@ -480,6 +482,17 @@ static void probeResource(ResourceEntry& entry)
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
             entry.content->cheapRandomAccess() && AcornDfsModule::hasHeader(entry.content))
             nestedFormat = ModuleFormat::ACORN_DFS;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            entry.content->cheapRandomAccess() && CpmModule::hasHeader(entry.content))
+            nestedFormat = ModuleFormat::CPM;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && !entry.content &&
+            CpmModule::hasImage(entry.data)) nestedFormat = ModuleFormat::CPM;
+        if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile && entry.content &&
+            (entry.content->capacity() == 143360 || entry.content->capacity() == 819200)) {
+            const std::int64_t size = entry.content->capacity();
+            const QByteArray cpmPrefix = readHead(size == 819200 ? 24576 : 14336);
+            if (!readFailed && CpmModule::hasPrefix(cpmPrefix, size)) nestedFormat = ModuleFormat::CPM;
+        }
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile &&
             !entry.content && ProDosModule::hasPrefix(entry.data))
             nestedFormat = ModuleFormat::PRODOS;
