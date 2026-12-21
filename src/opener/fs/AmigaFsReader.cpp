@@ -10,7 +10,6 @@ namespace peare {
 namespace fs {
 namespace {
 
-const std::uint32_t kBlockSize = 512;
 const std::uint32_t kHeader = 2;
 const std::uint32_t kData = 8;
 const std::uint32_t kList = 16;
@@ -18,10 +17,9 @@ const std::uint32_t kRoot = 1;
 const std::uint32_t kUserDir = 2;
 const std::uint32_t kFile = 0xFFFFFFFDu;
 const std::uint32_t kLinkFile = 0xFFFFFFFCu;
+const std::uint32_t kSoftLink = 3;
 const std::uint32_t kLinkDir = 4;
-const std::uint32_t kHashSlots = 72;
 const std::uint32_t kHashOffset = 24;
-const std::uint32_t kExtensionOffset = 504;
 const std::uint32_t kMaxBlocks = 1u << 24;
 
 std::uint32_t readBe32(const std::uint8_t* p)
@@ -32,7 +30,7 @@ std::uint32_t readBe32(const std::uint8_t* p)
 
 bool blockChecksumValid(const std::vector<std::uint8_t>& block)
 {
-    if (block.size() != kBlockSize) return false;
+    if (block.size() < 512 || block.size() % 4) return false;
     std::uint32_t sum = 0;
     for (std::size_t i = 0; i < block.size(); i += 4)
         sum += readBe32(block.data() + i);
@@ -74,8 +72,9 @@ struct Segment {
 
 class AmigaFileStore final : public IByteStore {
 public:
-    AmigaFileStore(ByteStorePtr image, std::vector<Segment> segments, std::uint64_t size)
-        : image_(std::move(image)), segments_(std::move(segments)), size_(size) {}
+    AmigaFileStore(ByteStorePtr image, std::vector<Segment> segments, std::uint64_t size,
+                   std::uint32_t blockSize)
+        : image_(std::move(image)), segments_(std::move(segments)), size_(size), blockSize_(blockSize) {}
 
     std::int64_t capacity() const override { return static_cast<std::int64_t>(size_); }
 
@@ -96,7 +95,7 @@ public:
                 const std::uint32_t within = static_cast<std::uint32_t>(overlapStart - fileOffset);
                 const int amount = static_cast<int>(overlapEnd - overlapStart);
                 const std::int64_t sourceOffset =
-                    std::int64_t(segment.block) * kBlockSize + segment.offset + within;
+                    std::int64_t(segment.block) * blockSize_ + segment.offset + within;
                 const int got = image_->read(sourceOffset, dst + produced, amount);
                 if (got != amount) return produced + std::max(got, 0);
                 produced += got;
@@ -111,32 +110,55 @@ private:
     ByteStorePtr image_;
     std::vector<Segment> segments_;
     std::uint64_t size_;
+    std::uint32_t blockSize_;
 };
 
 }  // namespace
 
-AmigaFsReader::AmigaFsReader(ByteStorePtr image) : image_(std::move(image))
+AmigaFsReader::AmigaFsReader(ByteStorePtr image, std::uint32_t blockSize)
+    : image_(std::move(image)), blockSize_(blockSize)
 {
     parse();
+}
+
+std::uint32_t AmigaFsReader::detectBlockSize(const ByteStorePtr& image)
+{
+    std::uint8_t boot[12];
+    if (!image || !image->readExactlyChecked(0, boot, sizeof(boot)) ||
+        std::memcmp(boot, "DOS", 3) || (boot[3] & 0xf8)) return 0;
+    const std::uint32_t root = readBe32(boot + 8);
+    for (std::uint32_t size = 512; size <= 32768; size *= 2) {
+        if (image->capacity() < 4 * size || image->capacity() % size) continue;
+        const std::uint64_t count = std::uint64_t(image->capacity()) / size;
+        if (count > kMaxBlocks) continue;
+        const std::uint64_t candidates[] = {root, (count + 1) / 2};
+        for (std::uint64_t block : candidates) {
+            if (!block || block >= count) continue;
+            std::vector<std::uint8_t> data(size);
+            if (image->readExactlyChecked(std::int64_t(block * size), data.data(), int(size)) &&
+                readBe32(data.data()) == kHeader && readBe32(data.data() + size - 4) == kRoot &&
+                readBe32(data.data() + 12) == size / 4 - 56 && blockChecksumValid(data)) return size;
+        }
+    }
+    return 0;
 }
 
 bool AmigaFsReader::readBlock(std::uint32_t block,
                               std::vector<std::uint8_t>* bytes) const
 {
     if (!bytes || block >= blockCount_) return false;
-    bytes->resize(kBlockSize);
-    return image_->read(std::int64_t(block) * kBlockSize, bytes->data(), kBlockSize) ==
-           static_cast<int>(kBlockSize);
+    bytes->resize(blockSize_);
+    return image_->readExactlyChecked(std::int64_t(block) * blockSize_, bytes->data(), int(blockSize_));
 }
 
 void AmigaFsReader::parse()
 {
-    if (!image_ || image_->capacity() < 901120 ||
-        image_->capacity() % kBlockSize != 0) {
+    if (!image_ || blockSize_ < 512 || blockSize_ > 32768 || (blockSize_ & (blockSize_ - 1)) ||
+        image_->capacity() < std::int64_t(blockSize_) * 4 || image_->capacity() % blockSize_ != 0) {
         error_ = "Not an Amiga floppy image";
         return;
     }
-    const std::int64_t blocks = image_->capacity() / kBlockSize;
+    const std::int64_t blocks = image_->capacity() / blockSize_;
     if (blocks > kMaxBlocks) {
         error_ = "Amiga volume exceeds the supported block limit";
         return;
@@ -149,16 +171,17 @@ void AmigaFsReader::parse()
         return;
     }
     fastFileSystem_ = (boot[3] & 1) != 0;
+    longNames_ = boot[3] >= 6;
     rootBlock_ = readBe32(boot + 8);
     std::vector<std::uint8_t> root;
     const auto validRoot = [this](std::uint32_t candidate,
                                   std::vector<std::uint8_t>* bytes) {
         return candidate < blockCount_ && readBlock(candidate, bytes) &&
                readBe32(bytes->data()) == kHeader &&
-               readBe32(bytes->data() + 508) == kRoot && blockChecksumValid(*bytes);
+               readBe32(bytes->data() + blockSize_ - 4) == kRoot && blockChecksumValid(*bytes);
     };
     if (!validRoot(rootBlock_, &root)) {
-        const std::uint32_t middle = blockCount_ / 2;
+        const std::uint32_t middle = (blockCount_ + 1) / 2;
         if (!validRoot(middle, &root)) {
             error_ = "Invalid Amiga root block";
             return;
@@ -170,7 +193,7 @@ void AmigaFsReader::parse()
         return;
     }
     const std::uint32_t slots = readBe32(root.data() + 12);
-    if (slots == 0 || slots > kHashSlots) {
+    if (slots == 0 || slots > blockSize_ / 4 - 56) {
         error_ = "Invalid Amiga root hash table";
         return;
     }
@@ -185,12 +208,20 @@ bool AmigaFsReader::readObject(std::uint32_t block, Object* object) const
     std::vector<std::uint8_t> bytes;
     if (!readBlock(block, &bytes) || readBe32(bytes.data()) != kHeader ||
         readBe32(bytes.data() + 4) != block || !blockChecksumValid(bytes)) return false;
-    const std::uint32_t nameLength = bytes[432];
-    if (nameLength > 30) return false;
+    const std::uint32_t nameOffset = blockSize_ - (longNames_ ? 184 : 80);
+    const std::uint32_t nameLength = bytes[nameOffset];
+    if (nameLength > (longNames_ ? 110u : 30u)) return false;
     object->block = block;
-    object->type = readBe32(bytes.data() + 508);
-    object->name = latin1ToUtf8(bytes.data() + 433, nameLength);
-    object->size = object->type == kFile ? readBe32(bytes.data() + 324) : 0;
+    object->type = readBe32(bytes.data() + blockSize_ - 4);
+    object->name = latin1ToUtf8(bytes.data() + nameOffset + 1, nameLength);
+    object->size = object->type == kFile ? readBe32(bytes.data() + blockSize_ - 188) : 0;
+    if (object->type == kSoftLink) {
+        const std::uint32_t limit = blockSize_ - 56 * 4;
+        const auto end = std::find(bytes.begin() + kHashOffset,
+                                   bytes.begin() + kHashOffset + limit, 0);
+        if (end == bytes.begin() + kHashOffset + limit) return false;
+        object->size = std::uint32_t(end - (bytes.begin() + kHashOffset));
+    }
     return !object->name.empty() || block == rootBlock_;
 }
 
@@ -199,24 +230,33 @@ std::vector<AmigaFsReader::Object> AmigaFsReader::directory(std::uint32_t block)
     std::vector<Object> entries;
     std::vector<std::uint8_t> bytes;
     if (!readBlock(block, &bytes)) return entries;
-    const std::uint32_t secType = readBe32(bytes.data() + 508);
+    const std::uint32_t secType = readBe32(bytes.data() + blockSize_ - 4);
     if ((block == rootBlock_ && secType != kRoot) ||
         (block != rootBlock_ && secType != kUserDir) || !blockChecksumValid(bytes))
         return entries;
-    const std::uint32_t slots = block == rootBlock_ ? readBe32(bytes.data() + 12) : kHashSlots;
-    if (slots == 0 || slots > kHashSlots) return entries;
+    const std::uint32_t maxSlots = blockSize_ / 4 - 56;
+    const std::uint32_t slots = block == rootBlock_ ? readBe32(bytes.data() + 12) : maxSlots;
+    if (slots == 0 || slots > maxSlots) return entries;
     std::unordered_set<std::uint32_t> visited;
     for (std::uint32_t i = 0; i < slots; ++i) {
         std::uint32_t child = readBe32(bytes.data() + kHashOffset + i * 4);
         while (child != 0 && visited.insert(child).second && visited.size() <= blockCount_) {
             Object object;
             if (!readObject(child, &object)) break;
-            if (object.type == kFile || object.type == kUserDir ||
-                object.type == kLinkFile || object.type == kLinkDir)
-                entries.push_back(object);
             std::vector<std::uint8_t> record;
             if (!readBlock(child, &record)) break;
-            child = readBe32(record.data() + 496);
+            if (object.type == kLinkFile || object.type == kLinkDir) {
+                Object target;
+                const std::uint32_t targetBlock = readBe32(record.data() + blockSize_ - 44);
+                const std::uint32_t expected = object.type == kLinkFile ? kFile : kUserDir;
+                if (readObject(targetBlock, &target) && target.type == expected) {
+                    target.name = object.name;
+                    entries.push_back(target);
+                }
+            } else if (object.type == kFile || object.type == kUserDir || object.type == kSoftLink) {
+                entries.push_back(object);
+            }
+            child = readBe32(record.data() + blockSize_ - 16);
         }
     }
     return entries;
@@ -226,6 +266,8 @@ bool AmigaFsReader::findDirectory(const std::string& path, std::uint32_t* block)
 {
     if (!block) return false;
     *block = rootBlock_;
+    std::unordered_set<std::uint32_t> visited;
+    visited.insert(*block);
     std::size_t start = 0;
     while (start < path.size()) {
         while (start < path.size() && path[start] == '/') ++start;
@@ -236,6 +278,7 @@ bool AmigaFsReader::findDirectory(const std::string& path, std::uint32_t* block)
         bool found = false;
         for (const Object& child : directory(*block)) {
             if (child.type == kUserDir && equalName(child.name, part)) {
+                if (!visited.insert(child.block).second) return false;
                 *block = child.block;
                 found = true;
                 break;
@@ -254,7 +297,7 @@ std::vector<DiscEntry> AmigaFsReader::list(const std::string& dirPath) const
     std::uint32_t block = 0;
     if (!valid_ || !findDirectory(dirPath, &block)) return result;
     for (const Object& object : directory(block)) {
-        if (object.type == kFile || object.type == kUserDir) {
+        if (object.type == kFile || object.type == kUserDir || object.type == kSoftLink) {
             result.emplace_back(object.name, object.type == kUserDir, object.size);
         }
     }
@@ -274,21 +317,22 @@ std::vector<std::uint32_t> AmigaFsReader::dataBlocks(const Object& object) const
         if (!readBlock(current, &bytes)) return {};
         const std::uint32_t expectedType = current == object.block ? kHeader : kList;
         if (readBe32(bytes.data()) != expectedType ||
-            (current != object.block && readBe32(bytes.data() + 500) != object.block) ||
+            (current != object.block && readBe32(bytes.data() + blockSize_ - 12) != object.block) ||
             !blockChecksumValid(bytes)) return {};
         const std::uint32_t used = readBe32(bytes.data() + 8);
-        if (used > kHashSlots || (current == object.block && readBe32(bytes.data() + 508) != kFile))
+        const std::uint32_t maxSlots = blockSize_ / 4 - 56;
+        if (used > maxSlots || (current == object.block && readBe32(bytes.data() + blockSize_ - 4) != kFile))
             return {};
         for (std::uint32_t i = 0; i < used; ++i) {
             const std::uint32_t data = readBe32(bytes.data() + kHashOffset +
-                                                (kHashSlots - 1 - i) * 4);
+                                                (maxSlots - 1 - i) * 4);
             if (data == 0 || data >= blockCount_) return {};
             result.push_back(data);
         }
-        current = readBe32(bytes.data() + kExtensionOffset);
+        current = readBe32(bytes.data() + blockSize_ - 8);
     }
     if (current != 0) return {};
-    const std::uint64_t perBlock = fastFileSystem_ ? kBlockSize : kBlockSize - 24;
+    const std::uint64_t perBlock = fastFileSystem_ ? blockSize_ : blockSize_ - 24;
     const std::uint64_t required = (std::uint64_t(object.size) + perBlock - 1) / perBlock;
     if (result.size() < required) return {};
     result.resize(static_cast<std::size_t>(required));
@@ -306,15 +350,18 @@ ByteStorePtr AmigaFsReader::openFile(const std::string& path) const
     Object file;
     bool found = false;
     for (const Object& item : directory(directoryBlock)) {
-        if (item.type == kFile && equalName(item.name, leaf)) {
+        if ((item.type == kFile || item.type == kSoftLink) && equalName(item.name, leaf)) {
             file = item;
             found = true;
             break;
         }
     }
     if (!found) return nullptr;
+    if (file.type == kSoftLink)
+        return std::make_shared<SubStore>(image_, std::int64_t(file.block) * blockSize_ + kHashOffset,
+                                          file.size);
     const std::vector<std::uint32_t> blocks = dataBlocks(file);
-    const std::uint32_t payload = fastFileSystem_ ? kBlockSize : kBlockSize - 24;
+    const std::uint32_t payload = fastFileSystem_ ? blockSize_ : blockSize_ - 24;
     std::vector<Segment> segments;
     std::uint64_t remaining = file.size;
     for (std::size_t i = 0; i < blocks.size() && remaining; ++i) {
@@ -324,7 +371,8 @@ ByteStorePtr AmigaFsReader::openFile(const std::string& path) const
             std::vector<std::uint8_t> data;
             if (!readBlock(blocks[i], &data) || readBe32(data.data()) != kData ||
                 readBe32(data.data() + 4) != file.block ||
-                readBe32(data.data() + 8) != i + 1 || readBe32(data.data() + 12) < length)
+                readBe32(data.data() + 8) != i + 1 || readBe32(data.data() + 12) < length ||
+                readBe32(data.data() + 12) > payload || !blockChecksumValid(data))
                 return nullptr;
             offset = 24;
             length = std::min<std::uint32_t>(readBe32(data.data() + 12),
@@ -334,7 +382,7 @@ ByteStorePtr AmigaFsReader::openFile(const std::string& path) const
         remaining -= length;
     }
     if (remaining != 0) return nullptr;
-    return std::make_shared<AmigaFileStore>(image_, std::move(segments), file.size);
+    return std::make_shared<AmigaFileStore>(image_, std::move(segments), file.size, blockSize_);
 }
 
 }  // namespace fs

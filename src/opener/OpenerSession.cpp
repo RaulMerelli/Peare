@@ -32,6 +32,7 @@
 #include "fs/LinuxRaid.h"
 #include "fs/DynamicDisk.h"
 #include "fs/PartitionTable.h"
+#include "fs/AmigaFsReader.h"
 #include "fs/AcronisRestoredStore.h"
 #include "fs/TibLegacyReader.h"
 #include "fs/TibxVolumeStore.h"
@@ -180,6 +181,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::CPM:
     case ModuleFormat::HFS:
     case ModuleFormat::MFS:
+    case ModuleFormat::AMIGA_VOLUME:
     case ModuleFormat::APPLE_DOS:
     case ModuleFormat::ACORN_DFS:
     case ModuleFormat::WATFORD_DFS:
@@ -595,6 +597,11 @@ static void probeResource(ResourceEntry& entry)
                     : ModuleFormatDetector::detectBuffer(header).format;
             }
         }
+        if (entry.content && (nestedFormat == ModuleFormat::Unknown ||
+            (nestedFormat == ModuleFormat::FLOPPY_IMAGE && entry.content->capacity() != 901120 &&
+             entry.content->capacity() != 1802240)) && prefix.startsWith("DOS") &&
+            fs::AmigaFsReader::detectBlockSize(entry.content))
+            nestedFormat = ModuleFormat::AMIGA_VOLUME;
         if (nestedFormat == ModuleFormat::Unknown && entry.isEmbeddedFile &&
             LzmaModule::hasExtension(entry.name))
             nestedFormat = ModuleFormat::LZMA;
@@ -845,6 +852,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("ROMFS_FILE") ||
             entry.type == QStringLiteral("HFS_FILE") ||
             entry.type == QStringLiteral("MFS_FILE") ||
+            entry.type == QStringLiteral("AMIGA_FILE") ||
             entry.type == QStringLiteral("BTRFS_FILE") ||
             entry.type == QStringLiteral("LVM_LOGICAL_VOLUME") ||
             entry.type == QStringLiteral("LINUX_RAID_VOLUME") ||

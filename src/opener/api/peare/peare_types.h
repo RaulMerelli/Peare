@@ -242,7 +242,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_PASCAL,
     PEARE_CONTAINER_CPM,
     PEARE_CONTAINER_HFS,
-    PEARE_CONTAINER_MFS
+    PEARE_CONTAINER_MFS,
+    PEARE_CONTAINER_AMIGA_VOLUME
 } peare_container_format;
 
 typedef enum peare_platform {

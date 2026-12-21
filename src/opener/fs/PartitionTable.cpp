@@ -1,4 +1,5 @@
 #include "PartitionTable.h"
+#include "AmigaRdb.h"
 #include "JfsReader.h"
 #include "../compression/Crc32.h"
 
@@ -779,6 +780,8 @@ std::vector<PartitionInfo> readPartitionTable(const ByteStorePtr& disk,
                                               std::int64_t logicalSectorSize) {
     if (!disk) return {};
     if (logicalSectorSize != 512 && logicalSectorSize != 4096) return {};
+    std::vector<PartitionInfo> amiga = readAmigaRdb(disk);
+    if (!amiga.empty()) return amiga;
     std::vector<PartitionInfo> apm = readApm(disk);
     if (!apm.empty()) return apm;
     std::vector<PartitionInfo> bsd = readBsdDisklabel(disk);

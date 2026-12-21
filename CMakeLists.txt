@@ -563,6 +563,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/FatReader.cpp
     src/opener/fs/AmigaFsReader.h
     src/opener/fs/AmigaFsReader.cpp
+    src/opener/fs/AmigaRdb.h
+    src/opener/fs/AmigaRdb.cpp
     src/opener/fs/FloppyImage.h
     src/opener/fs/FloppyImage.cpp
     src/opener/fs/UdfReader.h
@@ -796,6 +798,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/XdbfModule.cpp
     src/opener/modules/FloppyImageModule.h
     src/opener/modules/FloppyImageModule.cpp
+    src/opener/modules/AmigaVolumeModule.h
+    src/opener/modules/AmigaVolumeModule.cpp
     src/opener/modules/AdzModule.h
     src/opener/modules/AdzModule.cpp
     src/opener/modules/ImzModule.h

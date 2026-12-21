@@ -1,0 +1,19 @@
+{
+  "container_format": "RAW_DISK",
+  "tree": [
+    {
+      "path": "Partition 1 — Amiga DH0",
+      "size": 1310720,
+      "is_container": true,
+      "format": "AMIGA_VOLUME",
+      "sha256": ""
+    },
+    {
+      "path": "Partition 1 — Amiga DH0/HELLO.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "AMIGA_VOLUME",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    }
+  ]
+}

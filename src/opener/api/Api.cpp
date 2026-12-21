@@ -247,6 +247,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::CPM: return PEARE_CONTAINER_CPM;
     case peare::ModuleFormat::HFS: return PEARE_CONTAINER_HFS;
     case peare::ModuleFormat::MFS: return PEARE_CONTAINER_MFS;
+    case peare::ModuleFormat::AMIGA_VOLUME: return PEARE_CONTAINER_AMIGA_VOLUME;
     case peare::ModuleFormat::APPLE_DOS: return PEARE_CONTAINER_APPLE_DOS;
     case peare::ModuleFormat::ACORN_DFS: return PEARE_CONTAINER_ACORN_DFS;
     case peare::ModuleFormat::WATFORD_DFS: return PEARE_CONTAINER_WATFORD_DFS;

@@ -36,6 +36,14 @@ See [architecture](docs/architecture/ARCHITECTURE.md), [development](docs/develo
 - Do not claim production, forensic, or recovery reliability without specific evidence.
 - Do not add copyrighted or otherwise restricted samples. Follow [fixture policy](tests/POLICY.md).
 
+## Retired fixture environment
+
+The Sandboxie-based Veeam and Acronis host-workaround experiments are closed.
+Do not reinstall that environment, repeat its access-check workarounds, or patch
+third-party programs to generate fixtures. Ordinary format readers and tests
+remain in scope. Use existing samples or documented, licensed tools. See
+[retired fixture environment](docs/development/RETIRED_FIXTURE_ENVIRONMENT.md).
+
 ## Tests and builds
 
 - Test through the public C ABI. Do not use private C++ internals as a substitute for ABI coverage.

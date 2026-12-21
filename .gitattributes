@@ -19,6 +19,9 @@ tests/formats/apple_hfs/fixtures/*.image binary
 tests/formats/apple_hfs/containers/*.zip binary
 tests/formats/apple_mfs/fixtures/*.dsk binary
 tests/formats/apple_mfs/containers/*.zip binary
+tests/formats/amiga_rdb/fixtures/*.hdf binary
+tests/formats/amiga_rdb/fixtures/*.img binary
+tests/formats/amiga_rdb/containers/*.zip binary
 tests/formats/dc42/payloads/*.TXT -text
 tests/formats/unreal-pak/fixtures/*.pak binary
 tests/formats/unreal-pak/fixtures/encrypted/*.pak binary

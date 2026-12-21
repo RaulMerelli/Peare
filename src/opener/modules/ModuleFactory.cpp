@@ -151,12 +151,15 @@
 #include "HfsPlusModule.h"
 #include "HfsModule.h"
 #include "MfsModule.h"
+#include "AmigaVolumeModule.h"
 #include "DmgModule.h"
 #include "BtrfsModule.h"
 #include "RegistryModule.h"
 #include "BootConfigModule.h"
 
 #include "../fs/AndroidSparseStore.h"
+#include "../fs/AmigaFsReader.h"
+#include "../fs/AmigaRdb.h"
 #include "../fs/AcronisRestoredStore.h"
 #include "../fs/AndroidSuperStore.h"
 #include "../fs/LinuxRaid.h"
@@ -215,7 +218,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS || format == ModuleFormat::PASCAL || format == ModuleFormat::CPM || format == ModuleFormat::HFS || format == ModuleFormat::MFS ||
+    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS || format == ModuleFormat::PASCAL || format == ModuleFormat::CPM || format == ModuleFormat::HFS || format == ModuleFormat::MFS || format == ModuleFormat::AMIGA_VOLUME ||
         format == ModuleFormat::APPLE_DOS ||
         format == ModuleFormat::ACORN_DFS ||
         format == ModuleFormat::WATFORD_DFS ||
@@ -507,6 +510,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::CPM) return CpmModule::open(filePath);
     if (info.format == ModuleFormat::HFS) return HfsModule::open(filePath);
     if (info.format == ModuleFormat::MFS) return MfsModule::open(filePath);
+    if (info.format == ModuleFormat::AMIGA_VOLUME)
+        return AmigaVolumeModule::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
     if (info.format == ModuleFormat::APPLE_DOS) return AppleDosModule::open(filePath);
     if (info.format == ModuleFormat::WATFORD_DFS) return WatfordDfsModule::open(filePath);
     if (info.format == ModuleFormat::ADFS) return AdfsModule::open(filePath);
@@ -583,6 +588,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return HfsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::MFS)
         return MfsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::AMIGA_VOLUME)
+        return AmigaVolumeModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::APPLE_DOS)
         return AppleDosModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::WATFORD_DFS)
@@ -948,7 +955,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     }
     ModulePtr encoded = openTextEncodingIfValid(disc, sourceName);
     if (encoded) return encoded;
-    if (disc->capacity() >= 901120 && disc->capacity() % 512 == 0) {
+    if (disc->capacity() >= 2048 && disc->capacity() % 512 == 0) {
         std::vector<std::uint8_t> boot(12);
         if (!disc->readExactlyChecked(0, boot.data(), static_cast<int>(boot.size()))) {
             ModuleInfo info;
@@ -956,9 +963,12 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
             info.error = QStringLiteral("Cannot read source header");
             return peare::makeUnique<DetectedModule>(std::move(info));
         }
-        if (std::memcmp(boot.data(), "DOS", 3) == 0 &&
-            (boot[3] & 0xF8) == 0)
-            return FloppyImageModule::open(disc, sourceName, subPath);
+        if (std::memcmp(boot.data(), "DOS", 3) == 0 && (boot[3] & 0xF8) == 0) {
+            if (disc->capacity() == 901120 || disc->capacity() == 1802240)
+                return FloppyImageModule::open(disc, sourceName, subPath);
+            if (fs::AmigaFsReader::detectBlockSize(disc))
+                return AmigaVolumeModule::open(disc, sourceName, subPath);
+        }
     }
     if (subPath.isEmpty() && RpmModule::hasSupportedExtension(sourceName))
         return RpmModule::open(disc, sourceName);
@@ -993,6 +1003,13 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     const QByteArray header(reinterpret_cast<const char*>(head.data()),
                             static_cast<int>(head.size()));
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(header);
+    if ((detected.format == ModuleFormat::Unknown ||
+         (detected.format == ModuleFormat::FLOPPY_IMAGE && disc->capacity() != 901120 &&
+          disc->capacity() != 1802240)) && header.startsWith("DOS") &&
+        fs::AmigaFsReader::detectBlockSize(disc))
+        detected.format = ModuleFormat::AMIGA_VOLUME;
+    if (detected.format == ModuleFormat::Unknown && fs::hasAmigaRdbPrefix(head.data(), head.size()))
+        detected.format = ModuleFormat::RAW_DISK;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && ErofsModule::hasHeader(disc))
         detected.format = ModuleFormat::Erofs;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && F2fsModule::hasHeader(disc))
@@ -1272,6 +1289,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::CPM) return CpmModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::HFS) return HfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::MFS) return MfsModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::AMIGA_VOLUME) return AmigaVolumeModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::APPLE_DOS)
         return AppleDosModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::WATFORD_DFS)

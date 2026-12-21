@@ -467,3 +467,9 @@ output. See the [fixture notes](../../tests/formats/apple_cpm/fixtures/README.md
 `tests/test_apple_mfs_abi.py` checks flat directories, Mac Roman names, fork
 payloads, fragmented allocation chains, nested ZIP access and corrupt chains
 through the public ABI. See the [fixture notes](../../tests/formats/apple_mfs/fixtures/README.md).
+
+## Amiga RDB Tests
+
+`tests/test_amiga_rdb_abi.py` checks RDB partitions, OFS/FFS payloads, hard and
+soft links, larger blocks, standalone volumes and nested access through the public
+ABI. See the [fixture notes](../../tests/formats/amiga_rdb/fixtures/README.md).

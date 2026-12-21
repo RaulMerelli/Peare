@@ -1,0 +1,54 @@
+{
+  "container_format": "RAW_DISK",
+  "tree": [
+    {
+      "path": "Partition 1 — Amiga DH0",
+      "size": 1310720,
+      "is_container": true,
+      "format": "AMIGA_VOLUME",
+      "sha256": ""
+    },
+    {
+      "path": "Partition 1 — Amiga DH0/Alias",
+      "size": 37,
+      "is_container": false,
+      "format": "AMIGA_VOLUME",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "Partition 1 — Amiga DH0/HELLO.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "AMIGA_VOLUME",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    },
+    {
+      "path": "Partition 1 — Amiga DH0/Nested",
+      "size": 0,
+      "is_container": true,
+      "format": "AMIGA_VOLUME",
+      "sha256": ""
+    },
+    {
+      "path": "Partition 1 — Amiga DH0/SoftLink",
+      "size": 9,
+      "is_container": false,
+      "format": "AMIGA_VOLUME",
+      "sha256": "f3b408770b037be89ac384f2aa527ae39890113b9325d9b957fdd748c4869fcb"
+    },
+    {
+      "path": "Partition 2 — Amiga DH1",
+      "size": 1310720,
+      "is_container": true,
+      "format": "AMIGA_VOLUME",
+      "sha256": ""
+    },
+    {
+      "path": "Partition 2 — Amiga DH1/sample-data.txt",
+      "size": 28,
+      "is_container": false,
+      "format": "AMIGA_VOLUME",
+      "sha256": "8f691debcebb91b2eda80a507d300b25ef73233d4ec18fb0df2f1ebc9f9e7180"
+    }
+  ]
+}

@@ -30,6 +30,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - ProDOS and standalone Apple Pascal volumes are supported in block and DOS sector order. ProDOS Pascal areas and broader disk wrappers remain separate targets. See [ProDOS](formats/PRODOS.md) and [Apple Pascal](formats/APPLE_PASCAL.md).
 - Classic Macintosh HFS volumes are supported separately from HFS+/HFSX; HFS wrappers with embedded HFS+ remain a separate target. See [HFS](formats/HFS.md).
 - Macintosh MFS flat volumes are supported. See [MFS](formats/MFS.md).
+  - Amiga RDB and OFS/FFS volumes are supported. PFS and SFS remain separate targets. See [Amiga RDB](formats/AMIGA_RDB.md).
 - Standard Acorn DFS, Watford DFS SSD/DSD, and Acorn ADFS S/M/L/D/E/F/G and plus variants are supported. Apple II CP/M 140/800 KiB layouts are supported; other CP/M geometries and HDFS remain separate targets. See [Apple II CP/M](formats/APPLE_CPM.md), [Acorn DFS](formats/ACORN_DFS.md), [Watford DFS](formats/WATFORD_DFS.md), and [Acorn ADFS](formats/ADFS.md).
 - ROMFS is supported; see [ROMFS](formats/ROMFS.md). Continue with distinct unsupported entries in this inventory, not duplicate format targets.
 - Existing readers also need broader variant review where applicable: FAT/FATX/VFAT and embedded variants; Ext feature combinations; XFS; SquashFS compression variants; UDF metadata, sparable, and virtual partition maps; HFS+/HFSX; UFS1/UFS2; and Android/Cisco `.img` layouts.
@@ -68,7 +69,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - VMware: VMDK extent/layout variants, including monolithic and split flat/sparse, streamOptimized, hosted sparse, and VMFS-oriented variants; descriptor/extent combinations and parent chains.
 - VirtualBox and other hypervisors: VDI fixed/dynamic/differencing; Parallels `.hdd` bundles and `.hds` extents; Virtuozzo/OpenVZ ploop images, deltas, and snapshot metadata; Xen XVA/VHD variants; Virtual PC/Connectix VHD.
 - Apple: UDIF `.dmg`, sparse `.sparseimage`, banded `.sparsebundle`, and modern sparse ASIF images; validate container and inner partition/filesystem layers separately.
-- Emulator and legacy hardfiles: Amiga `.hdf`; `.hda`; 86Box `.hdx`; PC-98 `.nhd`; generic `.dsk`; Bochs images; and other documented emulator-specific layouts.
+- Emulator and legacy hardfiles: Amiga `.hdf` with RDB is supported; `.hda`; 86Box `.hdx`; PC-98 `.nhd`; generic `.dsk`; Bochs images; and other documented emulator-specific layouts.
 - Optical/removable images and containers: ISO 9660/UDF, CUE/BIN, CCD/IMG/SUB, MDS/MDF, NRG, CHD, CSO, and other track-based or compressed disc images. Keep these distinct from hard-disk virtual formats even when they use `.img` or `.bin`.
 - Include the requested suffixes explicitly in discovery/tests: `.raw`, `.img`, `.bin`, `.hdd`, `.hds`, `.qed`, `.cow`, `.vhds`/`.vhdset`, `.avhd`, `.avhdx`, `.dmg`, `.sparseimage`, `.sparsebundle`, `.hdf`, `.hda`, `.hdx`, `.nhd`, `.dsk`, plus Bochs and ploop images (whose filenames/layouts are not standardized to one suffix).
 - VDI, Parallels HDD, QCOW/QCOW2, VHD/VHDX, VMDK, XVA, raw floppy/disk, and selected optical images already appear in the support matrix. For them, target the missing variants and coverage, not a duplicate format claim.

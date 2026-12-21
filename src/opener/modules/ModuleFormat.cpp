@@ -7,6 +7,8 @@
 #include <QXmlStreamReader>
 
 #include "../fs/FloppyImage.h"
+#include "../fs/AmigaFsReader.h"
+#include "../fs/AmigaRdb.h"
 #include "Ps2RomdirParser.h"
 #include "MsiModule.h"
 #include "MsgModule.h"
@@ -1049,9 +1051,12 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (file.read(amigaBoot, sizeof(amigaBoot)) == sizeof(amigaBoot) &&
         std::memcmp(amigaBoot, "DOS", 3) == 0 &&
         (static_cast<unsigned char>(amigaBoot[3]) & 0xF8) == 0 &&
-        file.size() >= 901120 && file.size() % 512 == 0) {
+        file.size() >= 2048 && file.size() % 512 == 0) {
         file.seek(0);
-        return {ModuleFormat::FLOPPY_IMAGE, 0, QStringLiteral("Amiga ADF floppy image"), {}};
+        if (file.size() == 901120 || file.size() == 1802240)
+            return {ModuleFormat::FLOPPY_IMAGE, 0, QStringLiteral("Amiga ADF floppy image"), {}};
+        if (fs::AmigaFsReader::detectBlockSize(std::make_shared<fs::QFileByteStore>(filePath)))
+            return {ModuleFormat::AMIGA_VOLUME, 0, QStringLiteral("Amiga DOS volume"), {}};
     }
     file.seek(0);
     if (AppleForkModule::hasHeader(file.peek(26)))
@@ -1650,6 +1655,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     file.seek(0);
     if (hasRecoverableJfsPartition(file, firstSector))
         return {ModuleFormat::RAW_DISK, 0, QStringLiteral("Raw disk image with JFS partition"), {}};
+    if (fs::hasAmigaRdb(ufsStore))
+        return {ModuleFormat::RAW_DISK, 0, QStringLiteral("Amiga RDB disk image"), {}};
 
     // Stubless OS/2 executables begin directly with NE/LE/LX. Also recognise
     // complete FEALIST sidecars before the permissive MBR probe.
@@ -2032,6 +2039,9 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (fs::hasAmigaRdbPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()),
+                              std::size_t(data.size())))
+        return {ModuleFormat::RAW_DISK, 0, QStringLiteral("Amiga RDB disk image"), {}};
     if (RomFsModule::hasPrefix(data))
         return {ModuleFormat::ROMFS, 0, QStringLiteral("ROMFS volume"), {}};
     if (ErofsModule::hasPrefix(data))
@@ -2891,6 +2901,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::CPM: return QStringLiteral("CP/M");
     case ModuleFormat::HFS: return QStringLiteral("HFS");
     case ModuleFormat::MFS: return QStringLiteral("MFS");
+    case ModuleFormat::AMIGA_VOLUME: return QStringLiteral("Amiga DOS volume");
     case ModuleFormat::APPLE_DOS: return QStringLiteral("Apple DOS");
     case ModuleFormat::ACORN_DFS: return QStringLiteral("Acorn DFS");
     case ModuleFormat::WATFORD_DFS: return QStringLiteral("Watford DFS");

@@ -112,6 +112,7 @@ package-specific limits on ZIP-based files.
 | `.img` | Android sparse image | Version 1.0 RAW, FILL, DONT_CARE, and CRC32 chunks | Yes | No |
 | `.img` | Android dynamic-partition super image | LP metadata versions 10.0-10.2; one backing block device; linear and zero extents | Yes | No |
 | `.adf` | Amiga floppy image | 880 KiB OFS and FFS volumes, including international and directory-cache variants | Yes | No |
+| `.hdf`, `.rdb`, `.rdisk` | Amiga RDB disk | RDB partitions and standalone OFS/FFS volumes, including long names and larger filesystem blocks; see [Amiga RDB](formats/AMIGA_RDB.md) | Yes | No |
 | `.adz` | Amiga compressed floppy image | Single-member GZIP stream containing an 880 KiB floppy image with a valid Amiga DOS file system | Yes | No |
 | `.img`, `.ima`, `.vfd` | Raw floppy image | Standard raw floppy images | Yes | Yes |
 | `.imz` | WinImage floppy image | Unencrypted ZIP-compatible image with one standard-capacity `.ima` or `.img` member | Yes | No |

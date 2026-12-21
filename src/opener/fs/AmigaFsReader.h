@@ -11,7 +11,8 @@ namespace fs {
 
 class AmigaFsReader final : public IDiscFileSystem {
 public:
-    explicit AmigaFsReader(ByteStorePtr image);
+    explicit AmigaFsReader(ByteStorePtr image, std::uint32_t blockSize = 512);
+    static std::uint32_t detectBlockSize(const ByteStorePtr& image);
 
     std::string friendlyName() const override { return friendly_; }
     bool valid() const override { return valid_; }
@@ -37,6 +38,8 @@ private:
     ByteStorePtr image_;
     bool valid_ = false;
     bool fastFileSystem_ = false;
+    bool longNames_ = false;
+    std::uint32_t blockSize_ = 512;
     std::uint32_t rootBlock_ = 0;
     std::uint32_t blockCount_ = 0;
     std::string error_;

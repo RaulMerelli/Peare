@@ -168,7 +168,8 @@ enum class ModuleFormat {
     PASCAL,
     CPM,
     HFS,
-    MFS
+    MFS,
+    AMIGA_VOLUME
 };
 
 struct ModuleFormatInfo {
