@@ -45,6 +45,7 @@
 #include "PascalModule.h"
 #include "CpmModule.h"
 #include "HfsModule.h"
+#include "../fs/HfsPlusReader.h"
 #include "MfsModule.h"
 #include "AppleDosModule.h"
 #include "AcornDfsModule.h"
@@ -972,6 +973,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::ADFS, 0, QStringLiteral("Acorn ADFS volume"), {}};
     if (CpmModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::CPM, 0, QStringLiteral("Apple II CP/M volume"), {}};
+    if (fs::HfsPlusReader::wrappedVolume(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::HFSPLUS, 0, QStringLiteral("HFS+ volume in HFS wrapper"), {}};
     if (HfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::HFS, 0, QStringLiteral("Macintosh HFS volume"), {}};
     if (MfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2484,6 +2487,9 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         if (hfsSig == 0x4858)
             return {ModuleFormat::HFSPLUS, 0, QStringLiteral("HFSX volume"), {}};
     }
+    if (fs::HfsPlusReader::hasWrapperPrefix(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
+        return {ModuleFormat::HFSPLUS, 0, QStringLiteral("HFS+ volume in HFS wrapper"), {}};
     if (HfsModule::hasPrefix(data))
         return {ModuleFormat::HFS, 0, QStringLiteral("Macintosh HFS volume"), {}};
     if (MfsModule::hasPrefix(data))
@@ -2532,6 +2538,9 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (fs::HfsPlusReader::hasWrapperPrefix(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
+        return {ModuleFormat::HFSPLUS, 0, QStringLiteral("HFS+ volume in HFS wrapper"), {}};
     if (MfsModule::hasPrefix(data))
         return {ModuleFormat::MFS, 0, QStringLiteral("Macintosh MFS volume"), {}};
     if (HfsModule::hasPrefix(data))

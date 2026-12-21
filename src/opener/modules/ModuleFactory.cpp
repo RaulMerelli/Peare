@@ -218,7 +218,7 @@ bool isZipFamily(ModuleFormat format)
 
 bool usesPositionedArchiveReader(ModuleFormat format)
 {
-    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS || format == ModuleFormat::PASCAL || format == ModuleFormat::CPM || format == ModuleFormat::HFS || format == ModuleFormat::MFS || format == ModuleFormat::AMIGA_VOLUME ||
+    if (format == ModuleFormat::TWOIMG || format == ModuleFormat::DART || format == ModuleFormat::DC42 || format == ModuleFormat::F2FS || format == ModuleFormat::Erofs || format == ModuleFormat::MINIX || format == ModuleFormat::PRODOS || format == ModuleFormat::PASCAL || format == ModuleFormat::CPM || format == ModuleFormat::HFS || format == ModuleFormat::HFSPLUS || format == ModuleFormat::MFS || format == ModuleFormat::AMIGA_VOLUME ||
         format == ModuleFormat::APPLE_DOS ||
         format == ModuleFormat::ACORN_DFS ||
         format == ModuleFormat::WATFORD_DFS ||
@@ -584,6 +584,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return PascalModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::CPM)
         return CpmModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::HFSPLUS)
+        return HfsPlusModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::HFS)
         return HfsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::MFS)

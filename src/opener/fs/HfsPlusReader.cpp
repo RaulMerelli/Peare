@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <set>
 #include <sstream>
 
 namespace peare {
@@ -142,7 +143,46 @@ private:
 
 }  // namespace
 
+bool HfsPlusReader::hasWrapperPrefix(const std::uint8_t* data, std::size_t size) {
+    if (!data || size < 1024 + 130) return false;
+    const std::uint8_t* m = data + 1024;
+    const auto word = [](const std::uint8_t* p) -> std::uint16_t {
+        return (std::uint16_t(p[0]) << 8) | p[1];
+    };
+    const std::uint32_t block = (std::uint32_t(m[20]) << 24) |
+        (std::uint32_t(m[21]) << 16) | (std::uint32_t(m[22]) << 8) | m[23];
+    return word(m) == 0x4244 && word(m + 124) == 0x482b &&
+        block >= 512 && block % 512 == 0 && word(m + 18) != 0 &&
+        word(m + 28) >= 3 && word(m + 128) != 0;
+}
+
+ByteStorePtr HfsPlusReader::wrappedVolume(const ByteStorePtr& image) {
+    std::uint8_t header[1024 + 130];
+    if (!image || !image->readExactlyChecked(0, header, sizeof(header)) ||
+        !hasWrapperPrefix(header, sizeof(header))) return ByteStorePtr();
+    const std::uint8_t* m = header + 1024;
+    const auto word = [](const std::uint8_t* p) -> std::uint16_t {
+        return (std::uint16_t(p[0]) << 8) | p[1];
+    };
+    const std::uint32_t block = (std::uint32_t(m[20]) << 24) |
+        (std::uint32_t(m[21]) << 16) | (std::uint32_t(m[22]) << 8) | m[23];
+    const std::uint32_t start = word(m + 126), count = word(m + 128);
+    const std::uint32_t blocks = word(m + 18);
+    if (start > blocks || count > blocks - start) return ByteStorePtr();
+    const std::uint64_t offset = std::uint64_t(word(m + 28)) * 512 +
+        std::uint64_t(start) * block;
+    const std::uint64_t length = std::uint64_t(count) * block;
+    const std::uint64_t capacity = std::uint64_t(image->capacity());
+    if (image->capacity() < 0 || offset < sizeof(header) || length < 1536 ||
+        offset > capacity || length > capacity - offset) return ByteStorePtr();
+    std::uint8_t signature[4];
+    if (!image->readExactlyChecked(std::int64_t(offset + 1024), signature, 4) ||
+        word(signature) != 0x482b || word(signature + 2) != 4) return ByteStorePtr();
+    return std::make_shared<SubStore>(image, std::int64_t(offset), std::int64_t(length));
+}
+
 HfsPlusReader::HfsPlusReader(ByteStorePtr disc) : disc_(std::move(disc)) {
+    if (ByteStorePtr embedded = wrappedVolume(disc_)) disc_ = std::move(embedded);
     parse();
 }
 
@@ -208,12 +248,16 @@ void HfsPlusReader::parse() {
         return;
     }
 
+    std::set<std::uint32_t> visited;
     std::uint32_t node = firstLeaf_;
-    for (int guard = 0; node != 0 && guard < 100000; ++guard) {
+    while (node != 0) {
         std::vector<std::uint8_t> data;
         NodeDesc desc;
-        if (!readNode(node, &data, &desc)) break;
-        if (desc.kind == -1) parseLeafNode(data);
+        if (!visited.insert(node).second || !readNode(node, &data, &desc) || desc.kind != -1) {
+            error_ = "Invalid HFS+ catalog leaf chain";
+            return;
+        }
+        parseLeafNode(data);
         node = desc.forward;
     }
 

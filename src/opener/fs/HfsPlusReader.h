@@ -22,6 +22,8 @@ public:
     };
 
     explicit HfsPlusReader(ByteStorePtr disc);
+    static bool hasWrapperPrefix(const std::uint8_t* data, std::size_t size);
+    static ByteStorePtr wrappedVolume(const ByteStorePtr& image);
 
     std::string friendlyName() const override { return friendly_; }
     bool valid() const override { return valid_; }

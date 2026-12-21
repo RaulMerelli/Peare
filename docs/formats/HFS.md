@@ -1,8 +1,8 @@
 # Macintosh HFS
 
-Peare reads standalone classic Macintosh HFS volumes. HFS+ and HFSX use a
-separate reader. HFS wrappers containing an embedded HFS+ volume are not
-handled as classic HFS; open the embedded volume separately.
+Peare reads standalone classic Macintosh HFS volumes. An HFS wrapper containing
+an HFS+ volume is detected as HFS+ and opened at its embedded extent. HFSX
+volumes are standalone; the HFS+ reader handles them separately from classic HFS.
 
 The reader follows the catalog B-tree on demand and reads data and resource
 forks from allocation extents, including the extents overflow tree. Names
@@ -18,3 +18,4 @@ See the [fixture record](../../tests/formats/apple_hfs/fixtures/README.md).
 
 - [Apple Inside Macintosh: Files](https://developer.apple.com/library/archive/documentation/mac/Files/Files-99.html)
 - [HFS format notes](https://ciderpress2.com/formatdoc/HFS-notes.html)
+- [Apple TN1150: HFS wrapper](https://developer.apple.com/library/archive/technotes/tn/tn1150.html)

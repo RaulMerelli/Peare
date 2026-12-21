@@ -57,7 +57,7 @@ package-specific limits on ZIP-based files.
 | Acorn DFS file system | Standard Acorn DFS 40/80-track SSD and DSD images, interleaved and sequential side layouts; see [Acorn DFS](formats/ACORN_DFS.md) | Yes | No |
 | Watford DFS file system | Watford extended catalogue, up to 62 files; 40/80-track SSD and DSD, interleaved and sequential side layouts; see [Watford DFS](formats/WATFORD_DFS.md) | Yes | No |
 | Acorn ADFS file system | Old-map S/M/L and D formats; zoned-map E/F/G and E+/F+/G+; interleaved and sequential 640 KiB layouts; see [Acorn ADFS](formats/ADFS.md) | Yes | No |
-| HFS+ / HFSX file system | HFS+ and HFSX | Yes | No |
+| HFS+ / HFSX file system | Standalone HFS+/HFSX and HFS-wrapped HFS+; see [HFS](formats/HFS.md) | Yes | No |
 | UDF file system | UDF Type 1 partitions | Yes | No |
 | UFS1 file system | Traditional UFS1 layout, including Solaris/SPARC big-endian volumes | Yes | No |
 | UFS2 / FFS2 file system | BSD disklabel and GPT volumes, including FreeBSD UFS2 | Yes | No |

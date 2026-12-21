@@ -1,0 +1,26 @@
+{
+  "container_format": "GZIP",
+  "tree": [
+    {
+      "path": "wrapped.img",
+      "size": 16777216,
+      "is_container": true,
+      "format": "HFSPLUS",
+      "sha256": ""
+    },
+    {
+      "path": "wrapped.img/Documents",
+      "size": 0,
+      "is_container": true,
+      "format": "HFSPLUS",
+      "sha256": ""
+    },
+    {
+      "path": "wrapped.img/Documents/HELLO.TXT",
+      "size": 37,
+      "is_container": false,
+      "format": "HFSPLUS",
+      "sha256": "daa6131adee04ee0501094546f8e68676f38554cc1ff1c9385fd290f3fb95c7a"
+    }
+  ]
+}
