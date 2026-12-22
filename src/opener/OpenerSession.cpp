@@ -114,6 +114,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::TI_TXT:
     case ModuleFormat::TEKTRONIX_HEX:
     case ModuleFormat::ASCII85:
+    case ModuleFormat::BTOA:
     case ModuleFormat::ASCIIHEX:
     case ModuleFormat::BASE64:
     case ModuleFormat::BASE32:

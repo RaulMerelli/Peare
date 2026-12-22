@@ -172,7 +172,8 @@ enum class ModuleFormat {
     AMIGA_VOLUME,
     SYSV_BFS,
     QNX4,
-    QNX6
+    QNX6,
+    BTOA
 };
 
 struct ModuleFormatInfo {

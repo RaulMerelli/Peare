@@ -57,6 +57,7 @@
 #include "Qnx6Module.h"
 #include "JffsModule.h"
 #include "Ascii85Module.h"
+#include "BtoaModule.h"
 #include "AsciiHexModule.h"
 #include "Base64Module.h"
 #include "Base32Module.h"
@@ -1236,6 +1237,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::UUE, 0, QStringLiteral("UUencoded file"), {}};
     if (Ascii85Module::hasHeader(textEncodedHeader))
         return {ModuleFormat::ASCII85, 0, QStringLiteral("Adobe ASCII85 encoded data"), {}};
+    if (BtoaModule::hasHeader(textEncodedHeader))
+        return {ModuleFormat::BTOA, 0, QStringLiteral("btoa encoded data"), {}};
     if (YencModule::hasHeader(textEncodedHeader))
         return {ModuleFormat::YENC, 0, QStringLiteral("yEnc encoded data"), {}};
 
@@ -2243,6 +2246,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::UUE, 0, QStringLiteral("UUencoded file"), {}};
     if (Ascii85Module::hasHeader(data))
         return {ModuleFormat::ASCII85, 0, QStringLiteral("Adobe ASCII85 encoded data"), {}};
+    if (BtoaModule::hasHeader(data))
+        return {ModuleFormat::BTOA, 0, QStringLiteral("btoa encoded data"), {}};
     if (YencModule::hasHeader(data))
         return {ModuleFormat::YENC, 0, QStringLiteral("yEnc encoded data"), {}};
 
@@ -2724,6 +2729,8 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         return {ModuleFormat::UUE, 0, QStringLiteral("UUencoded file"), {}};
     if (Ascii85Module::hasHeader(data))
         return {ModuleFormat::ASCII85, 0, QStringLiteral("Adobe ASCII85 encoded data"), {}};
+    if (BtoaModule::hasHeader(data))
+        return {ModuleFormat::BTOA, 0, QStringLiteral("btoa encoded data"), {}};
     if (YencModule::hasHeader(data))
         return {ModuleFormat::YENC, 0, QStringLiteral("yEnc encoded data"), {}};
 
@@ -2929,6 +2936,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::SYSV_BFS: return QStringLiteral("System V BFS");
     case ModuleFormat::QNX4: return QStringLiteral("QNX 4");
     case ModuleFormat::QNX6: return QStringLiteral("QNX 6");
+    case ModuleFormat::BTOA: return QStringLiteral("btoa");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");
     case ModuleFormat::PASCAL: return QStringLiteral("Apple Pascal");
     case ModuleFormat::CPM: return QStringLiteral("CP/M");

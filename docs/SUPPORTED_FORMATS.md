@@ -208,6 +208,7 @@ package-specific limits on ZIP-based files.
 | `.uue`, `.uu`, `.b64` | UUencode | Classic and GNU Base64 blocks; flat member create and update | Yes | Yes |
 | `.xxe`, `.xx` | XXencode | Classic XX alphabet and translation-table blocks | Yes | No |
 | `.a85`, `.ascii85` | Adobe ASCII85 | PostScript/PDF ASCII85 data, wrapped or filter form; validates tuples and `~>` end marker | Yes | No |
+| `.btoa`, `.btoa5` | btoa | Classic and xbtoa5 streams; validates sizes and checksums, including version 5 line checksums | Yes | No |
 | `.ahx`, `.asciihex` | Adobe ASCIIHex | PostScript/PDF ASCIIHex stream; ignores Adobe whitespace and validates `>` end marker | Yes | No |
 | `.base64`, `.base64url` | Base64 | RFC 4648 standard and URL-safe alphabets; suffix fallback after full-stream validation | Yes | No |
 | `.base32`, `.base32hex` | Base32 | RFC 4648 standard and extended-hex alphabets; suffix selects alphabet and full-stream validation | Yes | No |

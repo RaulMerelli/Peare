@@ -419,6 +419,8 @@ add_library(PeareOpener SHARED
       src/opener/modules/TekHexModule.cpp
       src/opener/modules/Ascii85Module.h
       src/opener/modules/Ascii85Module.cpp
+      src/opener/modules/BtoaModule.h
+      src/opener/modules/BtoaModule.cpp
       src/opener/modules/AsciiHexModule.h
       src/opener/modules/AsciiHexModule.cpp
       src/opener/modules/Base64Module.h

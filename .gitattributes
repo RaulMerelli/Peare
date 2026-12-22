@@ -1,5 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+tests/formats/btoa/fixtures/* -text
+tests/formats/btoa/fixtures/README.md text eol=lf
+tests/formats/btoa/inputs/* -text
 tests/formats/cramfs/fixtures/*.img binary
 tests/formats/sysv-bfs/fixtures/*.img binary
 tests/formats/sysv-bfs/containers/*.zip binary

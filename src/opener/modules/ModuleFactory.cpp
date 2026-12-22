@@ -50,6 +50,7 @@
 #include "TiTxtModule.h"
 #include "TekHexModule.h"
 #include "Ascii85Module.h"
+#include "BtoaModule.h"
 #include "AsciiHexModule.h"
 #include "Base64Module.h"
 #include "Base32Module.h"
@@ -243,6 +244,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::TI_TXT ||
         format == ModuleFormat::TEKTRONIX_HEX ||
         format == ModuleFormat::ASCII85 ||
+        format == ModuleFormat::BTOA ||
         format == ModuleFormat::ASCIIHEX ||
         format == ModuleFormat::BASE64 ||
         format == ModuleFormat::BASE32 ||
@@ -443,6 +445,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::TI_TXT) return TiTxtModule::open(filePath);
     if (info.format == ModuleFormat::TEKTRONIX_HEX) return TekHexModule::open(filePath);
     if (info.format == ModuleFormat::ASCII85) return Ascii85Module::open(filePath);
+    if (info.format == ModuleFormat::BTOA) return BtoaModule::open(filePath);
     if (info.format == ModuleFormat::ASCIIHEX) return AsciiHexModule::open(filePath);
     if (info.format == ModuleFormat::BASE64) return Base64Module::open(filePath);
     if (info.format == ModuleFormat::BASE32) return Base32Module::open(filePath);
@@ -684,6 +687,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         detected.format != ModuleFormat::TI_TXT &&
         detected.format != ModuleFormat::TEKTRONIX_HEX &&
         detected.format != ModuleFormat::ASCII85 &&
+        detected.format != ModuleFormat::BTOA &&
         detected.format != ModuleFormat::ASCIIHEX &&
         detected.format != ModuleFormat::BASE64 &&
         detected.format != ModuleFormat::BASE32 &&
@@ -784,6 +788,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return TekHexModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::ASCII85)
         return Ascii85Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::BTOA)
+        return BtoaModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::ASCIIHEX)
         return AsciiHexModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::BASE64)
@@ -874,6 +880,10 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
             logicalName);
     if (detected.format == ModuleFormat::ASCII85)
         return Ascii85Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (detected.format == ModuleFormat::BTOA)
+        return BtoaModule::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
             logicalName);
     if (detected.format == ModuleFormat::ASCIIHEX)
@@ -1391,6 +1401,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return TekHexModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::ASCII85)
         return Ascii85Module::open(disc, sourceName);
+    if (detected.format == ModuleFormat::BTOA)
+        return BtoaModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::ASCIIHEX)
         return AsciiHexModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::LHA) {
@@ -1699,6 +1711,10 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
             logicalName);
     if (direct.format == ModuleFormat::ASCII85)
         return Ascii85Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
+            logicalName);
+    if (direct.format == ModuleFormat::BTOA)
+        return BtoaModule::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())),
             logicalName);
     if (direct.format == ModuleFormat::ASCIIHEX)
