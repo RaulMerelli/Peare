@@ -169,7 +169,8 @@ enum class ModuleFormat {
     CPM,
     HFS,
     MFS,
-    AMIGA_VOLUME
+    AMIGA_VOLUME,
+    SYSV_BFS
 };
 
 struct ModuleFormatInfo {

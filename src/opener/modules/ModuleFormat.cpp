@@ -52,6 +52,7 @@
 #include "WatfordDfsModule.h"
 #include "AdfsModule.h"
 #include "RomFsModule.h"
+#include "SysvBfsModule.h"
 #include "JffsModule.h"
 #include "Ascii85Module.h"
 #include "AsciiHexModule.h"
@@ -955,6 +956,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
     const QByteArray flashPrefix = file.peek(12);
+    if (SysvBfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (RomFsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::ROMFS, 0, QStringLiteral("ROMFS volume"), {}};
     if (MinixModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2042,6 +2045,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (SysvBfsModule::hasPrefix(data))
+        return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (fs::hasAmigaRdbPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()),
                               std::size_t(data.size())))
         return {ModuleFormat::RAW_DISK, 0, QStringLiteral("Amiga RDB disk image"), {}};
@@ -2538,6 +2543,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (SysvBfsModule::hasPrefix(data))
+        return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (fs::HfsPlusReader::hasWrapperPrefix(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
         return {ModuleFormat::HFSPLUS, 0, QStringLiteral("HFS+ volume in HFS wrapper"), {}};
@@ -2905,6 +2912,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::TWOIMG: return QStringLiteral("2IMG");
     case ModuleFormat::MINIX: return QStringLiteral("MINIX");
     case ModuleFormat::ROMFS: return QStringLiteral("ROMFS");
+    case ModuleFormat::SYSV_BFS: return QStringLiteral("System V BFS");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");
     case ModuleFormat::PASCAL: return QStringLiteral("Apple Pascal");
     case ModuleFormat::CPM: return QStringLiteral("CP/M");

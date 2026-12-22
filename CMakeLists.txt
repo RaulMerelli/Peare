@@ -768,6 +768,10 @@ add_library(PeareOpener SHARED
     src/opener/modules/SquashFsModule.cpp
     src/opener/modules/CramFsModule.h
     src/opener/modules/CramFsModule.cpp
+    src/opener/fs/SysvBfsReader.h
+    src/opener/fs/SysvBfsReader.cpp
+    src/opener/modules/SysvBfsModule.h
+    src/opener/modules/SysvBfsModule.cpp
     src/opener/modules/HfsPlusModule.h
     src/opener/modules/HfsPlusModule.cpp
     src/opener/modules/HfsModule.h

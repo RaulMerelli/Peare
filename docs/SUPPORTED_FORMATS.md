@@ -48,6 +48,7 @@ package-specific limits on ZIP-based files.
 | F2FS file system | Checkpoint, NAT, inline and indexed data, sparse files and compressed clusters; see [F2FS](formats/F2FS.md) | Yes | No |
 | MINIX file system | V1, V2 and V3; see [MINIX](formats/MINIX.md) for coverage | Yes | No |
 | ROMFS file system | Standard big-endian ROMFS; see [ROMFS](formats/ROMFS.md) for coverage | Yes | No |
+| System V BFS file system | UnixWare boot filesystem; see [System V BFS](formats/SYSV_BFS.md) | Yes | No |
 | ProDOS file system | Raw ProDOS block-order and DOS 3.3 sector-order images; seedling, sapling, tree, and GS/OS forks; see [ProDOS](formats/PRODOS.md) | Yes | No |
 | Apple Pascal file system | UCSD Apple Pascal contiguous files in block-order and 140/160 KiB DOS-order images; see [Apple Pascal](formats/APPLE_PASCAL.md) | Yes | No |
 | Apple II CP/M file system | 140 KiB SoftCard and 800 KiB CP/AM layouts; see [Apple II CP/M](formats/APPLE_CPM.md) | Yes | No |
