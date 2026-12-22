@@ -104,6 +104,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_MINIX: return QStringLiteral("MINIX");
     case PEARE_CONTAINER_ROMFS: return QStringLiteral("ROMFS");
     case PEARE_CONTAINER_SYSV_BFS: return QStringLiteral("System V BFS");
+    case PEARE_CONTAINER_QNX4: return QStringLiteral("QNX 4");
     case PEARE_CONTAINER_PRODOS: return QStringLiteral("ProDOS");
     case PEARE_CONTAINER_PASCAL: return QStringLiteral("Apple Pascal");
     case PEARE_CONTAINER_CPM: return QStringLiteral("CP/M");

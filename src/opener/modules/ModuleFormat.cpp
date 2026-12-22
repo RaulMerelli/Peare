@@ -53,6 +53,7 @@
 #include "AdfsModule.h"
 #include "RomFsModule.h"
 #include "SysvBfsModule.h"
+#include "Qnx4Module.h"
 #include "JffsModule.h"
 #include "Ascii85Module.h"
 #include "AsciiHexModule.h"
@@ -956,6 +957,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
     const QByteArray flashPrefix = file.peek(12);
+    if (Qnx4Module::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::QNX4, 0, QStringLiteral("QNX 4 volume"), {}};
     if (SysvBfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (RomFsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2045,6 +2048,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (Qnx4Module::hasPrefix(data))
+        return {ModuleFormat::QNX4, 0, QStringLiteral("QNX 4 volume"), {}};
     if (SysvBfsModule::hasPrefix(data))
         return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (fs::hasAmigaRdbPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()),
@@ -2543,6 +2548,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (Qnx4Module::hasPrefix(data))
+        return {ModuleFormat::QNX4, 0, QStringLiteral("QNX 4 volume"), {}};
     if (SysvBfsModule::hasPrefix(data))
         return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (fs::HfsPlusReader::hasWrapperPrefix(
@@ -2913,6 +2920,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::MINIX: return QStringLiteral("MINIX");
     case ModuleFormat::ROMFS: return QStringLiteral("ROMFS");
     case ModuleFormat::SYSV_BFS: return QStringLiteral("System V BFS");
+    case ModuleFormat::QNX4: return QStringLiteral("QNX 4");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");
     case ModuleFormat::PASCAL: return QStringLiteral("Apple Pascal");
     case ModuleFormat::CPM: return QStringLiteral("CP/M");

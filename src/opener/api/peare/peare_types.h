@@ -244,7 +244,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_HFS,
     PEARE_CONTAINER_MFS,
     PEARE_CONTAINER_AMIGA_VOLUME,
-    PEARE_CONTAINER_SYSV_BFS
+    PEARE_CONTAINER_SYSV_BFS,
+    PEARE_CONTAINER_QNX4
 } peare_container_format;
 
 typedef enum peare_platform {

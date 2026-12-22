@@ -772,6 +772,10 @@ add_library(PeareOpener SHARED
     src/opener/fs/SysvBfsReader.cpp
     src/opener/modules/SysvBfsModule.h
     src/opener/modules/SysvBfsModule.cpp
+    src/opener/fs/Qnx4Reader.h
+    src/opener/fs/Qnx4Reader.cpp
+    src/opener/modules/Qnx4Module.h
+    src/opener/modules/Qnx4Module.cpp
     src/opener/modules/HfsPlusModule.h
     src/opener/modules/HfsPlusModule.cpp
     src/opener/modules/HfsModule.h

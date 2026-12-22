@@ -3,6 +3,8 @@
 tests/formats/cramfs/fixtures/*.img binary
 tests/formats/sysv-bfs/fixtures/*.img binary
 tests/formats/sysv-bfs/containers/*.zip binary
+tests/formats/qnx4/fixtures/*.img binary
+tests/formats/qnx4/containers/*.zip binary
 tests/formats/f2fs/samples/*.zst binary
 tests/formats/f2fs/samples/*.gz binary
 tests/formats/dc42/fixtures/*.image binary

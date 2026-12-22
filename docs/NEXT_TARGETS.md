@@ -26,7 +26,8 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - Broader UFS1/FFS and UFS2/FFS2 coverage; distinguish Solaris, BSD, endian, fragment, and cylinder-group variants. Also identify IBM z/OS HFS and zFS separately from Apple HFS/HFS+.
 - ZFS pools and datasets, including feature flags, pool versions, vdev layouts, and encryption; APFS containers/volumes, snapshots, and encrypted volumes when keys are available.
 - Bcachefs, HAMMER/HAMMER2, Btrfs (including Zstandard), NILFS, XFS (including XZ/LZO where applicable), ReiserFS/Reiser4, BeFS/OpenBFS, SkyFS, Fossil, and Plan 9 filesystems.
-- Historical and platform-specific disk filesystems: ADFS, AdvFS, AthFS/AFS, z/VM BFS, CP/M, IRIX EFS, Files-11/ODS, Flex, HPFS, HTFS, IBM JFS variants, LFS, TiVo MFS, NetWare FS/NSS, NeXT FS, Next3, OFS/FFS/PFS/SFS and variants for Amiga, OS-9, QNX4, Reliance/Reliance Nitro, RTEMS RFS, UDF variants, VxFS, and IBM zFS.
+- Historical and platform-specific disk filesystems: ADFS, AdvFS, AthFS/AFS, z/VM BFS, CP/M, IRIX EFS, Files-11/ODS, Flex, HPFS, HTFS, IBM JFS variants, LFS, TiVo MFS, NetWare FS/NSS, NeXT FS, Next3, OFS/FFS/PFS/SFS and variants for Amiga, OS-9, Reliance/Reliance Nitro, RTEMS RFS, UDF variants, VxFS, and IBM zFS.
+- [QNX 4](formats/QNX4.md) is supported; QNX 6 remains a separate target.
 - [System V BFS](formats/SYSV_BFS.md), also called UnixWare BootFS, is supported. It is distinct from z/VM BFS and BeFS.
 - ProDOS and standalone Apple Pascal volumes are supported in block and DOS sector order. ProDOS Pascal areas and broader disk wrappers remain separate targets. See [ProDOS](formats/PRODOS.md) and [Apple Pascal](formats/APPLE_PASCAL.md).
 - Classic Macintosh HFS volumes are supported separately from HFS+/HFSX; HFS wrappers with embedded HFS+ remain a separate target. See [HFS](formats/HFS.md).

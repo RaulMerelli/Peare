@@ -1,0 +1,33 @@
+{
+  "container_format": "QNX4",
+  "tree": [
+    {
+      "path": ".altboot",
+      "size": 0,
+      "is_container": false,
+      "format": "QNX4",
+      "sha256": ""
+    },
+    {
+      "path": ".bitmap",
+      "size": 360,
+      "is_container": false,
+      "format": "QNX4",
+      "sha256": "4b0da78498bacf7dbb812c55c336edf632b6e148e38fb6e14b633335691bb7b7"
+    },
+    {
+      "path": ".boot",
+      "size": 0,
+      "is_container": false,
+      "format": "QNX4",
+      "sha256": ""
+    },
+    {
+      "path": ".inodes",
+      "size": 512,
+      "is_container": false,
+      "format": "QNX4",
+      "sha256": "f6290d052d376a33057656ea92a141b01032aacb78b12096c454948c60ab3cf8"
+    }
+  ]
+}
