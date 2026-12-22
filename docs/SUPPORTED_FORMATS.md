@@ -92,6 +92,7 @@ package-specific limits on ZIP-based files.
 | `.vdi` | Types 3 and 4 | Undo and differencing images require a parent | No | No |
 | `.qcow` | QEMU disk image | Version 1 | Yes | No |
 | `.qcow2` | QEMU disk image | Versions 2 and 3 | Yes | No |
+| `.qed` | QEMU Enhanced Disk | Sparse clusters, zero clusters and local backing chains; see [QED](formats/QED.md) | Yes | No |
 | `.hdd` | Parallels disk image | Expandable sparse disk images | Yes | No |
 
 ### Backups and Deployment Images

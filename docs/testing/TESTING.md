@@ -22,6 +22,10 @@ sample evidence.
 
 ## Test Modules
 
+`tests/test_qed_abi.py` checks QEMU-generated QED disks, sparse and zero
+clusters, local backing chains, partitions, nested detection and missing backing
+files through the public Opener ABI. See [QED fixtures](../../tests/formats/qed/README.md).
+
 `tests/test_symbian_sis_abi.py` opens authentic legacy EPOC packages and
 independent modern SIS/SISX fixtures through the public Opener ABI. It checks
 the exact member paths, sizes, resource types, payload hashes, and detection

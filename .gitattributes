@@ -1,5 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+tests/formats/qed/fixtures/*.qed binary
+tests/formats/qed/cases/*.qed binary
+tests/formats/qed/cases/*.zip binary
 tests/formats/z85/fixtures/*.z85 -text
 tests/formats/z85/fixtures/LICENSE.txt -text
 tests/formats/z85/inputs/* -text

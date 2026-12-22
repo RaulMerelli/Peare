@@ -174,7 +174,8 @@ enum class ModuleFormat {
     QNX4,
     QNX6,
     BTOA,
-    Z85
+    Z85,
+    QED
 };
 
 struct ModuleFormatInfo {

@@ -139,6 +139,7 @@
 #include "VhdModule.h"
 #include "VdiModule.h"
 #include "QcowModule.h"
+#include "QedModule.h"
 #include "VhdxModule.h"
 #include "SdiModule.h"
 #include "XvaModule.h"
@@ -545,6 +546,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::VDI) return VdiModule::open(filePath);
     if (info.format == ModuleFormat::QCOW || info.format == ModuleFormat::QCOW2)
         return QcowModule::open(filePath);
+    if (info.format == ModuleFormat::QED) return QedModule::open(filePath);
     if (info.format == ModuleFormat::VHDX) return VhdxModule::open(filePath);
     if (info.format == ModuleFormat::SDI) return SdiModule::open(filePath);
     if (info.format == ModuleFormat::XVA) return XvaModule::open(filePath);
@@ -578,6 +580,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
     if (DebModule::hasSupportedExtension(logicalName))
         return DebModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     const ModuleFormatInfo detected = ModuleFormatDetector::detectFile(physicalPath);
+    if (detected.format == ModuleFormat::QED) return QedModule::open(physicalPath);
     if (detected.format == ModuleFormat::LITTLEFS)
         return LittleFsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::SPIFFS)
@@ -1456,6 +1459,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::VDI) return VdiModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::QCOW || detected.format == ModuleFormat::QCOW2)
         return QcowModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::QED) return QedModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::VHDX) return VhdxModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::SDI) return SdiModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::XVA) return XvaModule::open(disc, sourceName);

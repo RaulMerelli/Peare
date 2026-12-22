@@ -1432,6 +1432,14 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
                     QStringLiteral("Windows Phone XAP (PlayReady encrypted)"), {}};
     }
 
+    if (file.size() >= 4) {
+        file.seek(0);
+        const QByteArray magic = file.read(4);
+        file.seek(0);
+        if (magic == QByteArray("QED\0", 4))
+            return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
+    }
+
     // QCOW/QCOW2: big-endian QFI\xFB magic followed by version 1, 2 or 3.
     if (file.size() >= 8) {
         char magic[8];
@@ -2352,6 +2360,9 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
     if (data.size() >= 72 && readLe32(data, 64) == 0xBEDA107FU)
         return {ModuleFormat::VDI, 0, QStringLiteral("VirtualBox Disk Image (VDI)"), {}};
 
+    if (data.size() >= 4 && std::memcmp(data.constData(), "QED\0", 4) == 0)
+        return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
+
     if (data.size() >= 8 &&
         static_cast<unsigned char>(data[0]) == 0x51 &&
         static_cast<unsigned char>(data[1]) == 0x46 &&
@@ -2813,6 +2824,8 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
     if (hasTibxHeader(data)) return {ModuleFormat::TIBX, 0, QStringLiteral("Acronis TIBX backup"), {}};
     if (data.size() >= 4 && std::memcmp(data.constData(), "KDMV", 4) == 0)
         return {ModuleFormat::VMDK, 0, QStringLiteral("VMware Virtual Disk (VMDK)"), {}};
+    if (data.size() >= 4 && std::memcmp(data.constData(), "QED\0", 4) == 0)
+        return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
     if (data.size() >= 8 &&
         static_cast<unsigned char>(data[0]) == 0x51 &&
         static_cast<unsigned char>(data[1]) == 0x46 &&
@@ -2990,6 +3003,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::VDI: return QStringLiteral("VDI");
     case ModuleFormat::QCOW: return QStringLiteral("QCOW");
     case ModuleFormat::QCOW2: return QStringLiteral("QCOW2");
+    case ModuleFormat::QED: return QStringLiteral("QED");
     case ModuleFormat::VHDX: return QStringLiteral("VHDX");
     case ModuleFormat::SDI: return QStringLiteral("SDI");
     case ModuleFormat::XVA: return QStringLiteral("XVA");

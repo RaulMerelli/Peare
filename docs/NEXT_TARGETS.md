@@ -66,7 +66,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 #### Disk-image and virtual-disk formats
 
 - Raw and ambiguous extensions: `.raw`, `.img`, `.bin`, `.dd`, `.dsk`, and extensionless raw images; identify by content/partition structure and samples because these suffixes are not unique formats.
-- QEMU and related: raw, QCOW/QCOW2 (including backing chains, external data files, snapshots, encryption, and compression), legacy QED, legacy COW, Linux compressed loop (`.cloop`), and Bochs disk images (flat, growing, redolog, and undoable variants).
+- QEMU and related: raw, QCOW/QCOW2 (including backing chains, external data files, snapshots, encryption, and compression), legacy COW, Linux compressed loop (`.cloop`), and Bochs disk images (flat, growing, redolog, and undoable variants). [QED](formats/QED.md) is supported separately.
 - Microsoft/Hyper-V: VHD fixed/dynamic/differencing; VHDX fixed/dynamic/differencing and parent chains; AVHD/AVHDX differencing disks; VHD Set `.vhds` (documented suffix), with `.vhdset` retained as a requested alias to check against samples and implementations.
 - VMware: VMDK extent/layout variants, including monolithic and split flat/sparse, streamOptimized, hosted sparse, and VMFS-oriented variants; descriptor/extent combinations and parent chains.
 - VirtualBox and other hypervisors: VDI fixed/dynamic/differencing; Parallels `.hdd` bundles and `.hds` extents; Virtuozzo/OpenVZ ploop images, deltas, and snapshot metadata; Xen XVA/VHD variants; Virtual PC/Connectix VHD.
