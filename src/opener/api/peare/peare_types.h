@@ -247,7 +247,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_SYSV_BFS,
     PEARE_CONTAINER_QNX4,
     PEARE_CONTAINER_QNX6,
-    PEARE_CONTAINER_BTOA
+    PEARE_CONTAINER_BTOA,
+    PEARE_CONTAINER_Z85
 } peare_container_format;
 
 typedef enum peare_platform {

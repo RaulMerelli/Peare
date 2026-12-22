@@ -25,6 +25,7 @@
 #include "modules/Base64Module.h"
 #include "modules/Base32Module.h"
 #include "modules/Base16Module.h"
+#include "modules/Z85Module.h"
 #include "modules/QuotedPrintableModule.h"
 #include "modules/Lz4FrameModule.h"
 #include "modules/Ps2RomdirParser.h"
@@ -115,6 +116,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::TEKTRONIX_HEX:
     case ModuleFormat::ASCII85:
     case ModuleFormat::BTOA:
+    case ModuleFormat::Z85:
     case ModuleFormat::ASCIIHEX:
     case ModuleFormat::BASE64:
     case ModuleFormat::BASE32:
@@ -630,14 +632,17 @@ static void probeResource(ResourceEntry& entry)
                 nestedFormat = ModuleFormat::BASE32;
             else if (Base16Module::hasExtension(entry.name))
                 nestedFormat = ModuleFormat::BASE16;
+            else if (Z85Module::hasExtension(entry.name))
+                nestedFormat = ModuleFormat::Z85;
             else if (QuotedPrintableModule::hasExtension(entry.name))
                 nestedFormat = ModuleFormat::QUOTED_PRINTABLE;
         }
         if (nestedFormat == ModuleFormat::DosMZ && entry.isEmbeddedFile &&
-            (Base64Module::hasExtension(entry.name) ||
+            (Z85Module::hasExtension(entry.name) || Base64Module::hasExtension(entry.name) ||
              Base32Module::hasExtension(entry.name) ||
              QuotedPrintableModule::hasExtension(entry.name))) {
-            nestedFormat = Base64Module::hasExtension(entry.name)
+            nestedFormat = Z85Module::hasExtension(entry.name) ? ModuleFormat::Z85 :
+                Base64Module::hasExtension(entry.name)
                 ? ModuleFormat::BASE64 : Base32Module::hasExtension(entry.name)
                     ? ModuleFormat::BASE32 : ModuleFormat::QUOTED_PRINTABLE;
         }

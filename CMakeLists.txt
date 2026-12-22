@@ -429,6 +429,8 @@ add_library(PeareOpener SHARED
       src/opener/modules/Base32Module.cpp
       src/opener/modules/Base16Module.h
       src/opener/modules/Base16Module.cpp
+      src/opener/modules/Z85Module.h
+      src/opener/modules/Z85Module.cpp
       src/opener/modules/QuotedPrintableModule.h
       src/opener/modules/QuotedPrintableModule.cpp
     src/opener/modules/LhaModule.h

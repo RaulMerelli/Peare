@@ -1,0 +1,12 @@
+{
+  "container_format": "Z85",
+  "tree": [
+    {
+      "path": "decoded.bin",
+      "size": 90568,
+      "is_container": false,
+      "format": "Z85",
+      "sha256": "dac3fca98025d86d4b88e4a00e525b57e2037d5ba904b5515d493c2c67e308ea"
+    }
+  ]
+}

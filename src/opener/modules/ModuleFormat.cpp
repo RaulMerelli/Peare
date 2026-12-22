@@ -2937,6 +2937,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::QNX4: return QStringLiteral("QNX 4");
     case ModuleFormat::QNX6: return QStringLiteral("QNX 6");
     case ModuleFormat::BTOA: return QStringLiteral("btoa");
+    case ModuleFormat::Z85: return QStringLiteral("Z85");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");
     case ModuleFormat::PASCAL: return QStringLiteral("Apple Pascal");
     case ModuleFormat::CPM: return QStringLiteral("CP/M");

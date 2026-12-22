@@ -109,8 +109,8 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - yEnc is a binary-to-text encoding used in Usenet articles; the reader exposes
   a reconstructed file only when all multipart byte ranges are present.
 - Adobe ASCII85 is supported as wrapped `<~...~>` data or a `.a85`/`.ascii85`
-  PostScript filter stream. [btoa](formats/BTOA.md) is supported separately;
-  Z85 remains a separate encoding.
+  PostScript filter stream. [btoa](formats/BTOA.md) and [Z85](formats/Z85.md)
+  are supported separately.
 - Adobe ASCIIHex is supported as a standalone `>`-terminated stream with the
   `.ahx` or `.asciihex` suffix; hexadecimal digits in arbitrary text are not
   detected as encoded data.

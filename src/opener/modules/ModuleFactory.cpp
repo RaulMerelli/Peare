@@ -55,6 +55,7 @@
 #include "Base64Module.h"
 #include "Base32Module.h"
 #include "Base16Module.h"
+#include "Z85Module.h"
 #include "QuotedPrintableModule.h"
 #include "LhaModule.h"
 #include "PeaModule.h"
@@ -249,6 +250,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::BASE64 ||
         format == ModuleFormat::BASE32 ||
         format == ModuleFormat::BASE16 ||
+        format == ModuleFormat::Z85 ||
         format == ModuleFormat::QUOTED_PRINTABLE ||
         format == ModuleFormat::GZIP || format == ModuleFormat::XZ ||
         format == ModuleFormat::BZIP2 || format == ModuleFormat::LZIP ||
@@ -306,6 +308,10 @@ ModulePtr openTextEncodingIfValid(const fs::ByteStorePtr& source,
     }
     if (Base16Module::hasExtension(sourceName)) {
         ModulePtr module = Base16Module::open(source, sourceName);
+        if (module && module->info().isValid()) return module;
+    }
+    if (Z85Module::hasExtension(sourceName)) {
+        ModulePtr module = Z85Module::open(source, sourceName);
         if (module && module->info().isValid()) return module;
     }
     if (QuotedPrintableModule::hasExtension(sourceName)) {
@@ -450,6 +456,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::BASE64) return Base64Module::open(filePath);
     if (info.format == ModuleFormat::BASE32) return Base32Module::open(filePath);
     if (info.format == ModuleFormat::BASE16) return Base16Module::open(filePath);
+    if (info.format == ModuleFormat::Z85)
+        return Z85Module::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
     if (info.format == ModuleFormat::QUOTED_PRINTABLE) return QuotedPrintableModule::open(filePath);
     if (info.format == ModuleFormat::LHA || info.format == ModuleFormat::PMA)
         return LhaModule::open(filePath);
@@ -692,6 +700,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         detected.format != ModuleFormat::BASE64 &&
         detected.format != ModuleFormat::BASE32 &&
         detected.format != ModuleFormat::BASE16 &&
+        detected.format != ModuleFormat::Z85 &&
         detected.format != ModuleFormat::QUOTED_PRINTABLE &&
         detected.format != ModuleFormat::LHA &&
         detected.format != ModuleFormat::SEVEN_ZIP &&
@@ -798,6 +807,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return Base32Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::BASE16)
         return Base16Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::Z85)
+        return Z85Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::QUOTED_PRINTABLE)
         return QuotedPrintableModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
 
@@ -1405,6 +1416,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return BtoaModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::ASCIIHEX)
         return AsciiHexModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::Z85)
+        return Z85Module::open(disc, sourceName);
     if (detected.format == ModuleFormat::LHA) {
         return LhaModule::open(disc, sourceName);
     }
@@ -1567,7 +1580,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
     if (direct.format == ModuleFormat::QNX6)
         return Qnx6Module::open(std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())), logicalName);
-    if (direct.format == ModuleFormat::Unknown || direct.format == ModuleFormat::DosMZ) {
+    if (direct.format == ModuleFormat::Unknown || direct.format == ModuleFormat::DosMZ ||
+        Z85Module::hasExtension(logicalName)) {
         const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
         ModulePtr encoded = openTextEncodingIfValid(source, logicalName);

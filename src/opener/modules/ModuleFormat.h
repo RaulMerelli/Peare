@@ -173,7 +173,8 @@ enum class ModuleFormat {
     SYSV_BFS,
     QNX4,
     QNX6,
-    BTOA
+    BTOA,
+    Z85
 };
 
 struct ModuleFormatInfo {
