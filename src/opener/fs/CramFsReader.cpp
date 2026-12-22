@@ -13,16 +13,17 @@ namespace {
 
 const std::uint32_t kMagic = 0x28cd3d45U;
 const std::uint32_t kFlagVersion2 = 0x00000001U;
-const std::uint32_t kFlagSortedDirectories = 0x00000002U;
 const std::uint32_t kFlagHoles = 0x00000100U;
-const std::uint32_t kFlagShiftedRoot = 0x00000200U;
-const std::uint32_t kFlagExtendedPointers = 0x00000400U;
-const std::uint32_t kSupportedFlags = kFlagVersion2 | kFlagSortedDirectories | kFlagHoles |
-                                      kFlagShiftedRoot | kFlagExtendedPointers;
+const std::uint32_t kFlagShiftedRoot = 0x00000400U;
+const std::uint32_t kFlagExtendedPointers = 0x00000800U;
+const std::uint32_t kFlagReservedSignature = 0x00000200U;
+const std::uint32_t kSupportedFlags = 0x000000ffU | kFlagHoles |
+                                      kFlagShiftedRoot | kFlagExtendedPointers |
+                                      kFlagReservedSignature;
 const std::uint32_t kBlockSize = 4096;
-const std::uint32_t kBlockFlagUncompressed = 1;
-const std::uint32_t kBlockFlagDirect = 2;
-const std::uint32_t kBlockFlagMask = 3;
+const std::uint32_t kBlockFlagUncompressed = 0x80000000U;
+const std::uint32_t kBlockFlagDirect = 0x40000000U;
+const std::uint32_t kBlockFlagMask = kBlockFlagUncompressed | kBlockFlagDirect;
 
 std::vector<std::string> splitPath(const std::string& path) {
     std::vector<std::string> parts;
@@ -69,83 +70,85 @@ public:
     }
 
 private:
-    std::uint32_t read32At(std::int64_t offset) const {
-        const std::vector<std::uint8_t> bytes = disc_->readRange(offset, 4);
-        if (bytes.size() != 4) return 0;
+    bool read32At(std::int64_t offset, std::uint32_t* value) const {
+        std::uint8_t bytes[4];
+        if (!value || !disc_->readExactlyChecked(offset, bytes, 4)) return false;
         if (bigEndian_)
-            return (std::uint32_t(bytes[0]) << 24) | (std::uint32_t(bytes[1]) << 16) |
-                   (std::uint32_t(bytes[2]) << 8) | bytes[3];
-        return std::uint32_t(bytes[0]) | (std::uint32_t(bytes[1]) << 8) |
-               (std::uint32_t(bytes[2]) << 16) | (std::uint32_t(bytes[3]) << 24);
+            *value = (std::uint32_t(bytes[0]) << 24) | (std::uint32_t(bytes[1]) << 16) |
+                     (std::uint32_t(bytes[2]) << 8) | bytes[3];
+        else
+            *value = std::uint32_t(bytes[0]) | (std::uint32_t(bytes[1]) << 8) |
+                     (std::uint32_t(bytes[2]) << 16) | (std::uint32_t(bytes[3]) << 24);
+        return true;
+    }
+
+    bool directStart(std::uint32_t pointer, std::int64_t* start,
+                     std::int64_t* length) const {
+        const std::int64_t address = std::int64_t(pointer & ~kBlockFlagMask) << 2;
+        if (address > imageSize_) return false;
+        *start = address;
+        if (pointer & kBlockFlagUncompressed) {
+            *length = kBlockSize;
+            return true;
+        }
+        if (imageSize_ - address < 2) return false;
+        std::uint8_t prefix[2];
+        if (!disc_->readExactlyChecked(imageOffset_ + address, prefix, 2)) return false;
+        *length = bigEndian_ ? (std::uint32_t(prefix[0]) << 8) | prefix[1]
+                             : std::uint32_t(prefix[0]) | (std::uint32_t(prefix[1]) << 8);
+        *start += 2;
+        return true;
     }
 
     bool readBlock(std::uint32_t index, std::vector<std::uint8_t>* output) const {
         if (!output || index >= (size_ + kBlockSize - 1) / kBlockSize) return false;
         const std::uint32_t blockCount = (size_ + kBlockSize - 1) / kBlockSize;
         const std::int64_t table = imageOffset_ + dataOffset_;
-        const std::int64_t tableEnd = table + std::int64_t(blockCount) * 4;
         if (dataOffset_ > imageSize_ || std::int64_t(blockCount) * 4 > imageSize_ - dataOffset_)
             return false;
-        std::uint32_t pointer = read32At(table + std::int64_t(index) * 4);
-        std::int64_t start = tableEnd - imageOffset_;
-        if (index != 0) {
-            const std::uint32_t previous = read32At(table + std::int64_t(index - 1) * 4);
-            if (extendedPointers_ && (previous & kBlockFlagDirect)) {
-                const std::uint32_t address = (previous & ~kBlockFlagMask) << 2;
-                if (previous & kBlockFlagUncompressed) {
-                    start = std::int64_t(address) + kBlockSize;
-                } else {
-                    const std::vector<std::uint8_t> prefix = disc_->readRange(imageOffset_ + address, 2);
-                    if (prefix.size() != 2) return false;
-                    const std::uint32_t length = bigEndian_
-                        ? (std::uint32_t(prefix[0]) << 8) | prefix[1]
-                        : std::uint32_t(prefix[0]) | (std::uint32_t(prefix[1]) << 8);
-                    start = std::int64_t(address) + 2 + length;
-                }
-            } else {
-                start = extendedPointers_ ? previous & ~kBlockFlagMask : previous;
-            }
-        }
-
-        bool uncompressed = false;
+        std::uint32_t pointer = 0;
+        if (!read32At(table + std::int64_t(index) * 4, &pointer)) return false;
+        const bool uncompressed = extendedPointers_ && (pointer & kBlockFlagUncompressed);
         std::int64_t diskStart = 0;
         std::int64_t diskLength = 0;
+        const std::int64_t expected = std::min<std::uint32_t>(kBlockSize, size_ - index * kBlockSize);
         if (extendedPointers_ && (pointer & kBlockFlagDirect)) {
-            uncompressed = (pointer & kBlockFlagUncompressed) != 0;
-            diskStart = imageOffset_ + std::int64_t((pointer & ~kBlockFlagMask) << 2);
-            if (uncompressed) {
-                diskLength = std::min<std::uint32_t>(kBlockSize, size_ - index * kBlockSize);
-            } else {
-                const std::vector<std::uint8_t> prefix = disc_->readRange(diskStart, 2);
-                if (prefix.size() != 2) return false;
-                const std::uint32_t packed = bigEndian_
-                    ? (std::uint32_t(prefix[0]) << 8) | prefix[1]
-                    : std::uint32_t(prefix[0]) | (std::uint32_t(prefix[1]) << 8);
-                diskStart += 2;
-                diskLength = packed;
-            }
+            if (!directStart(pointer, &diskStart, &diskLength)) return false;
+            if (uncompressed) diskLength = expected;
         } else {
+            std::int64_t start = std::int64_t(dataOffset_) + std::int64_t(blockCount) * 4;
+            if (index != 0) {
+                std::uint32_t previous = 0;
+                if (!read32At(table + std::int64_t(index - 1) * 4, &previous)) return false;
+                if (extendedPointers_ && (previous & kBlockFlagDirect)) {
+                    std::int64_t length = 0;
+                    if (!directStart(previous, &start, &length)) return false;
+                    start += length;
+                } else {
+                    start = extendedPointers_ ? previous & ~kBlockFlagMask : previous;
+                }
+            }
             const std::int64_t end = extendedPointers_ ? pointer & ~kBlockFlagMask : pointer;
-            diskStart = imageOffset_ + start;
+            diskStart = start;
             diskLength = end - start;
         }
 
         if (diskLength == 0) {
-            if (!holes_) return false;
+            if (!holes_ || uncompressed) return false;
             output->assign(kBlockSize, 0);
             return true;
         }
         if (diskLength < 0 || diskLength > 2 * kBlockSize ||
-            (uncompressed && diskLength > kBlockSize) ||
-            diskStart < imageOffset_ || diskStart + diskLength > imageOffset_ + imageSize_)
+            (uncompressed && diskLength != expected) ||
+            diskStart < 0 || diskStart > imageSize_ || diskLength > imageSize_ - diskStart)
             return false;
-        const std::vector<std::uint8_t> packed = disc_->readRange(diskStart, diskLength);
-        if (packed.size() != static_cast<std::size_t>(diskLength)) return false;
+        std::vector<std::uint8_t> packed(static_cast<std::size_t>(diskLength));
+        if (!disc_->readExactlyChecked(imageOffset_ + diskStart, packed.data(),
+                                       static_cast<int>(diskLength))) return false;
         if (uncompressed) {
             *output = packed;
         } else if (!compression::inflateZlibExact(
-                       packed, std::min<std::uint32_t>(kBlockSize, size_ - index * kBlockSize),
-                       output)) {
+                       packed, static_cast<std::size_t>(expected), output)) {
             return false;
         }
         if (output->size() > kBlockSize) return false;
@@ -202,10 +205,11 @@ bool CramFsReader::parse() {
     const std::uint32_t magic = read32(header.data());
     imageSize_ = read32(header.data() + 4);
     flags_ = read32(header.data() + 8);
+    dataBase_ = imageOffset_;
     if (!(flags_ & kFlagVersion2))
         imageSize_ = static_cast<std::uint32_t>(std::min<std::int64_t>(
-            disc_->capacity() - imageOffset_, 1LL << 28));
-    if (magic != kMagic || imageSize_ < 76 || imageSize_ > disc_->capacity() - imageOffset_ ||
+            disc_->capacity() - imageOffset_, std::numeric_limits<std::uint32_t>::max()));
+    if (magic != kMagic || imageSize_ < 76 ||
         (flags_ & ~kSupportedFlags) != 0) {
         error_ = "Invalid or unsupported CramFS superblock";
         return false;
@@ -215,6 +219,19 @@ bool CramFsReader::parse() {
         return false;
     }
     const std::uint64_t rootLocation = std::uint64_t(root_.dataOffset) * 4;
+    // mkcramfs -p includes the 512-byte boot area in its offsets and size.
+    // Vendor wrappers may instead place a standalone filesystem after a prefix.
+    if (imageOffset_ == 512 &&
+        ((rootLocation >= 588 && ((flags_ & kFlagShiftedRoot) || rootLocation == 588)) ||
+         (rootLocation == 0 && imageSize_ > disc_->capacity() - imageOffset_ &&
+          imageSize_ <= disc_->capacity()))) dataBase_ = 0;
+    if (!(flags_ & kFlagVersion2))
+        imageSize_ = static_cast<std::uint32_t>(std::min<std::int64_t>(
+            disc_->capacity() - dataBase_, std::numeric_limits<std::uint32_t>::max()));
+    if (imageSize_ > disc_->capacity() - dataBase_) {
+        error_ = "CramFS image exceeds the input bounds";
+        return false;
+    }
     if (rootLocation > imageSize_ ||
         (!(flags_ & kFlagShiftedRoot) && rootLocation != 0 && rootLocation != 76 && rootLocation != 588)) {
         error_ = "Invalid CramFS root directory offset";
@@ -229,7 +246,7 @@ bool CramFsReader::parse() {
 }
 
 bool CramFsReader::readInode(std::int64_t offset, Inode* inode) const {
-    if (!inode || offset < imageOffset_ || offset + 12 > imageOffset_ + imageSize_) return false;
+    if (!inode || offset < dataBase_ || offset + 12 > dataBase_ + imageSize_) return false;
     const std::vector<std::uint8_t> bytes = disc_->readRange(offset, 12);
     if (bytes.size() != 12) return false;
     const std::uint32_t modeUid = read32(bytes.data());
@@ -258,12 +275,12 @@ bool CramFsReader::readDirectory(const Inode& inode, std::vector<Entry>* entries
     while (pos < end) {
         if (end - pos < 12) return false;
         Inode child;
-        if (!readInode(imageOffset_ + static_cast<std::int64_t>(pos), &child)) return false;
+        if (!readInode(dataBase_ + static_cast<std::int64_t>(pos), &child)) return false;
         const std::uint32_t nameBytes = std::uint32_t(child.nameLengthWords) * 4;
         if (nameBytes == 0 || pos + 12 + nameBytes > end || pos + 12 + nameBytes > imageSize_)
             return false;
         const std::vector<std::uint8_t> rawName = disc_->readRange(
-            imageOffset_ + static_cast<std::int64_t>(pos + 12), nameBytes);
+            dataBase_ + static_cast<std::int64_t>(pos + 12), nameBytes);
         if (rawName.size() != nameBytes) return false;
         std::size_t length = 0;
         while (length < rawName.size() && rawName[length] != 0) ++length;
@@ -318,7 +335,7 @@ ByteStorePtr CramFsReader::openFile(const std::string& path) const {
     Inode inode;
     if (!valid_ || !resolvePath(path, &inode) || (!inode.isRegular() && !inode.isSymlink()))
         return nullptr;
-    return std::make_shared<CramFileStore>(disc_, imageOffset_, imageSize_, inode.dataOffset * 4,
+    return std::make_shared<CramFileStore>(disc_, dataBase_, imageSize_, inode.dataOffset * 4,
         inode.size, bigEndian_, (flags_ & kFlagExtendedPointers) != 0,
         (flags_ & kFlagHoles) != 0);
 }

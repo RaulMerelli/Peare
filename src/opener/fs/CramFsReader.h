@@ -61,6 +61,7 @@ private:
     bool valid_ = false;
     bool bigEndian_ = false;
     std::int64_t imageOffset_ = 0;
+    std::int64_t dataBase_ = 0;
     std::uint32_t imageSize_ = 0;
     std::uint32_t flags_ = 0;
     Inode root_;

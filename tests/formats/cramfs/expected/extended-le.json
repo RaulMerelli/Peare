@@ -1,0 +1,446 @@
+{
+  "container_format": "CRAMFS",
+  "tree": [
+    {
+      "path": "arm32.elf",
+      "size": 1224,
+      "is_container": true,
+      "format": "ELF_FIRMWARE",
+      "sha256": ""
+    },
+    {
+      "path": "arm32.elf/.ARM.attributes (0x70000003)",
+      "size": 60,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "459e2e2b42317e9a92abd4aa3bd26b34530fd46c982000359301afd3063ac1ef"
+    },
+    {
+      "path": "arm32.elf/.ARM.attributes (0x70000003) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "57efa2f6417fea0c7a88182402c14264da586779cc196413f664f585a18838d2"
+    },
+    {
+      "path": "arm32.elf/.ARM.exidx (0x70000001)",
+      "size": 16,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "943d42cea1911e84fc1e201f85db59f8e7391e557c05e4c07a770ec60592b9a4"
+    },
+    {
+      "path": "arm32.elf/.ARM.exidx (0x70000001) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "5e3aadd9587ad8335cd1ae71273a52c734db0d795bfd1356179db60e5e7b7e73"
+    },
+    {
+      "path": "arm32.elf/.bss (NOBITS) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "d42b219b8b4117beb6759e23f41fdf6d92435ecad54bc4a836c461e4cdc75831"
+    },
+    {
+      "path": "arm32.elf/.comment (PROGBITS)",
+      "size": 178,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "1d883e31a4dbb62b90a04aef38acc70170d8872de3e1d65a5dacf28416bb0f2c"
+    },
+    {
+      "path": "arm32.elf/.comment (PROGBITS) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "91c1e59ea5fa9d4d304aedc68ac892c2ef1062b2d8b7fe719aea75229cee64fc"
+    },
+    {
+      "path": "arm32.elf/.rodata (PROGBITS)",
+      "size": 16,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "c76b8c9e7d89b6ab1bae99a6425902cfda63d1243bdf7b8c2c29201ee193c809"
+    },
+    {
+      "path": "arm32.elf/.rodata (PROGBITS) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "163f2a25d37032fed3c99b9d89e9c674c6e7346a40e33f2f19ebdd4a1142b551"
+    },
+    {
+      "path": "arm32.elf/.shstrtab (STRTAB)",
+      "size": 82,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "7b9c40eb7231b82ccf1c437eee254fb025dfa8c314e5cdeaded6854ee038cb65"
+    },
+    {
+      "path": "arm32.elf/.shstrtab (STRTAB) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "05664c1b2067aa0acf0d18ef97f6f119c30a29d42d736df38939d5b04b6a53ac"
+    },
+    {
+      "path": "arm32.elf/.strtab (STRTAB)",
+      "size": 77,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "22a8d21e140972e02f26cb9558b8c48eb55753293084e7b3f3ee3422ffa21254"
+    },
+    {
+      "path": "arm32.elf/.strtab (STRTAB) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "029461f56f2fccea4f81fd110bbf33ed0589129c66e60e37864b7f1a9a1c1ff1"
+    },
+    {
+      "path": "arm32.elf/.symtab (SYMTAB)",
+      "size": 112,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "a66c5207a9167edb7b02674855113916a7cc3b42c2779b8e5fc1d4a54451101d"
+    },
+    {
+      "path": "arm32.elf/.symtab (SYMTAB) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "502a39a10e2fafe4aa04ce8cd482be2021788193b7ea898fe836b4cbc7a3e970"
+    },
+    {
+      "path": "arm32.elf/.text (PROGBITS)",
+      "size": 36,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "f90c61e6268c54bf3c957388edd89479da7ae8b292278a493e2e4da58acae2c9"
+    },
+    {
+      "path": "arm32.elf/.text (PROGBITS) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "0be2f924aac10c36c1f52235fb1bbff70e2f501815627c3c1e8b2e7e18078eea"
+    },
+    {
+      "path": "arm32.elf/ELF header",
+      "size": 52,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "53d1c75f84c8f9c0b4974e4406e9589f3aad903e19369d55b4dc83dfda746562"
+    },
+    {
+      "path": "arm32.elf/Program header 0 (PHDR)",
+      "size": 32,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "1f3b7ceec18077ce707664135d4b428ebc826dbe5f40fba9e8367adb3c5084f6"
+    },
+    {
+      "path": "arm32.elf/Program header 1 (LOAD)",
+      "size": 32,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "7b71f5e9bb71274feba056778ca61561b3d0b710b7407808ca51b19d6114f4f4"
+    },
+    {
+      "path": "arm32.elf/Program header 2 (LOAD)",
+      "size": 32,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "6037647fbb9e2b6daa3c36d2afea9b4b683d7b987a23591f09b1f1222680474f"
+    },
+    {
+      "path": "arm32.elf/Program header 3 (LOAD)",
+      "size": 32,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "397f628c74d45307699fb35790097edf179971a0fbcc044425101be795dcf779"
+    },
+    {
+      "path": "arm32.elf/Program header 4 (GNU_STACK)",
+      "size": 32,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "124937da25189127bf0783de3dd027cabaecaa2d5e094a36feb7d3799eb4976b"
+    },
+    {
+      "path": "arm32.elf/Program header 5 (0x70000001)",
+      "size": 32,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "cfc15e1052b62842839ddcfa149997814ed2050a49cd828215841338d0bec3f4"
+    },
+    {
+      "path": "arm32.elf/Section 0 (NULL) header",
+      "size": 40,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "2c34ce1df23b838c5abf2a7f6437cca3d3067ed509ff25f11df6b11b582b51eb"
+    },
+    {
+      "path": "arm32.elf/Segment 0 (PHDR)",
+      "size": 192,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "0f67fd7c60c2559cb01fb74cb97b3d063548a5927d97594f9ff766d77138a699"
+    },
+    {
+      "path": "arm32.elf/Segment 1 (LOAD)",
+      "size": 276,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "92952061b15f7321af1ef22fa7d520f25dd5ae8172f9754247ebeecd6c5ba586"
+    },
+    {
+      "path": "arm32.elf/Segment 2 (LOAD)",
+      "size": 36,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "f90c61e6268c54bf3c957388edd89479da7ae8b292278a493e2e4da58acae2c9"
+    },
+    {
+      "path": "arm32.elf/Segment 5 (0x70000001)",
+      "size": 16,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "943d42cea1911e84fc1e201f85db59f8e7391e557c05e4c07a770ec60592b9a4"
+    },
+    {
+      "path": "nested",
+      "size": 0,
+      "is_container": true,
+      "format": "CRAMFS",
+      "sha256": ""
+    },
+    {
+      "path": "nested/aarch64.elf",
+      "size": 1744,
+      "is_container": true,
+      "format": "ELF_FIRMWARE",
+      "sha256": ""
+    },
+    {
+      "path": "nested/aarch64.elf/.bss (NOBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "d29acd349cf79ff02b2037dee96947adc8565ad9a86f7d028c04a35ef16a2cdf"
+    },
+    {
+      "path": "nested/aarch64.elf/.comment (PROGBITS)",
+      "size": 178,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "1d883e31a4dbb62b90a04aef38acc70170d8872de3e1d65a5dacf28416bb0f2c"
+    },
+    {
+      "path": "nested/aarch64.elf/.comment (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "a801759767ec9488074d7a169c339214c7ff55fe0f59eaa6c842045d719a4771"
+    },
+    {
+      "path": "nested/aarch64.elf/.eh_frame (PROGBITS)",
+      "size": 44,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "9160bf16fd4a67cc6a09385569a28fd425eb6d3b14f9ec1369e4e5f99b16e46f"
+    },
+    {
+      "path": "nested/aarch64.elf/.eh_frame (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "56761ab1519c19d6d984c5e4acd20ebed81ca5b4c41c19f003ba3c469741b1cb"
+    },
+    {
+      "path": "nested/aarch64.elf/.eh_frame_hdr (PROGBITS)",
+      "size": 20,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "e540da25fb0b47b03e6b4cf7d507545ef1d5ae24850d84c082b66918fa73662d"
+    },
+    {
+      "path": "nested/aarch64.elf/.eh_frame_hdr (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "16549f063fd344bf7d4ec0a865bdd004e7d09e36c35313d1b1fb6fc85c657d40"
+    },
+    {
+      "path": "nested/aarch64.elf/.rodata (PROGBITS)",
+      "size": 16,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "c76b8c9e7d89b6ab1bae99a6425902cfda63d1243bdf7b8c2c29201ee193c809"
+    },
+    {
+      "path": "nested/aarch64.elf/.rodata (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "8c7d40bfe1693c2c8c882d2b58f459db1fd4fe9c72494ef856caa3d6c29fe0cd"
+    },
+    {
+      "path": "nested/aarch64.elf/.shstrtab (STRTAB)",
+      "size": 79,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "29ed132567fcb6a94c374cb55c2180b56d584f71c5a4e73df541bfccc2b81875"
+    },
+    {
+      "path": "nested/aarch64.elf/.shstrtab (STRTAB) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "a8dae170f35842ecb5480c08b7f4137d8acf65f8969a5d69ff15def7a2b7a637"
+    },
+    {
+      "path": "nested/aarch64.elf/.strtab (STRTAB)",
+      "size": 92,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "06789129ae982ad133a4bf83909241e83ee4ef76e41b6fc4b9b8f568ca4e180d"
+    },
+    {
+      "path": "nested/aarch64.elf/.strtab (STRTAB) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "6b5965538016dba922a37c3084efbb343e8a8420d41b60d7237ce7faf6232949"
+    },
+    {
+      "path": "nested/aarch64.elf/.symtab (SYMTAB)",
+      "size": 240,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "e56a7881c55a9496289c1a55b0b2bcbd58492783b087dc016a21911756dc0156"
+    },
+    {
+      "path": "nested/aarch64.elf/.symtab (SYMTAB) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "381b6c0cc62340b62ee2651005efce60385c4718ee7d29b05bf53a3162ecabce"
+    },
+    {
+      "path": "nested/aarch64.elf/.text (PROGBITS)",
+      "size": 20,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "cdc12f6a414f48eefaac77543536362dded0857791b7c441db256f35dfc3a4df"
+    },
+    {
+      "path": "nested/aarch64.elf/.text (PROGBITS) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "4ed5d0ca450d60a5be7ebc88ac1a03e262ed71d83e5c6369f28fda46768a8eb0"
+    },
+    {
+      "path": "nested/aarch64.elf/ELF header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "d7f4835400d465d3ad1b2df2b5479b97f072c9b203f866cb41ecd26b12230475"
+    },
+    {
+      "path": "nested/aarch64.elf/Program header 0 (PHDR)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "664a1ccd30a076cb1d5c41d1242b0deb18010c7f9d61e844bc665f0cfb103e30"
+    },
+    {
+      "path": "nested/aarch64.elf/Program header 1 (LOAD)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "ef067f562f17a035cdf7be627ec84e95d52c96a3baa888cd95bbbd3d9739b9c9"
+    },
+    {
+      "path": "nested/aarch64.elf/Program header 2 (LOAD)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "a9945b19c744e124d907fc120a5157e5ba933ca79a529972ebc24a93c4d3da2b"
+    },
+    {
+      "path": "nested/aarch64.elf/Program header 3 (LOAD)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "9331a592a9da3f2a599975a758f8bb591311dbe26d2c90a4e941e843afd76188"
+    },
+    {
+      "path": "nested/aarch64.elf/Program header 4 (GNU_EH_FRAME)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "9eb3b4e449420d4066880fd06d7b0b100ce13cb1b22358e7dd16e2fe805bc1e4"
+    },
+    {
+      "path": "nested/aarch64.elf/Program header 5 (GNU_STACK)",
+      "size": 56,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "f11ada5be703bec390a10e4f65257a0c22b5568e12817ffddea0e8ffafd7d32e"
+    },
+    {
+      "path": "nested/aarch64.elf/Section 0 (NULL) header",
+      "size": 64,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b"
+    },
+    {
+      "path": "nested/aarch64.elf/Segment 0 (PHDR)",
+      "size": 336,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "69094a0a24899eebeb25b9bb5dc6177367de51b5f65bdea7e3228bf57c8e7e16"
+    },
+    {
+      "path": "nested/aarch64.elf/Segment 1 (LOAD)",
+      "size": 484,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "29ac95680e726fa4ce65d5ab54ab00f4e21e58380d927653ec50787ff34b4c57"
+    },
+    {
+      "path": "nested/aarch64.elf/Segment 2 (LOAD)",
+      "size": 20,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "cdc12f6a414f48eefaac77543536362dded0857791b7c441db256f35dfc3a4df"
+    },
+    {
+      "path": "nested/aarch64.elf/Segment 4 (GNU_EH_FRAME)",
+      "size": 20,
+      "is_container": false,
+      "format": "ELF_FIRMWARE",
+      "sha256": "e540da25fb0b47b03e6b4cf7d507545ef1d5ae24850d84c082b66918fa73662d"
+    },
+    {
+      "path": "nested/payload.txt",
+      "size": 52,
+      "is_container": false,
+      "format": "CRAMFS",
+      "sha256": "282e9b08768370ac16888f11974660e3471d26d4a2ff5c858434194d7a3fe6bd"
+    },
+    {
+      "path": "nested/zeros.bin",
+      "size": 12289,
+      "is_container": false,
+      "format": "CRAMFS",
+      "sha256": "b14a341dc3b013cde87eb1198bf9a31089fc9689175d17b0545c1e9dd68bc256"
+    }
+  ]
+}

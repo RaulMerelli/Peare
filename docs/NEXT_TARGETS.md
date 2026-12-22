@@ -56,7 +56,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 #### Stacked, special-purpose, pseudo, and encrypted filesystems
 
-- Stacked/union and boot/read-only: aufs, UnionFS, OverlayFS, AXFS, UnixWare BootFS, Linux CDFS/CDfs, experimental Compact Disc FS, CramFS, romfs, SquashFS, UMSDOS/UVFAT, and Venti/Fossil.
+- Stacked/union and boot/read-only: aufs, UnionFS, OverlayFS, AXFS, UnixWare BootFS, Linux CDFS/CDfs, experimental Compact Disc FS, SquashFS, UMSDOS/UVFAT, and Venti/Fossil. [CramFS](formats/CRAMFS.md) and [ROMFS](formats/ROMFS.md) are supported.
 - Interfaces and mounted sources: davfs2/WebDAV, FTPFS, Freenet, GmailFS, GridFS, LTFS, MVFS/ClearCase, Nexfs, Barracuda, lnfs, wikifs, Venti, and other filesystem-like object or tape stores.
 - Pseudo filesystems and kernel views: devfs, procfs, tmpfs, sysfs, debugfs, configfs, sysctlfs, kernfs, and WinFS. Filesystem interfaces include FUSE, LUFS, PUFFS, SSHFS, and VFS; treat these as access layers, not on-disk formats. Pseudo filesystems are live/system sources, not standalone disk images, unless an export format exists.
 - Encryption/container layer: LUKS1/LUKS2, eCryptfs, EncFS, Windows EFS, AIX EFS, ZFS encryption, and historical Rubberhose. Define key handling before unlock support; never infer an inner filesystem from encrypted bytes.

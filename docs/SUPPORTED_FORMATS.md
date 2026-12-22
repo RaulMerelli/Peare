@@ -39,7 +39,7 @@ package-specific limits on ZIP-based files.
 | HPFS file system | OS/2 HPFS | Yes | No |
 | Btrfs file system | Single-device volumes | Yes | No |
 | SquashFS file system | SquashFS version 4 | Yes | No |
-| CramFS file system | Little-endian and big-endian images, 512-byte boot padding, and validated 64-byte U-Boot prefixes | Yes | No |
+| CramFS file system | [CramFS](formats/CRAMFS.md): both byte orders, boot padding, shifted roots, extended block pointers, XIP and holes | Yes | No |
 | LittleFS file system | On-disk 1.1, 2.0 and 2.1, standalone block images; see [LittleFS](formats/LITTLEFS.md) | Yes | No |
 | SPIFFS file system | Standalone flash images with 16-bit object and page indices; see [SPIFFS](formats/SPIFFS.md) | Yes | No |
 | JFFS2 file system | Standalone flash images; see [JFFS2](formats/JFFS2.md) for codec and verification coverage | Yes | No |

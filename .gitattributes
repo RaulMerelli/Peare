@@ -1,5 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+tests/formats/cramfs/fixtures/*.img binary
 tests/formats/f2fs/samples/*.zst binary
 tests/formats/f2fs/samples/*.gz binary
 tests/formats/dc42/fixtures/*.image binary
