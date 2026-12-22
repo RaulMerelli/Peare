@@ -50,6 +50,7 @@ package-specific limits on ZIP-based files.
 | ROMFS file system | Standard big-endian ROMFS; see [ROMFS](formats/ROMFS.md) for coverage | Yes | No |
 | System V BFS file system | UnixWare boot filesystem; see [System V BFS](formats/SYSV_BFS.md) | Yes | No |
 | QNX 4 file system | 512-byte volumes; see [QNX 4](formats/QNX4.md) for verified coverage | Yes | No |
+| QNX 6 Power-Safe file system | See [QNX 6](formats/QNX6.md) for verified coverage and limits | Yes | No |
 | ProDOS file system | Raw ProDOS block-order and DOS 3.3 sector-order images; seedling, sapling, tree, and GS/OS forks; see [ProDOS](formats/PRODOS.md) | Yes | No |
 | Apple Pascal file system | UCSD Apple Pascal contiguous files in block-order and 140/160 KiB DOS-order images; see [Apple Pascal](formats/APPLE_PASCAL.md) | Yes | No |
 | Apple II CP/M file system | 140 KiB SoftCard and 800 KiB CP/AM layouts; see [Apple II CP/M](formats/APPLE_CPM.md) | Yes | No |

@@ -54,6 +54,7 @@
 #include "RomFsModule.h"
 #include "SysvBfsModule.h"
 #include "Qnx4Module.h"
+#include "Qnx6Module.h"
 #include "JffsModule.h"
 #include "Ascii85Module.h"
 #include "AsciiHexModule.h"
@@ -957,6 +958,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
     const QByteArray flashPrefix = file.peek(12);
+    if (Qnx6Module::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::QNX6, 0, QStringLiteral("QNX 6 volume"), {}};
     if (Qnx4Module::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::QNX4, 0, QStringLiteral("QNX 4 volume"), {}};
     if (SysvBfsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2048,6 +2051,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (Qnx6Module::hasPrefix(data))
+        return {ModuleFormat::QNX6, 0, QStringLiteral("QNX 6 volume"), {}};
     if (Qnx4Module::hasPrefix(data))
         return {ModuleFormat::QNX4, 0, QStringLiteral("QNX 4 volume"), {}};
     if (SysvBfsModule::hasPrefix(data))
@@ -2548,6 +2553,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (Qnx6Module::hasPrefix(data))
+        return {ModuleFormat::QNX6, 0, QStringLiteral("QNX 6 volume"), {}};
     if (Qnx4Module::hasPrefix(data))
         return {ModuleFormat::QNX4, 0, QStringLiteral("QNX 4 volume"), {}};
     if (SysvBfsModule::hasPrefix(data))
@@ -2921,6 +2928,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::ROMFS: return QStringLiteral("ROMFS");
     case ModuleFormat::SYSV_BFS: return QStringLiteral("System V BFS");
     case ModuleFormat::QNX4: return QStringLiteral("QNX 4");
+    case ModuleFormat::QNX6: return QStringLiteral("QNX 6");
     case ModuleFormat::PRODOS: return QStringLiteral("ProDOS");
     case ModuleFormat::PASCAL: return QStringLiteral("Apple Pascal");
     case ModuleFormat::CPM: return QStringLiteral("CP/M");

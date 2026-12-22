@@ -776,6 +776,10 @@ add_library(PeareOpener SHARED
     src/opener/fs/Qnx4Reader.cpp
     src/opener/modules/Qnx4Module.h
     src/opener/modules/Qnx4Module.cpp
+    src/opener/fs/Qnx6Reader.h
+    src/opener/fs/Qnx6Reader.cpp
+    src/opener/modules/Qnx6Module.h
+    src/opener/modules/Qnx6Module.cpp
     src/opener/modules/HfsPlusModule.h
     src/opener/modules/HfsPlusModule.cpp
     src/opener/modules/HfsModule.h

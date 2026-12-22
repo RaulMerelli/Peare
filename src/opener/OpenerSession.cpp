@@ -8,6 +8,7 @@
 #include "modules/ErofsModule.h"
 #include "modules/F2fsModule.h"
 #include "modules/MinixModule.h"
+#include "modules/Qnx6Module.h"
 #include "modules/ProDosModule.h"
 #include "modules/PascalModule.h"
 #include "modules/CpmModule.h"
@@ -140,6 +141,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::ROMFS:
     case ModuleFormat::SYSV_BFS:
     case ModuleFormat::QNX4:
+    case ModuleFormat::QNX6:
     case ModuleFormat::JFFS:
     case ModuleFormat::UDF:
     case ModuleFormat::EXFAT:
@@ -448,6 +450,9 @@ static void probeResource(ResourceEntry& entry)
         if (readFailed) return;
         ModuleFormat nestedFormat = prefix.isEmpty() ? ModuleFormat::Unknown
             : ModuleFormatDetector::detectNestedBuffer(prefix).format;
+        if ((nestedFormat == ModuleFormat::Unknown || nestedFormat == ModuleFormat::RAW_DISK) &&
+            entry.isEmbeddedFile && entry.content && entry.content->cheapRandomAccess() &&
+            Qnx6Module::hasHeader(entry.content)) nestedFormat = ModuleFormat::QNX6;
         if (nestedFormat == ModuleFormat::Unknown && entry.content && entry.content->cheapRandomAccess() &&
             LittleFsModule::hasAlternateHeader(entry.content))
             nestedFormat = ModuleFormat::LITTLEFS;
@@ -854,6 +859,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("ROMFS_FILE") ||
             entry.type == QStringLiteral("SYSV_BFS_FILE") ||
             entry.type == QStringLiteral("QNX4_FILE") ||
+            entry.type == QStringLiteral("QNX6_FILE") ||
             entry.type == QStringLiteral("HFS_FILE") ||
             entry.type == QStringLiteral("MFS_FILE") ||
             entry.type == QStringLiteral("AMIGA_FILE") ||

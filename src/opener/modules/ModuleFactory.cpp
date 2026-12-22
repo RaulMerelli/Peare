@@ -128,6 +128,7 @@
 #include "RomFsModule.h"
 #include "SysvBfsModule.h"
 #include "Qnx4Module.h"
+#include "Qnx6Module.h"
 #include "JffsModule.h"
 #include "UdfModule.h"
 #include "UfsModule.h"
@@ -226,7 +227,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::WATFORD_DFS ||
         format == ModuleFormat::ADFS ||
         format == ModuleFormat::ROMFS || format == ModuleFormat::SYSV_BFS ||
-        format == ModuleFormat::QNX4) return true;
+        format == ModuleFormat::QNX4 || format == ModuleFormat::QNX6) return true;
     return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK || format == ModuleFormat::LITTLEFS || format == ModuleFormat::SPIFFS || format == ModuleFormat::JFFS2 || format == ModuleFormat::JFFS ||
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
         format == ModuleFormat::RAR5 ||
@@ -522,6 +523,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::ROMFS) return RomFsModule::open(filePath);
     if (info.format == ModuleFormat::SYSV_BFS) return SysvBfsModule::open(filePath);
     if (info.format == ModuleFormat::QNX4) return Qnx4Module::open(filePath);
+    if (info.format == ModuleFormat::QNX6) return Qnx6Module::open(filePath);
     if (info.format == ModuleFormat::JFFS) return JffsModule::open(filePath);
     if (info.format == ModuleFormat::FAT) return FatModule::open(filePath);
     if (info.format == ModuleFormat::UDF) return UdfModule::open(filePath);
@@ -609,6 +611,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return SysvBfsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::QNX4)
         return Qnx4Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::QNX6)
+        return Qnx6Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::JFFS)
         return JffsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::PE) {
@@ -1014,6 +1018,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     const QByteArray header(reinterpret_cast<const char*>(head.data()),
                             static_cast<int>(head.size()));
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(header);
+    if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && Qnx6Module::hasHeader(disc))
+        detected.format = ModuleFormat::QNX6;
     if ((detected.format == ModuleFormat::Unknown ||
          (detected.format == ModuleFormat::FLOPPY_IMAGE && disc->capacity() != 901120 &&
           disc->capacity() != 1802240)) && header.startsWith("DOS") &&
@@ -1312,6 +1318,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::ROMFS) return RomFsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::SYSV_BFS) return SysvBfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::QNX4) return Qnx4Module::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::QNX6) return Qnx6Module::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::JFFS) return JffsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::FAT) return FatModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::UDF) return UdfModule::open(disc, sourceName, subPath);
@@ -1545,6 +1552,9 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return XxencodeModule::open(data, logicalName);
 
     const ModuleFormatInfo direct = ModuleFormatDetector::detectNestedBuffer(data.left(0x14000));
+    if (direct.format == ModuleFormat::QNX6)
+        return Qnx6Module::open(std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())), logicalName);
     if (direct.format == ModuleFormat::Unknown || direct.format == ModuleFormat::DosMZ) {
         const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
