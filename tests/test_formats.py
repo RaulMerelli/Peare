@@ -33,6 +33,8 @@ FORMATS = TESTS / "formats"
 _SKIP_NAMES = ("-flat.vmdk", "store.bin", ".gitattributes")
 _SKIP_SUFFIXES = {".md", ".txt"}
 _SKIP_FORMAT_FIXTURES = {
+    # This ZIP wraps the large sparseimage; the callback test opens its member.
+    ("sparseimage", "extension.zip"),
     ("adfs", "hard-8mb.dsc"),
     ("daa", "encrypted.daa"),
     ("daa", "split-three.part01.daa"),

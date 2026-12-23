@@ -135,6 +135,7 @@ package-specific limits on ZIP-based files.
 | `.mdf`, `.mds` | Alcohol disc image | MDF images with MDS descriptors | Yes | No |
 | `.dmg` | Apple disk image | UDIF disk images | Yes | No |
 | `.sparsebundle` | Apple sparsebundle | Directory-backed, unencrypted backing-store version 1; see [Sparsebundle](formats/SPARSEBUNDLE.md) | Yes | No |
+| `.sparseimage` | Apple sparseimage | Single-file unencrypted UDSP version 3, including chained band tables; see [Sparseimage](formats/SPARSEIMAGE.md) | Yes | No |
 | `.xva` | Xen virtual appliance | Xen virtual appliances | Yes | No |
 
 ### Archives and Packages

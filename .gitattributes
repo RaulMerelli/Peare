@@ -79,3 +79,5 @@ tests/formats/cloop/cases/*.zip binary
 tests/formats/sparsebundle/fixtures/*.sparsebundle/bands/* binary
 tests/formats/sparsebundle/fixtures/*.sparsebundle/Info.plist -text
 tests/formats/sparsebundle/fixtures/*.sparsebundle/token binary
+tests/formats/sparseimage/fixtures/*.sparseimage binary
+tests/formats/sparseimage/fixtures/*.zip binary

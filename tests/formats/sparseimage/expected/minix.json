@@ -1,0 +1,47 @@
+{
+  "container_format": "SPARSEIMAGE",
+  "tree": [
+    {
+      "path": "Whole disk",
+      "size": 1572864,
+      "is_container": true,
+      "format": "MINIX",
+      "sha256": ""
+    },
+    {
+      "path": "Whole disk/link",
+      "size": 15,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "1bdc2838216b2c6d4b2636f9dcc010c949641cf4acfb87cb162181de2843e611"
+    },
+    {
+      "path": "Whole disk/nested",
+      "size": 0,
+      "is_container": true,
+      "format": "MINIX",
+      "sha256": ""
+    },
+    {
+      "path": "Whole disk/nested/guide.md",
+      "size": 11450,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "b2c56e91f59828dd052773f3c08027d9b0ba91126eb14eac80e49dccbd78a41d"
+    },
+    {
+      "path": "Whole disk/nested/large.py",
+      "size": 999755,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "6622ee29696d48a9410e261ac8065a84d6d4cc99fd7000920d6014b4b8867662"
+    },
+    {
+      "path": "Whole disk/readme.txt",
+      "size": 4949,
+      "is_container": false,
+      "format": "MINIX",
+      "sha256": "cb26445c5ad58f77fbe608eb9cea38af725b8d5d1e79661553c8722e5f016d47"
+    }
+  ]
+}

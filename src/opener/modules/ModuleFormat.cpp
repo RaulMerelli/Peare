@@ -963,6 +963,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (fs::isCloopDisk(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
     const QByteArray flashPrefix = file.peek(12);
+    if (flashPrefix.startsWith("sprs"))
+        return {ModuleFormat::SPARSEIMAGE, 0, QStringLiteral("Apple sparseimage disk image"), {}};
     if (Qnx6Module::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::QNX6, 0, QStringLiteral("QNX 6 volume"), {}};
     if (Qnx4Module::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2075,6 +2077,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (data.startsWith("sprs"))
+        return {ModuleFormat::SPARSEIMAGE, 0, QStringLiteral("Apple sparseimage disk image"), {}};
     if (fs::hasCloopPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()),
                            std::size_t(data.size())))
         return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
@@ -2590,6 +2594,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (data.startsWith("sprs"))
+        return {ModuleFormat::SPARSEIMAGE, 0, QStringLiteral("Apple sparseimage disk image"), {}};
     if (fs::hasCloopPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()),
                            std::size_t(data.size())))
         return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
@@ -3036,6 +3042,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
     case ModuleFormat::CLOOP: return QStringLiteral("CLOOP");
     case ModuleFormat::SPARSEBUNDLE: return QStringLiteral("Sparsebundle");
+    case ModuleFormat::SPARSEIMAGE: return QStringLiteral("Sparseimage");
     case ModuleFormat::VHDX: return QStringLiteral("VHDX");
     case ModuleFormat::SDI: return QStringLiteral("SDI");
     case ModuleFormat::XVA: return QStringLiteral("XVA");
