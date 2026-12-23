@@ -66,12 +66,12 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 #### Disk-image and virtual-disk formats
 
 - Raw and ambiguous extensions: `.raw`, `.img`, `.bin`, `.dd`, `.dsk`, and extensionless raw images; identify by content/partition structure and samples because these suffixes are not unique formats.
-- QEMU and related: raw, QCOW/QCOW2 (including backing chains, external data files, snapshots, encryption, and compression), legacy COW, Linux compressed loop (`.cloop`), and Bochs disk images (flat, growing, redolog, and undoable variants). [QED](formats/QED.md) is supported separately.
+- QEMU and related: raw, QCOW/QCOW2 (including backing chains, external data files, snapshots, encryption, and compression), legacy COW, and Linux compressed loop (`.cloop`). [QED](formats/QED.md) and [Bochs disk images](formats/BOCHS.md) are supported separately.
 - Microsoft/Hyper-V: VHD fixed/dynamic/differencing; VHDX fixed/dynamic/differencing and parent chains; AVHD/AVHDX differencing disks; VHD Set `.vhds` (documented suffix), with `.vhdset` retained as a requested alias to check against samples and implementations.
 - VMware: VMDK extent/layout variants, including monolithic and split flat/sparse, streamOptimized, hosted sparse, and VMFS-oriented variants; descriptor/extent combinations and parent chains.
 - VirtualBox and other hypervisors: VDI fixed/dynamic/differencing; Parallels `.hdd` bundles and `.hds` extents; Virtuozzo/OpenVZ ploop images, deltas, and snapshot metadata; Xen XVA/VHD variants; Virtual PC/Connectix VHD.
 - Apple: UDIF `.dmg`, sparse `.sparseimage`, banded `.sparsebundle`, and modern sparse ASIF images; validate container and inner partition/filesystem layers separately.
-- Emulator and legacy hardfiles: Amiga `.hdf` with RDB is supported; `.hda`; 86Box `.hdx`; PC-98 `.nhd`; generic `.dsk`; Bochs images; and other documented emulator-specific layouts.
+- Emulator and legacy hardfiles: Amiga `.hdf` with RDB and Bochs images are supported; `.hda`; 86Box `.hdx`; PC-98 `.nhd`; generic `.dsk`; and other documented emulator-specific layouts.
 - Optical/removable images and containers: ISO 9660/UDF, CUE/BIN, CCD/IMG/SUB, MDS/MDF, NRG, CHD, CSO, and other track-based or compressed disc images. Keep these distinct from hard-disk virtual formats even when they use `.img` or `.bin`.
 - Include the requested suffixes explicitly in discovery/tests: `.raw`, `.img`, `.bin`, `.hdd`, `.hds`, `.qed`, `.cow`, `.vhds`/`.vhdset`, `.avhd`, `.avhdx`, `.dmg`, `.sparseimage`, `.sparsebundle`, `.hdf`, `.hda`, `.hdx`, `.nhd`, `.dsk`, plus Bochs and ploop images (whose filenames/layouts are not standardized to one suffix).
 - VDI, Parallels HDD, QCOW/QCOW2, VHD/VHDX, VMDK, XVA, raw floppy/disk, and selected optical images already appear in the support matrix. For them, target the missing variants and coverage, not a duplicate format claim.

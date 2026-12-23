@@ -160,6 +160,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::QCOW:
     case ModuleFormat::QCOW2:
     case ModuleFormat::QED:
+    case ModuleFormat::BOCHS:
     case ModuleFormat::VHDX:
     case ModuleFormat::SDI:
     case ModuleFormat::XVA:

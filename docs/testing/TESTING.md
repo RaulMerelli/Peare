@@ -26,6 +26,10 @@ sample evidence.
 clusters, local backing chains, partitions, nested detection and missing backing
 files through the public Opener ABI. See [QED fixtures](../../tests/formats/qed/README.md).
 
+`tests/test_bochs_abi.py` checks independently generated Bochs sparse, growing,
+and redolog images, including backing chains and positioned reads. See
+[Bochs fixtures](../../tests/formats/bochs/README.md).
+
 `tests/test_symbian_sis_abi.py` opens authentic legacy EPOC packages and
 independent modern SIS/SISX fixtures through the public Opener ABI. It checks
 the exact member paths, sizes, resource types, payload hashes, and detection

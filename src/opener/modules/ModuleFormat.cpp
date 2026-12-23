@@ -1439,6 +1439,15 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         if (magic == QByteArray("QED\0", 4))
             return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
     }
+    if (file.size() >= 256) {
+        const QByteArray head = file.read(256);
+        file.seek(0);
+        if ((readLe32(head, 0) == 0x02468ACEU &&
+             (readLe32(head, 4) == 1 || readLe32(head, 4) == 2)) ||
+            (head.startsWith("Bochs Virtual HD Image") && head[22] == 0 &&
+             head.mid(32, 8) == QByteArray("Redolog\0", 8)))
+            return {ModuleFormat::BOCHS, 0, QStringLiteral("Bochs disk image"), {}};
+    }
 
     // QCOW/QCOW2: big-endian QFI\xFB magic followed by version 1, 2 or 3.
     if (file.size() >= 8) {
@@ -2362,6 +2371,11 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
     if (data.size() >= 4 && std::memcmp(data.constData(), "QED\0", 4) == 0)
         return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
+    if ((data.size() >= 256 && readLe32(data, 0) == 0x02468ACEU &&
+         (readLe32(data, 4) == 1 || readLe32(data, 4) == 2)) ||
+        (data.size() >= 40 && data.startsWith("Bochs Virtual HD Image") && data[22] == 0 &&
+         data.mid(32, 8) == QByteArray("Redolog\0", 8)))
+        return {ModuleFormat::BOCHS, 0, QStringLiteral("Bochs disk image"), {}};
 
     if (data.size() >= 8 &&
         static_cast<unsigned char>(data[0]) == 0x51 &&
@@ -2826,6 +2840,11 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         return {ModuleFormat::VMDK, 0, QStringLiteral("VMware Virtual Disk (VMDK)"), {}};
     if (data.size() >= 4 && std::memcmp(data.constData(), "QED\0", 4) == 0)
         return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
+    if ((data.size() >= 256 && readLe32(data, 0) == 0x02468ACEU &&
+         (readLe32(data, 4) == 1 || readLe32(data, 4) == 2)) ||
+        (data.size() >= 40 && data.startsWith("Bochs Virtual HD Image") && data[22] == 0 &&
+         data.mid(32, 8) == QByteArray("Redolog\0", 8)))
+        return {ModuleFormat::BOCHS, 0, QStringLiteral("Bochs disk image"), {}};
     if (data.size() >= 8 &&
         static_cast<unsigned char>(data[0]) == 0x51 &&
         static_cast<unsigned char>(data[1]) == 0x46 &&
@@ -3004,6 +3023,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::QCOW: return QStringLiteral("QCOW");
     case ModuleFormat::QCOW2: return QStringLiteral("QCOW2");
     case ModuleFormat::QED: return QStringLiteral("QED");
+    case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
     case ModuleFormat::VHDX: return QStringLiteral("VHDX");
     case ModuleFormat::SDI: return QStringLiteral("SDI");
     case ModuleFormat::XVA: return QStringLiteral("XVA");
