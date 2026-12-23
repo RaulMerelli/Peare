@@ -180,7 +180,8 @@ enum class ModuleFormat {
     CLOOP,
     SPARSEBUNDLE,
     SPARSEIMAGE,
-    HDX
+    HDX,
+    NHD
 };
 
 struct ModuleFormatInfo {

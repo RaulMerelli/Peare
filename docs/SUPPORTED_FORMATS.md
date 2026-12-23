@@ -137,6 +137,7 @@ package-specific limits on ZIP-based files.
 | `.sparsebundle` | Apple sparsebundle | Directory-backed, unencrypted backing-store version 1; see [Sparsebundle](formats/SPARSEBUNDLE.md) | Yes | No |
 | `.sparseimage` | Apple sparseimage | Single-file unencrypted UDSP version 3, including chained band tables; see [Sparseimage](formats/SPARSEIMAGE.md) | Yes | No |
 | `.hdx` | 86Box Extended HDI | 512-byte sectors and nested partitions; see [HDX](formats/HDX.md) | Yes | No |
+| `.nhd` | T98-Next NHD | CHS disk images with 256 to 4096-byte sectors; see [NHD](formats/NHD.md) | Yes | No |
 | `.xva` | Xen virtual appliance | Xen virtual appliances | Yes | No |
 
 ### Archives and Packages

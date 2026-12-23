@@ -9,6 +9,7 @@
 #include "../fs/FloppyImage.h"
 #include "../fs/CloopDisk.h"
 #include "../fs/HdxDisk.h"
+#include "../fs/NhdDisk.h"
 #include "../fs/QFileByteStore.h"
 #include "../fs/AmigaFsReader.h"
 #include "../fs/AmigaRdb.h"
@@ -963,7 +964,10 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     }
     if (fs::isCloopDisk(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
-    const QByteArray flashPrefix = file.peek(12);
+    const QByteArray flashPrefix = file.peek(16);
+    if (fs::hasNhdPrefix(reinterpret_cast<const std::uint8_t*>(flashPrefix.constData()),
+                         std::size_t(flashPrefix.size())))
+        return {ModuleFormat::NHD, 0, QStringLiteral("T98-Next NHD disk image"), {}};
     if (fs::hasHdxPrefix(reinterpret_cast<const std::uint8_t*>(flashPrefix.constData()),
                          std::size_t(flashPrefix.size())))
         return {ModuleFormat::HDX, 0, QStringLiteral("86Box HDX disk image"), {}};
@@ -2081,6 +2085,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (fs::hasNhdPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
+        return {ModuleFormat::NHD, 0, QStringLiteral("T98-Next NHD disk image"), {}};
     if (fs::hasHdxPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
         return {ModuleFormat::HDX, 0, QStringLiteral("86Box HDX disk image"), {}};
     if (data.startsWith("sprs"))
@@ -2600,6 +2606,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (fs::hasNhdPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
+        return {ModuleFormat::NHD, 0, QStringLiteral("T98-Next NHD disk image"), {}};
     if (fs::hasHdxPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
         return {ModuleFormat::HDX, 0, QStringLiteral("86Box HDX disk image"), {}};
     if (data.startsWith("sprs"))
@@ -3052,6 +3060,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::SPARSEBUNDLE: return QStringLiteral("Sparsebundle");
     case ModuleFormat::SPARSEIMAGE: return QStringLiteral("Sparseimage");
     case ModuleFormat::HDX: return QStringLiteral("HDX");
+    case ModuleFormat::NHD: return QStringLiteral("NHD");
     case ModuleFormat::VHDX: return QStringLiteral("VHDX");
     case ModuleFormat::SDI: return QStringLiteral("SDI");
     case ModuleFormat::XVA: return QStringLiteral("XVA");

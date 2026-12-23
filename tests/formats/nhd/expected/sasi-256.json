@@ -1,0 +1,12 @@
+{
+  "container_format": "NHD",
+  "tree": [
+    {
+      "path": "Whole disk",
+      "size": 270336,
+      "is_container": false,
+      "format": "RAW_DISK",
+      "sha256": "1dbe3ea172a960421ded4894bb5873096352e4b1c590a896121b72efea9a7be1"
+    }
+  ]
+}

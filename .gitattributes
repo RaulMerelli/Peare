@@ -83,3 +83,5 @@ tests/formats/sparseimage/fixtures/*.sparseimage binary
 tests/formats/sparseimage/fixtures/*.zip binary
 tests/formats/hdx/fixtures/*.hdx binary
 tests/formats/hdx/containers/*.zip binary
+tests/formats/nhd/fixtures/*.nhd binary
+tests/formats/nhd/containers/*.zip binary

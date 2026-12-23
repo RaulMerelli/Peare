@@ -254,6 +254,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::SPARSEBUNDLE: return PEARE_CONTAINER_SPARSEBUNDLE;
     case peare::ModuleFormat::SPARSEIMAGE: return PEARE_CONTAINER_SPARSEIMAGE;
     case peare::ModuleFormat::HDX: return PEARE_CONTAINER_HDX;
+    case peare::ModuleFormat::NHD: return PEARE_CONTAINER_NHD;
     case peare::ModuleFormat::PRODOS: return PEARE_CONTAINER_PRODOS;
     case peare::ModuleFormat::PASCAL: return PEARE_CONTAINER_PASCAL;
     case peare::ModuleFormat::CPM: return PEARE_CONTAINER_CPM;

@@ -2,6 +2,7 @@
 #include "Compat.h"
 
 #include "../fs/PartitionTable.h"
+#include "../fs/NhdDisk.h"
 
 #include <QFile>
 
@@ -27,7 +28,7 @@ fs::ByteStorePtr storeForFile(const QString& path) {
 }  // namespace
 
 ModulePtr RawDiskModule::open(const fs::ByteStorePtr& disk, const QString& sourceName,
-                              ModuleFormat format) {
+                              ModuleFormat format, const fs::NhdGeometry* nhdGeometry) {
     auto module = peare::makeUnique<RawDiskModule>();
     module->info_.filePath = sourceName;
     module->info_.format = format;
@@ -37,13 +38,24 @@ ModulePtr RawDiskModule::open(const fs::ByteStorePtr& disk, const QString& sourc
         module->info_.description = QStringLiteral("Apple sparseimage disk image");
     if (format == ModuleFormat::HDX)
         module->info_.description = QStringLiteral("86Box HDX disk image");
+    if (format == ModuleFormat::NHD)
+        module->info_.description = QStringLiteral("T98-Next NHD disk image");
     if (!disk) {
         module->info_.error = QStringLiteral("Cannot open raw disk image");
         return ModulePtr(std::move(module));
     }
     module->disk_ = disk;
 
-    const std::vector<fs::PartitionInfo> parts = fs::readPartitionTable(disk);
+    bool pc98Table = false;
+    std::string pc98Error;
+    std::vector<fs::PartitionInfo> parts;
+    if (nhdGeometry) parts = fs::readNhdPc98Partitions(disk, *nhdGeometry, &pc98Table, &pc98Error);
+    if (!pc98Error.empty()) {
+        module->info_.error = QString::fromStdString(pc98Error);
+        return ModulePtr(std::move(module));
+    }
+    if (!pc98Table)
+        parts = fs::readPartitionTable(disk, nhdGeometry ? nhdGeometry->sectorSize : 512);
     if (parts.empty()) {
         ResourceEntry entry;
         entry.type = QStringLiteral("DISK_PARTITION");
@@ -58,7 +70,9 @@ ModulePtr RawDiskModule::open(const fs::ByteStorePtr& disk, const QString& sourc
         return ModulePtr(std::move(module));
     }
 
-    const std::vector<fs::ByteStorePtr> contextStores = fs::makePartitionContextStores(disk, parts);
+    const std::vector<fs::ByteStorePtr> contextStores = pc98Table
+        ? std::vector<fs::ByteStorePtr>(parts.size())
+        : fs::makePartitionContextStores(disk, parts, nhdGeometry ? nhdGeometry->sectorSize : 512);
     for (std::size_t i = 0; i < parts.size(); ++i) {
         const fs::PartitionInfo& p = parts[i];
         ResourceEntry entry;
