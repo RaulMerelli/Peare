@@ -42,7 +42,8 @@ inline bool copyLzoMatch(std::vector<std::uint8_t>* out, std::size_t distance, s
 }
 
 inline std::vector<std::uint8_t> decompressLzo1xBlock(const std::vector<std::uint8_t>& src,
-                                               std::size_t expected, bool allowRle = false) {
+                                               std::size_t expected, bool allowRle = false,
+                                               bool requireEnd = false) {
     std::vector<std::uint8_t> out;
     out.reserve(expected);
     if (src.empty()) return out;
@@ -109,6 +110,8 @@ inline std::vector<std::uint8_t> decompressLzo1xBlock(const std::vector<std::uin
                        (std::size_t(src[inPos + 1]) << 6) + (sub >> 2) + 16384;
             inPos += 2;
             if (distance == 16384) {
+                if (requireEnd && (op != 17 || sub != 0 || src[inPos - 1] != 0 ||
+                                   inPos != src.size())) return std::vector<std::uint8_t>();
                 return out.size() == expected ? out : std::vector<std::uint8_t>();
             }
             literalBits = sub;
@@ -142,7 +145,7 @@ inline std::vector<std::uint8_t> decompressLzo1xBlock(const std::vector<std::uin
         }
     }
 
-    return out.size() == expected ? out : std::vector<std::uint8_t>();
+    return !requireEnd && out.size() == expected ? out : std::vector<std::uint8_t>();
 }
 
 }  // namespace compression

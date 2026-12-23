@@ -32,6 +32,7 @@
 #include "modules/MsiModule.h"
 #include "modules/MsgModule.h"
 #include "fs/LinuxRaid.h"
+#include "fs/CloopDisk.h"
 #include "fs/DynamicDisk.h"
 #include "fs/PartitionTable.h"
 #include "fs/AmigaFsReader.h"
@@ -161,6 +162,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::QCOW2:
     case ModuleFormat::QED:
     case ModuleFormat::BOCHS:
+    case ModuleFormat::CLOOP:
     case ModuleFormat::VHDX:
     case ModuleFormat::SDI:
     case ModuleFormat::XVA:
@@ -455,6 +457,9 @@ static void probeResource(ResourceEntry& entry)
         if (readFailed) return;
         ModuleFormat nestedFormat = prefix.isEmpty() ? ModuleFormat::Unknown
             : ModuleFormatDetector::detectNestedBuffer(prefix).format;
+        if ((nestedFormat == ModuleFormat::Unknown || nestedFormat == ModuleFormat::RAW_DISK) &&
+            entry.isEmbeddedFile && entry.content && entry.content->cheapRandomAccess() &&
+            fs::isCloopDisk(entry.content)) nestedFormat = ModuleFormat::CLOOP;
         if ((nestedFormat == ModuleFormat::Unknown || nestedFormat == ModuleFormat::RAW_DISK) &&
             entry.isEmbeddedFile && entry.content && entry.content->cheapRandomAccess() &&
             Qnx6Module::hasHeader(entry.content)) nestedFormat = ModuleFormat::QNX6;

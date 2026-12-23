@@ -141,6 +141,8 @@
 #include "QcowModule.h"
 #include "QedModule.h"
 #include "BochsModule.h"
+#include "CloopModule.h"
+#include "../fs/CloopDisk.h"
 #include "VhdxModule.h"
 #include "SdiModule.h"
 #include "XvaModule.h"
@@ -549,6 +551,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
         return QcowModule::open(filePath);
     if (info.format == ModuleFormat::QED) return QedModule::open(filePath);
     if (info.format == ModuleFormat::BOCHS) return BochsModule::open(filePath);
+    if (info.format == ModuleFormat::CLOOP) return CloopModule::open(filePath);
     if (info.format == ModuleFormat::VHDX) return VhdxModule::open(filePath);
     if (info.format == ModuleFormat::SDI) return SdiModule::open(filePath);
     if (info.format == ModuleFormat::XVA) return XvaModule::open(filePath);
@@ -584,6 +587,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
     const ModuleFormatInfo detected = ModuleFormatDetector::detectFile(physicalPath);
     if (detected.format == ModuleFormat::QED) return QedModule::open(physicalPath);
     if (detected.format == ModuleFormat::BOCHS) return BochsModule::open(physicalPath);
+    if (detected.format == ModuleFormat::CLOOP) return CloopModule::open(physicalPath);
     if (detected.format == ModuleFormat::LITTLEFS)
         return LittleFsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::SPIFFS)
@@ -1045,6 +1049,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     const QByteArray header(reinterpret_cast<const char*>(head.data()),
                             static_cast<int>(head.size()));
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(header);
+    if ((detected.format == ModuleFormat::Unknown || detected.format == ModuleFormat::RAW_DISK) &&
+        disc->cheapRandomAccess() && fs::isCloopDisk(disc)) detected.format = ModuleFormat::CLOOP;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && Qnx6Module::hasHeader(disc))
         detected.format = ModuleFormat::QNX6;
     if ((detected.format == ModuleFormat::Unknown ||
@@ -1464,6 +1470,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return QcowModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::QED) return QedModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::BOCHS) return BochsModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::CLOOP) return CloopModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::VHDX) return VhdxModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::SDI) return SdiModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::XVA) return XvaModule::open(disc, sourceName);

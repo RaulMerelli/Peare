@@ -7,6 +7,8 @@
 #include <QXmlStreamReader>
 
 #include "../fs/FloppyImage.h"
+#include "../fs/CloopDisk.h"
+#include "../fs/QFileByteStore.h"
 #include "../fs/AmigaFsReader.h"
 #include "../fs/AmigaRdb.h"
 #include "Ps2RomdirParser.h"
@@ -958,6 +960,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    if (fs::isCloopDisk(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
     const QByteArray flashPrefix = file.peek(12);
     if (Qnx6Module::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::QNX6, 0, QStringLiteral("QNX 6 volume"), {}};
@@ -2071,6 +2075,9 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (fs::hasCloopPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()),
+                           std::size_t(data.size())))
+        return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
     if (Qnx6Module::hasPrefix(data))
         return {ModuleFormat::QNX6, 0, QStringLiteral("QNX 6 volume"), {}};
     if (Qnx4Module::hasPrefix(data))
@@ -2583,6 +2590,9 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (fs::hasCloopPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()),
+                           std::size_t(data.size())))
+        return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
     if (Qnx6Module::hasPrefix(data))
         return {ModuleFormat::QNX6, 0, QStringLiteral("QNX 6 volume"), {}};
     if (Qnx4Module::hasPrefix(data))
@@ -3024,6 +3034,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::QCOW2: return QStringLiteral("QCOW2");
     case ModuleFormat::QED: return QStringLiteral("QED");
     case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
+    case ModuleFormat::CLOOP: return QStringLiteral("CLOOP");
     case ModuleFormat::VHDX: return QStringLiteral("VHDX");
     case ModuleFormat::SDI: return QStringLiteral("SDI");
     case ModuleFormat::XVA: return QStringLiteral("XVA");

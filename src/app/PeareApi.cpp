@@ -110,6 +110,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_Z85: return QStringLiteral("Z85");
     case PEARE_CONTAINER_QED: return QStringLiteral("QED");
     case PEARE_CONTAINER_BOCHS: return QStringLiteral("BOCHS");
+    case PEARE_CONTAINER_CLOOP: return QStringLiteral("CLOOP");
     case PEARE_CONTAINER_PRODOS: return QStringLiteral("ProDOS");
     case PEARE_CONTAINER_PASCAL: return QStringLiteral("Apple Pascal");
     case PEARE_CONTAINER_CPM: return QStringLiteral("CP/M");

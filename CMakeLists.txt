@@ -589,6 +589,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/QedDisk.cpp
     src/opener/fs/BochsDisk.h
     src/opener/fs/BochsDisk.cpp
+    src/opener/fs/CloopDisk.h
+    src/opener/fs/CloopDisk.cpp
     src/opener/fs/ParallelsDisk.h
     src/opener/fs/ParallelsDisk.cpp
     src/opener/fs/VhdxDisk.h
@@ -726,6 +728,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/QedModule.cpp
     src/opener/modules/BochsModule.h
     src/opener/modules/BochsModule.cpp
+    src/opener/modules/CloopModule.h
+    src/opener/modules/CloopModule.cpp
     src/opener/modules/ParallelsModule.h
     src/opener/modules/ParallelsModule.cpp
     src/opener/modules/Ps2RomdirParser.h

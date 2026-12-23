@@ -3,6 +3,7 @@
 #include "Module.h"
 
 #include <vector>
+#include <limits>
 
 namespace peare {
 
@@ -15,7 +16,8 @@ public:
     static std::unique_ptr<XzModule> open(std::vector<std::uint8_t> data,
                                           const QString& logicalName);
     static bool decodePayload(const std::vector<std::uint8_t>& data,
-                              std::vector<std::uint8_t>* output);
+                              std::vector<std::uint8_t>* output,
+                              std::size_t maximum = std::numeric_limits<std::size_t>::max());
 
     const ModuleInfo& info() const noexcept override { return info_; }
     const QVector<ResourceEntry>& resources() const noexcept override { return resources_; }

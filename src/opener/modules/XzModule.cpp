@@ -240,7 +240,8 @@ bool findStreamIndex(const std::vector<std::uint8_t>& data, std::size_t streamSt
 }
 
 bool decodeStream(const std::vector<std::uint8_t>& data, std::size_t streamStart,
-                  const StreamIndex& index, std::vector<std::uint8_t>* output)
+                  const StreamIndex& index, std::vector<std::uint8_t>* output,
+                  std::size_t maximum)
 {
     std::size_t position = streamStart + 12;
     const std::size_t checkBytes = checkSize(index.checkId);
@@ -278,6 +279,7 @@ bool decodeStream(const std::vector<std::uint8_t>& data, std::size_t streamStart
             ((flags & 0x80) != 0 && declaredUnpacked != entry.unpackedSize) ||
             compressedSize > std::numeric_limits<std::size_t>::max() ||
             entry.unpackedSize > std::numeric_limits<std::size_t>::max() ||
+            output->size() > maximum || entry.unpackedSize > maximum - output->size() ||
             entry.unpackedSize > output->max_size() - output->size())
             return false;
         const std::size_t payload = position + headerSize;
@@ -322,7 +324,8 @@ QString fallbackName(const QString& logicalName)
     return name.isEmpty() ? QStringLiteral("xz_payload") : name;
 }
 
-bool decompress(const std::vector<std::uint8_t>& data, std::vector<std::uint8_t>* output)
+bool decompress(const std::vector<std::uint8_t>& data, std::vector<std::uint8_t>* output,
+                std::size_t maximum = std::numeric_limits<std::size_t>::max())
 {
     if (data.size() < 24 || data.size() % 4 != 0) return false;
     std::size_t streamStart = 0;
@@ -330,7 +333,7 @@ bool decompress(const std::vector<std::uint8_t>& data, std::vector<std::uint8_t>
     while (streamStart < data.size()) {
         StreamIndex index;
         if (!findStreamIndex(data, streamStart, &index) ||
-            !decodeStream(data, streamStart, index, &decoded)) return false;
+            !decodeStream(data, streamStart, index, &decoded, maximum)) return false;
         streamStart = index.footerEnd;
         const std::size_t paddingStart = streamStart;
         while (streamStart < data.size() && data[streamStart] == 0) ++streamStart;
@@ -348,9 +351,9 @@ bool decompress(const std::vector<std::uint8_t>& data, std::vector<std::uint8_t>
 } // namespace
 
 bool XzModule::decodePayload(const std::vector<std::uint8_t>& data,
-                             std::vector<std::uint8_t>* output)
+                             std::vector<std::uint8_t>* output, std::size_t maximum)
 {
-    return decompress(data, output);
+    return decompress(data, output, maximum);
 }
 
 std::unique_ptr<XzModule> XzModule::open(const QString& filePath)

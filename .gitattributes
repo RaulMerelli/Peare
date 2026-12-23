@@ -74,3 +74,5 @@ tests/formats/erofs/containers/*.zip binary
 tests/formats/minix/fixtures/*.img binary
 tests/formats/minix/containers/*.tar binary
 tests/formats/minix/containers/*.zip binary
+tests/formats/cloop/fixtures/*.cloop binary
+tests/formats/cloop/cases/*.zip binary

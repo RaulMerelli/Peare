@@ -249,6 +249,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::Z85: return PEARE_CONTAINER_Z85;
     case peare::ModuleFormat::QED: return PEARE_CONTAINER_QED;
     case peare::ModuleFormat::BOCHS: return PEARE_CONTAINER_BOCHS;
+    case peare::ModuleFormat::CLOOP: return PEARE_CONTAINER_CLOOP;
     case peare::ModuleFormat::PRODOS: return PEARE_CONTAINER_PRODOS;
     case peare::ModuleFormat::PASCAL: return PEARE_CONTAINER_PASCAL;
     case peare::ModuleFormat::CPM: return PEARE_CONTAINER_CPM;
