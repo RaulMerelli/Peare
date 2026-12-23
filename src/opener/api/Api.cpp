@@ -3,6 +3,7 @@
 #include "opener/api/PeareResourceSnapshot.h"
 #include "opener/PeImageExport.h"
 #include "opener/fs/QFileByteStore.h"
+#include "opener/fs/SparseBundleDisk.h"
 #include "opener/fs/AcronisRestoredStore.h"
 #include <QByteArray>
 #include <QString>
@@ -250,6 +251,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::QED: return PEARE_CONTAINER_QED;
     case peare::ModuleFormat::BOCHS: return PEARE_CONTAINER_BOCHS;
     case peare::ModuleFormat::CLOOP: return PEARE_CONTAINER_CLOOP;
+    case peare::ModuleFormat::SPARSEBUNDLE: return PEARE_CONTAINER_SPARSEBUNDLE;
     case peare::ModuleFormat::PRODOS: return PEARE_CONTAINER_PRODOS;
     case peare::ModuleFormat::PASCAL: return PEARE_CONTAINER_PASCAL;
     case peare::ModuleFormat::CPM: return PEARE_CONTAINER_CPM;
@@ -734,6 +736,22 @@ void peare_source_destroy(peare_source_handle source)
 }
 
 // ---- Convenience shims over the unified path -----------------------------
+
+peare_status peare_opener_probe_directory(const char* path_utf8, peare_container_format* out_format)
+{
+    if (!path_utf8 || !out_format) return PEARE_STATUS_INVALID_ARGUMENT;
+    *out_format = PEARE_CONTAINER_UNKNOWN;
+    try {
+        const QString path = QString::fromUtf8(path_utf8);
+        if (!QFileInfo(path).isDir()) return PEARE_STATUS_OPEN_FAILED;
+        if (peare::fs::isSparseBundle(path)) *out_format = PEARE_CONTAINER_SPARSEBUNDLE;
+        return PEARE_STATUS_OK;
+    } catch (const std::bad_alloc&) {
+        return PEARE_STATUS_ALLOCATION_FAILED;
+    } catch (...) {
+        return PEARE_STATUS_INTERNAL_ERROR;
+    }
+}
 
 peare_status peare_opener_open_file(peare_opener_handle opener, const char* path_utf8)
 {

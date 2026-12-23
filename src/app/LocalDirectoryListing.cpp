@@ -1,4 +1,5 @@
 #include "LocalDirectoryListing.h"
+#include "PeareApi.h"
 #include "common/LocalDirectoryReader.h"
 
 #include <QDir>
@@ -66,8 +67,13 @@ void LocalDirectoryWorker::run() {
             entry.directory = info.isDir();
             entry.link = info.isSymLink();
             entry.size = quint64(info.size());
-            entry.description = entry.directory ? QStringLiteral("Folder") : fileDisplayType(entry.name);
-            if (entry.directory) {
+            peare_container_format format = PEARE_CONTAINER_UNKNOWN;
+            if (entry.directory && !entry.link &&
+                peare_opener_probe_directory(entry.path.toUtf8().constData(), &format) == PEARE_STATUS_OK)
+                entry.container = format != PEARE_CONTAINER_UNKNOWN;
+            entry.description = entry.container ? containerName(format) :
+                (entry.directory ? QStringLiteral("Folder") : fileDisplayType(entry.name));
+            if (entry.directory && !entry.container) {
                 const QString canonical = info.canonicalFilePath();
 #ifdef Q_OS_WIN
                 const auto sensitivity = Qt::CaseInsensitive;

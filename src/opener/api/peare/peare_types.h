@@ -251,7 +251,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_Z85,
     PEARE_CONTAINER_QED,
     PEARE_CONTAINER_BOCHS,
-    PEARE_CONTAINER_CLOOP
+    PEARE_CONTAINER_CLOOP,
+    PEARE_CONTAINER_SPARSEBUNDLE
 } peare_container_format;
 
 typedef enum peare_platform {

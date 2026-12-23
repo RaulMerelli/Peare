@@ -27,6 +27,7 @@ struct LocalDirectoryEntry {
     QString description;
     quint64 size = 0;
     bool directory = false;
+    bool container = false;
     bool link = false;
     bool cycle = false;
 };

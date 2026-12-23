@@ -3035,6 +3035,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::QED: return QStringLiteral("QED");
     case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
     case ModuleFormat::CLOOP: return QStringLiteral("CLOOP");
+    case ModuleFormat::SPARSEBUNDLE: return QStringLiteral("Sparsebundle");
     case ModuleFormat::VHDX: return QStringLiteral("VHDX");
     case ModuleFormat::SDI: return QStringLiteral("SDI");
     case ModuleFormat::XVA: return QStringLiteral("XVA");

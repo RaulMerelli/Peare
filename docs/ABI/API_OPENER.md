@@ -10,6 +10,12 @@ An Opener handle owns one open session. The API opens files and resources throug
 source handles. See the [format matrix](../SUPPORTED_FORMATS.md) for supported
 formats and variants.
 
+`peare_opener_open_file` also accepts a directory-backed container path.
+`peare_opener_probe_directory` identifies such directories without opening the
+disk. It returns `PEARE_STATUS_OK` and `PEARE_CONTAINER_UNKNOWN` for an ordinary
+directory; non-directories return an error. File and callback sources cannot
+represent a sparsebundle directory as a single byte stream.
+
 Empty TAR archives are a filename-hint exception. They contain zero end markers but no identifying member header.
 Peare requires a `.tar` source name, at least two aligned TAR blocks, and a completely zero-filled source.
 This applies to file, callback, and nested resource sources. Other formats retain normal content detection.
@@ -56,6 +62,9 @@ void peare_source_destroy(peare_source_handle source);
 peare_status peare_opener_open_file(
     peare_opener_handle opener,
     const char *path_utf8);
+
+peare_status peare_opener_probe_directory(
+    const char *path_utf8, peare_container_format *out_format);
 
 peare_status peare_opener_close(peare_opener_handle opener);
 

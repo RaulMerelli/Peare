@@ -134,6 +134,7 @@ package-specific limits on ZIP-based files.
 | `.bin`, `.cue` | CDRWIN multi-track image | Multi-track optical-disc images | Yes | No |
 | `.mdf`, `.mds` | Alcohol disc image | MDF images with MDS descriptors | Yes | No |
 | `.dmg` | Apple disk image | UDIF disk images | Yes | No |
+| `.sparsebundle` | Apple sparsebundle | Directory-backed, unencrypted backing-store version 1; see [Sparsebundle](formats/SPARSEBUNDLE.md) | Yes | No |
 | `.xva` | Xen virtual appliance | Xen virtual appliances | Yes | No |
 
 ### Archives and Packages

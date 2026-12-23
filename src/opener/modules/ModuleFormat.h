@@ -177,7 +177,8 @@ enum class ModuleFormat {
     Z85,
     QED,
     BOCHS,
-    CLOOP
+    CLOOP,
+    SPARSEBUNDLE
 };
 
 struct ModuleFormatInfo {

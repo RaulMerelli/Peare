@@ -76,3 +76,6 @@ tests/formats/minix/containers/*.tar binary
 tests/formats/minix/containers/*.zip binary
 tests/formats/cloop/fixtures/*.cloop binary
 tests/formats/cloop/cases/*.zip binary
+tests/formats/sparsebundle/fixtures/*.sparsebundle/bands/* binary
+tests/formats/sparsebundle/fixtures/*.sparsebundle/Info.plist -text
+tests/formats/sparsebundle/fixtures/*.sparsebundle/token binary

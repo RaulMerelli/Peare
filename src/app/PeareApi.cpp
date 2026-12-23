@@ -111,6 +111,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_QED: return QStringLiteral("QED");
     case PEARE_CONTAINER_BOCHS: return QStringLiteral("BOCHS");
     case PEARE_CONTAINER_CLOOP: return QStringLiteral("CLOOP");
+    case PEARE_CONTAINER_SPARSEBUNDLE: return QStringLiteral("Sparsebundle");
     case PEARE_CONTAINER_PRODOS: return QStringLiteral("ProDOS");
     case PEARE_CONTAINER_PASCAL: return QStringLiteral("Apple Pascal");
     case PEARE_CONTAINER_CPM: return QStringLiteral("CP/M");
@@ -517,7 +518,11 @@ SessionLocation::~SessionLocation()
 bool SessionPath::unchanged() const
 {
     const QFileInfo info(sourcePath);
-    return !info.isDir() && info.size() == sourceSize && info.lastModified() == sourceModified;
+    if (!info.exists() || info.lastModified() != sourceModified) return false;
+    if (!info.isDir()) return info.size() == sourceSize;
+    peare_container_format format = PEARE_CONTAINER_UNKNOWN;
+    return peare_opener_probe_directory(sourcePath.toUtf8().constData(), &format) == PEARE_STATUS_OK &&
+           format != PEARE_CONTAINER_UNKNOWN;
 }
 
 std::unique_ptr<Session> openSessionPath(const SessionPath& path, peare_status* status, QString* error,

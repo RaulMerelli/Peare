@@ -519,6 +519,8 @@ bool itemIsDirectoryLike(QTreeWidgetItem* item) {
 bool itemIsFileLike(QTreeWidgetItem* item) {
     if (!item)
         return false;
+    if (item->data(0, LocalPathRole).isValid() && item->data(0, TypeRole).toString() == QStringLiteral("LOCAL_CONTAINER"))
+        return true;
     if (item->data(0, LocalPathRole).isValid())
         return !QFileInfo(item->data(0, LocalPathRole).toString()).isDir();
 
@@ -2307,7 +2309,11 @@ void MainWindow::pushBrowserHistory(std::vector<BrowserLocationState>& history,
 bool MainWindow::restoreBrowserLocation(const BrowserLocationState& state) {
     if (state.sourcePath != currentFilePath_ || state.folderMode != folderMode_) {
         const QFileInfo source(state.sourcePath);
-        if (!source.exists() || source.isDir() != state.folderMode) {
+        peare_container_format format = PEARE_CONTAINER_UNKNOWN;
+        const bool folder = source.isDir() &&
+            (peare_opener_probe_directory(state.sourcePath.toUtf8().constData(), &format) != PEARE_STATUS_OK ||
+             format == PEARE_CONTAINER_UNKNOWN);
+        if (!source.exists() || folder != state.folderMode) {
             messageLabel_->setText(QStringLiteral("Location is no longer available: %1").arg(state.sourcePath));
             return false;
         }
@@ -2755,6 +2761,10 @@ bool MainWindow::openBrowserSource(const QString& path, const QString& password,
     nativeDetailsPath_.clear();
     setProperty("browserSourceOpenCount", QVariant::fromValue<qulonglong>(++browserSourceOpenCount_));
     const QFileInfo info(path);
+    peare_container_format format = PEARE_CONTAINER_UNKNOWN;
+    const bool folder = info.isDir() &&
+        (peare_opener_probe_directory(info.absoluteFilePath().toUtf8().constData(), &format) != PEARE_STATUS_OK ||
+         format == PEARE_CONTAINER_UNKNOWN);
     QString sourcePassword = password;
     QByteArray sourceKey = privateKey;
     QString sourceKeyPassphrase = keyPassphrase;
@@ -2782,13 +2792,13 @@ bool MainWindow::openBrowserSource(const QString& path, const QString& password,
     }
     auto previous = previousLocations_;
     auto next = nextLocations_;
-    const bool sourceChanged = currentFilePath_ != info.absoluteFilePath() || folderMode_ != info.isDir();
+    const bool sourceChanged = currentFilePath_ != info.absoluteFilePath() || folderMode_ != folder;
     if (sourceChanged && !currentFilePath_.isEmpty() && !restoringBrowserSource_) {
         pushBrowserHistory(previous, captureBrowserLocation());
         next.clear();
     }
     filterEdit_->clear();
-    if (info.isDir()) {
+    if (folder) {
         if (!showFolderSummary(info.absoluteFilePath())) return false;
     } else {
         currentFilePath_ = info.absoluteFilePath();
@@ -3670,16 +3680,16 @@ bool MainWindow::populateLocalDirectory(const QString& path, QTreeWidgetItem* pa
                 item->setData(0, NameRole, entry.name);
                 item->setData(0, SizeRole, QVariant::fromValue<qulonglong>(entry.size));
                 item->setData(0, DisplayTypeRole, entry.description);
-                item->setData(0, TypeRole, entry.link
+                item->setData(0, TypeRole, entry.container ? QStringLiteral("LOCAL_CONTAINER") : entry.link
                     ? (entry.directory ? QStringLiteral("LOCAL_DIRECTORY_LINK") : QStringLiteral("LOCAL_FILE_LINK"))
                     : (entry.directory ? QStringLiteral("LOCAL_DIRECTORY") : QStringLiteral("LOCAL_FILE")));
                 item->setData(0, DirectoryLoadedRole, false);
-                item->setIcon(0, entry.directory ? settingsIcons_.folderCloseIcon() : settingsIcons_.iconForFileName(entry.name));
+                item->setIcon(0, entry.directory && !entry.container ? settingsIcons_.folderCloseIcon() : settingsIcons_.iconForFileName(entry.name));
                 if (!entry.directory && hasEmbeddedExecutableIcon(entry.name)) {
                     item->setData(0, EmbeddedIconQueuedRole, true);
                     pendingEmbeddedIconItems_.push_back(item);
                 }
-                if (entry.directory && !entry.cycle) {
+                if (entry.directory && !entry.container && !entry.cycle) {
                     item->setData(0, PendingRole, true);
                     auto* placeholder = new QTreeWidgetItem(item, QStringList(QStringLiteral("...")));
                     placeholder->setData(0, PlaceholderRole, true);

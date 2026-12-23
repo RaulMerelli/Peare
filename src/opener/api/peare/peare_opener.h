@@ -58,6 +58,9 @@ PEARE_OPENER_API void peare_source_destroy(peare_source_handle source);
 
 /* Convenience shim over the unified path: open a file by path. */
 PEARE_OPENER_API peare_status peare_opener_open_file(peare_opener_handle opener, const char *path_utf8);
+/* Probe directory-backed containers without opening or enumerating their contents. */
+PEARE_OPENER_API peare_status peare_opener_probe_directory(const char *path_utf8,
+                                                          peare_container_format *out_format);
 PEARE_OPENER_API peare_status peare_opener_close(peare_opener_handle opener);
 PEARE_OPENER_API peare_status peare_opener_get_container_format(
     peare_opener_handle opener, peare_container_format *out_format);

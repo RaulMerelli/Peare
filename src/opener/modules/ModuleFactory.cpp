@@ -142,7 +142,9 @@
 #include "QedModule.h"
 #include "BochsModule.h"
 #include "CloopModule.h"
+#include "SparseBundleModule.h"
 #include "../fs/CloopDisk.h"
+#include "../fs/SparseBundleDisk.h"
 #include "VhdxModule.h"
 #include "SdiModule.h"
 #include "XvaModule.h"
@@ -337,6 +339,7 @@ ModulePtr ModuleFactory::open(const QString& filePath, const QByteArray& tibxPri
 ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString& password,
                                           const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase)
 {
+    if (fs::isSparseBundle(filePath)) return SparseBundleModule::open(filePath);
     if (RpmModule::hasSupportedExtension(filePath)) return RpmModule::open(filePath);
     if (DebModule::hasSupportedExtension(filePath)) return DebModule::open(filePath);
     ModulePtr encoded = openTextEncodingIfValid(
