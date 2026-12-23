@@ -35,6 +35,8 @@ ModulePtr RawDiskModule::open(const fs::ByteStorePtr& disk, const QString& sourc
         ? QStringLiteral("Android sparse disk image") : QStringLiteral("Raw disk image");
     if (format == ModuleFormat::SPARSEIMAGE)
         module->info_.description = QStringLiteral("Apple sparseimage disk image");
+    if (format == ModuleFormat::HDX)
+        module->info_.description = QStringLiteral("86Box HDX disk image");
     if (!disk) {
         module->info_.error = QStringLiteral("Cannot open raw disk image");
         return ModulePtr(std::move(module));

@@ -163,6 +163,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::QED:
     case ModuleFormat::BOCHS:
     case ModuleFormat::CLOOP:
+    case ModuleFormat::HDX:
     case ModuleFormat::VHDX:
     case ModuleFormat::SDI:
     case ModuleFormat::XVA:

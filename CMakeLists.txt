@@ -595,6 +595,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/SparseBundleDisk.cpp
     src/opener/fs/SparseImageDisk.h
     src/opener/fs/SparseImageDisk.cpp
+    src/opener/fs/HdxDisk.h
+    src/opener/fs/HdxDisk.cpp
     src/opener/fs/ParallelsDisk.h
     src/opener/fs/ParallelsDisk.cpp
     src/opener/fs/VhdxDisk.h

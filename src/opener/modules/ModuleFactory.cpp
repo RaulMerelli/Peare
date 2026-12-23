@@ -146,6 +146,7 @@
 #include "../fs/CloopDisk.h"
 #include "../fs/SparseBundleDisk.h"
 #include "../fs/SparseImageDisk.h"
+#include "../fs/HdxDisk.h"
 #include "VhdxModule.h"
 #include "SdiModule.h"
 #include "XvaModule.h"
@@ -336,6 +337,18 @@ ModulePtr openSparseImageStore(const fs::ByteStorePtr& source, const QString& na
     ModuleInfo info;
     info.filePath = name;
     info.format = ModuleFormat::SPARSEIMAGE;
+    info.error = QString::fromStdString(error);
+    return peare::makeUnique<DetectedModule>(std::move(info));
+}
+
+ModulePtr openHdxStore(const fs::ByteStorePtr& source, const QString& name)
+{
+    std::string error;
+    const auto image = fs::openHdxDisk(source, &error);
+    if (image) return RawDiskModule::open(image, name, ModuleFormat::HDX);
+    ModuleInfo info;
+    info.filePath = name;
+    info.format = ModuleFormat::HDX;
     info.error = QString::fromStdString(error);
     return peare::makeUnique<DetectedModule>(std::move(info));
 }
@@ -568,7 +581,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::QED) return QedModule::open(filePath);
     if (info.format == ModuleFormat::BOCHS) return BochsModule::open(filePath);
     if (info.format == ModuleFormat::CLOOP) return CloopModule::open(filePath);
-    if (info.format == ModuleFormat::SPARSEIMAGE)
+    if (info.format == ModuleFormat::SPARSEIMAGE || info.format == ModuleFormat::HDX)
         return open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
     if (info.format == ModuleFormat::VHDX) return VhdxModule::open(filePath);
     if (info.format == ModuleFormat::SDI) return SdiModule::open(filePath);
@@ -606,7 +619,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
     if (detected.format == ModuleFormat::QED) return QedModule::open(physicalPath);
     if (detected.format == ModuleFormat::BOCHS) return BochsModule::open(physicalPath);
     if (detected.format == ModuleFormat::CLOOP) return CloopModule::open(physicalPath);
-    if (detected.format == ModuleFormat::SPARSEIMAGE)
+    if (detected.format == ModuleFormat::SPARSEIMAGE || detected.format == ModuleFormat::HDX)
         return open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::LITTLEFS)
         return LittleFsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
@@ -1023,6 +1036,10 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (disc->readExactlyChecked(0, signature, sizeof(signature)) &&
         std::memcmp(signature, "sprs", sizeof(signature)) == 0)
         return openSparseImageStore(disc, sourceName);
+    std::uint8_t hdxSignature[8];
+    if (disc->readExactlyChecked(0, hdxSignature, sizeof(hdxSignature)) &&
+        fs::hasHdxPrefix(hdxSignature, sizeof(hdxSignature)))
+        return openHdxStore(disc, sourceName);
     ModulePtr encoded = openTextEncodingIfValid(disc, sourceName);
     if (encoded) return encoded;
     if (disc->capacity() >= 2048 && disc->capacity() % 512 == 0) {

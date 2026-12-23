@@ -253,7 +253,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_BOCHS,
     PEARE_CONTAINER_CLOOP,
     PEARE_CONTAINER_SPARSEBUNDLE,
-    PEARE_CONTAINER_SPARSEIMAGE
+    PEARE_CONTAINER_SPARSEIMAGE,
+    PEARE_CONTAINER_HDX
 } peare_container_format;
 
 typedef enum peare_platform {

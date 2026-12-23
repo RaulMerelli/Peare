@@ -1,0 +1,54 @@
+{
+  "container_format": "HDX",
+  "tree": [
+    {
+      "path": "Partition 1 — BSD disklabel partition",
+      "size": 4186112,
+      "is_container": true,
+      "format": "UFS",
+      "sha256": ""
+    },
+    {
+      "path": "Partition 1 — BSD disklabel partition/.snap",
+      "size": 0,
+      "is_container": true,
+      "format": "UFS",
+      "sha256": ""
+    },
+    {
+      "path": "Partition 1 — BSD disklabel partition/a_directory",
+      "size": 0,
+      "is_container": true,
+      "format": "UFS",
+      "sha256": ""
+    },
+    {
+      "path": "Partition 1 — BSD disklabel partition/a_directory/a_file",
+      "size": 53,
+      "is_container": false,
+      "format": "UFS",
+      "sha256": "4a49638d0e1055fd9e4c17fef7fdf4d6ccf892b6d9c2f64164203c4bfb0ec92d"
+    },
+    {
+      "path": "Partition 1 — BSD disklabel partition/a_directory/another_file",
+      "size": 22,
+      "is_container": false,
+      "format": "UFS",
+      "sha256": "c7fbc0e821c0871805a99584c6a384533909f68a6bbe9a2a687d28d9f3b10c16"
+    },
+    {
+      "path": "Partition 1 — BSD disklabel partition/a_link",
+      "size": 24,
+      "is_container": false,
+      "format": "UFS",
+      "sha256": "6733d69287df2b9bc972ed6bc8c3e7e540965deee27b18acf8cbf9d1fe662630"
+    },
+    {
+      "path": "Partition 1 — BSD disklabel partition/passwords.txt",
+      "size": 116,
+      "is_container": false,
+      "format": "UFS",
+      "sha256": "02a2a6af2f1ecf4720d7d49d640f0d0a269a7ec733e41973bdd34f09dad0e252"
+    }
+  ]
+}

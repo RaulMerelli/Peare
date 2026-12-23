@@ -81,3 +81,5 @@ tests/formats/sparsebundle/fixtures/*.sparsebundle/Info.plist -text
 tests/formats/sparsebundle/fixtures/*.sparsebundle/token binary
 tests/formats/sparseimage/fixtures/*.sparseimage binary
 tests/formats/sparseimage/fixtures/*.zip binary
+tests/formats/hdx/fixtures/*.hdx binary
+tests/formats/hdx/containers/*.zip binary

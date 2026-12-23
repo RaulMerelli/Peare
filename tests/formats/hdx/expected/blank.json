@@ -1,0 +1,12 @@
+{
+  "container_format": "HDX",
+  "tree": [
+    {
+      "path": "Whole disk",
+      "size": 139264,
+      "is_container": false,
+      "format": "RAW_DISK",
+      "sha256": "cd248e1cc2c0a9b30154d49ca21c8cbe35098927e06f6411b863bafdb5ce0c15"
+    }
+  ]
+}

@@ -136,6 +136,7 @@ package-specific limits on ZIP-based files.
 | `.dmg` | Apple disk image | UDIF disk images | Yes | No |
 | `.sparsebundle` | Apple sparsebundle | Directory-backed, unencrypted backing-store version 1; see [Sparsebundle](formats/SPARSEBUNDLE.md) | Yes | No |
 | `.sparseimage` | Apple sparseimage | Single-file unencrypted UDSP version 3, including chained band tables; see [Sparseimage](formats/SPARSEIMAGE.md) | Yes | No |
+| `.hdx` | 86Box Extended HDI | 512-byte sectors and nested partitions; see [HDX](formats/HDX.md) | Yes | No |
 | `.xva` | Xen virtual appliance | Xen virtual appliances | Yes | No |
 
 ### Archives and Packages
