@@ -256,7 +256,9 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_SPARSEIMAGE,
     PEARE_CONTAINER_HDX,
     PEARE_CONTAINER_NHD,
-    PEARE_CONTAINER_COW
+    PEARE_CONTAINER_COW,
+    PEARE_CONTAINER_CSO,
+    PEARE_CONTAINER_ZSO
 } peare_container_format;
 
 typedef enum peare_platform {

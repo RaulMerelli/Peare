@@ -141,6 +141,7 @@
 #include "QcowModule.h"
 #include "QedModule.h"
 #include "CowModule.h"
+#include "CsoModule.h"
 #include "BochsModule.h"
 #include "CloopModule.h"
 #include "SparseBundleModule.h"
@@ -555,6 +556,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::SIEMENS_FSF) return SiemensFsfModule::open(filePath);
     if (info.format == ModuleFormat::ISO9660) return IsoModule::open(filePath);
     if (info.format == ModuleFormat::ISZ) return IszModule::open(filePath, password);
+    if (info.format == ModuleFormat::CSO || info.format == ModuleFormat::ZSO)
+        return CsoModule::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
     if (info.format == ModuleFormat::DAA) return DaaModule::open(filePath, password);
     if (info.format == ModuleFormat::WIM) return WimModule::open(filePath);
     if (info.format == ModuleFormat::TIBX) return TibxModule::open(filePath, password, tibxPrivateKey, tibxKeyPassphrase);
@@ -632,6 +635,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
     if (DebModule::hasSupportedExtension(logicalName))
         return DebModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     const ModuleFormatInfo detected = ModuleFormatDetector::detectFile(physicalPath);
+    if (detected.format == ModuleFormat::CSO || detected.format == ModuleFormat::ZSO)
+        return CsoModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::QED) return QedModule::open(physicalPath);
     if (detected.format == ModuleFormat::COW) return CowModule::open(physicalPath);
     if (detected.format == ModuleFormat::BOCHS) return BochsModule::open(physicalPath);
@@ -1360,6 +1365,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::ISO9660) return IsoModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::ISZ)
         return IszModule::open(disc, sourceName, subPath, password);
+    if (detected.format == ModuleFormat::CSO || detected.format == ModuleFormat::ZSO)
+        return CsoModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::DAA)
         return DaaModule::open(disc, sourceName, password, subPath);
     if (detected.format == ModuleFormat::RAR4)

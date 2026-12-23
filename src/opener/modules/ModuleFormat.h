@@ -182,7 +182,9 @@ enum class ModuleFormat {
     SPARSEIMAGE,
     HDX,
     NHD,
-    COW
+    COW,
+    CSO,
+    ZSO
 };
 
 struct ModuleFormatInfo {

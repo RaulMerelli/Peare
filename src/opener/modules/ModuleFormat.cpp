@@ -1047,6 +1047,10 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::BLAKHOLE, 0, QStringLiteral("BlakHole archive"), {}};
     if (file.peek(4) == QByteArrayLiteral("IsZ!"))
         return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
+    const QByteArray csoMagic = file.peek(4);
+    if (csoMagic == QByteArrayLiteral("CISO") || csoMagic == QByteArrayLiteral("ZISO"))
+        return {csoMagic == QByteArrayLiteral("ZISO") ? ModuleFormat::ZSO : ModuleFormat::CSO,
+                0, QStringLiteral("Compressed ISO image"), {}};
     if (file.peek(3) == QByteArrayLiteral("DAA"))
         return {ModuleFormat::DAA, 0, QStringLiteral("PowerISO Direct Access Archive"), {}};
     if (ZpaqModule::hasHeader(file.peek(20), file.size()))
@@ -2160,6 +2164,9 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::PEA, 0, QStringLiteral("PEA archive"), {}};
     if (data.startsWith(QByteArrayLiteral("IsZ!")))
         return {ModuleFormat::ISZ, 0, QStringLiteral("UltraISO compressed ISO image"), {}};
+    if (data.startsWith(QByteArrayLiteral("CISO")) || data.startsWith(QByteArrayLiteral("ZISO")))
+        return {data.startsWith(QByteArrayLiteral("ZISO")) ? ModuleFormat::ZSO : ModuleFormat::CSO,
+                0, QStringLiteral("Compressed ISO image"), {}};
     if (data.startsWith(QByteArrayLiteral("DAA")))
         return {ModuleFormat::DAA, 0, QStringLiteral("PowerISO Direct Access Archive"), {}};
     if (data.startsWith(QByteArrayLiteral("EGGA")))
@@ -2619,6 +2626,9 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (data.startsWith(QByteArrayLiteral("CISO")) || data.startsWith(QByteArrayLiteral("ZISO")))
+        return {data.startsWith(QByteArrayLiteral("ZISO")) ? ModuleFormat::ZSO : ModuleFormat::CSO,
+                0, QStringLiteral("Compressed ISO image"), {}};
     if (fs::hasNhdPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
         return {ModuleFormat::NHD, 0, QStringLiteral("T98-Next NHD disk image"), {}};
     if (fs::hasHdxPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
@@ -3073,6 +3083,8 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::QCOW2: return QStringLiteral("QCOW2");
     case ModuleFormat::QED: return QStringLiteral("QED");
     case ModuleFormat::COW: return QStringLiteral("COW");
+    case ModuleFormat::CSO: return QStringLiteral("CSO");
+    case ModuleFormat::ZSO: return QStringLiteral("ZSO");
     case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
     case ModuleFormat::CLOOP: return QStringLiteral("CLOOP");
     case ModuleFormat::SPARSEBUNDLE: return QStringLiteral("Sparsebundle");

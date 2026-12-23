@@ -1,0 +1,26 @@
+{
+  "container_format": "ZIP",
+  "tree": [
+    {
+      "path": "cso1.cso",
+      "size": 11742,
+      "is_container": true,
+      "format": "CSO",
+      "sha256": ""
+    },
+    {
+      "path": "cso1.cso/fixture-payload.txt",
+      "size": 52,
+      "is_container": false,
+      "format": "CSO",
+      "sha256": "282e9b08768370ac16888f11974660e3471d26d4a2ff5c858434194d7a3fe6bd"
+    },
+    {
+      "path": "cso1.cso/store.bin",
+      "size": 4096,
+      "is_container": false,
+      "format": "CSO",
+      "sha256": "89df9d13a9eb9f62f594c1060bfb70958186b21654e8c67f2ce0aea4a438c4e2"
+    }
+  ]
+}
