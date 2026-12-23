@@ -587,6 +587,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/QcowDisk.cpp
     src/opener/fs/QedDisk.h
     src/opener/fs/QedDisk.cpp
+    src/opener/fs/CowDisk.h
+    src/opener/fs/CowDisk.cpp
     src/opener/fs/BochsDisk.h
     src/opener/fs/BochsDisk.cpp
     src/opener/fs/CloopDisk.h
@@ -734,6 +736,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/QcowModule.cpp
     src/opener/modules/QedModule.h
     src/opener/modules/QedModule.cpp
+    src/opener/modules/CowModule.h
+    src/opener/modules/CowModule.cpp
     src/opener/modules/BochsModule.h
     src/opener/modules/BochsModule.cpp
     src/opener/modules/CloopModule.h

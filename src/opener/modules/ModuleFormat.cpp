@@ -1452,6 +1452,15 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         file.seek(0);
         if (magic == QByteArray("QED\0", 4))
             return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
+        if (magic == "OOOM" || magic == "MOOO") {
+            file.seek(4);
+            const auto header = file.read(4);
+            if (header.size() == 4 && (header == QByteArray("\0\0\0\2", 4) ||
+                header == QByteArray("\0\0\0\3", 4) || header == QByteArray("\0\0\0\1", 4) ||
+                header == QByteArray("\1\0\0\0", 4)))
+                return {ModuleFormat::COW, 0, QStringLiteral("Legacy QEMU / UML COW disk"), {}};
+            file.seek(0);
+        }
     }
     if (file.size() >= 256) {
         const QByteArray head = file.read(256);
@@ -2394,6 +2403,10 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
     if (data.size() >= 4 && std::memcmp(data.constData(), "QED\0", 4) == 0)
         return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
+    if (data.size() >= 8 && (data.startsWith("OOOM") || data.startsWith("MOOO")) &&
+        (readBe32(data, 4) == 1 || readBe32(data, 4) == 2 || readBe32(data, 4) == 3 ||
+         (data.startsWith("MOOO") && readLe32(data, 4) == 1)))
+        return {ModuleFormat::COW, 0, QStringLiteral("Legacy QEMU / UML COW disk"), {}};
     if ((data.size() >= 256 && readLe32(data, 0) == 0x02468ACEU &&
          (readLe32(data, 4) == 1 || readLe32(data, 4) == 2)) ||
         (data.size() >= 40 && data.startsWith("Bochs Virtual HD Image") && data[22] == 0 &&
@@ -2872,6 +2885,10 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         return {ModuleFormat::VMDK, 0, QStringLiteral("VMware Virtual Disk (VMDK)"), {}};
     if (data.size() >= 4 && std::memcmp(data.constData(), "QED\0", 4) == 0)
         return {ModuleFormat::QED, 0, QStringLiteral("QEMU Enhanced Disk (QED)"), {}};
+    if (data.size() >= 8 && (data.startsWith("OOOM") || data.startsWith("MOOO")) &&
+        (readBe32(data, 4) == 1 || readBe32(data, 4) == 2 || readBe32(data, 4) == 3 ||
+         (data.startsWith("MOOO") && readLe32(data, 4) == 1)))
+        return {ModuleFormat::COW, 0, QStringLiteral("Legacy QEMU / UML COW disk"), {}};
     if ((data.size() >= 256 && readLe32(data, 0) == 0x02468ACEU &&
          (readLe32(data, 4) == 1 || readLe32(data, 4) == 2)) ||
         (data.size() >= 40 && data.startsWith("Bochs Virtual HD Image") && data[22] == 0 &&
@@ -3055,6 +3072,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::QCOW: return QStringLiteral("QCOW");
     case ModuleFormat::QCOW2: return QStringLiteral("QCOW2");
     case ModuleFormat::QED: return QStringLiteral("QED");
+    case ModuleFormat::COW: return QStringLiteral("COW");
     case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
     case ModuleFormat::CLOOP: return QStringLiteral("CLOOP");
     case ModuleFormat::SPARSEBUNDLE: return QStringLiteral("Sparsebundle");

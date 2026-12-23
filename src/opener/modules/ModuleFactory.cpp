@@ -140,6 +140,7 @@
 #include "VdiModule.h"
 #include "QcowModule.h"
 #include "QedModule.h"
+#include "CowModule.h"
 #include "BochsModule.h"
 #include "CloopModule.h"
 #include "SparseBundleModule.h"
@@ -593,6 +594,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::QCOW || info.format == ModuleFormat::QCOW2)
         return QcowModule::open(filePath);
     if (info.format == ModuleFormat::QED) return QedModule::open(filePath);
+    if (info.format == ModuleFormat::COW) return CowModule::open(filePath);
     if (info.format == ModuleFormat::BOCHS) return BochsModule::open(filePath);
     if (info.format == ModuleFormat::CLOOP) return CloopModule::open(filePath);
     if (info.format == ModuleFormat::SPARSEIMAGE || info.format == ModuleFormat::HDX || info.format == ModuleFormat::NHD)
@@ -631,6 +633,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return DebModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     const ModuleFormatInfo detected = ModuleFormatDetector::detectFile(physicalPath);
     if (detected.format == ModuleFormat::QED) return QedModule::open(physicalPath);
+    if (detected.format == ModuleFormat::COW) return CowModule::open(physicalPath);
     if (detected.format == ModuleFormat::BOCHS) return BochsModule::open(physicalPath);
     if (detected.format == ModuleFormat::CLOOP) return CloopModule::open(physicalPath);
     if (detected.format == ModuleFormat::SPARSEIMAGE || detected.format == ModuleFormat::HDX || detected.format == ModuleFormat::NHD)
@@ -1528,6 +1531,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::QCOW || detected.format == ModuleFormat::QCOW2)
         return QcowModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::QED) return QedModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::COW) return CowModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::BOCHS) return BochsModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::CLOOP) return CloopModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::VHDX) return VhdxModule::open(disc, sourceName);

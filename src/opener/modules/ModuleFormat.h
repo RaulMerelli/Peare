@@ -181,7 +181,8 @@ enum class ModuleFormat {
     SPARSEBUNDLE,
     SPARSEIMAGE,
     HDX,
-    NHD
+    NHD,
+    COW
 };
 
 struct ModuleFormatInfo {

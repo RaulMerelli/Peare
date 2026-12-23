@@ -85,3 +85,6 @@ tests/formats/hdx/fixtures/*.hdx binary
 tests/formats/hdx/containers/*.zip binary
 tests/formats/nhd/fixtures/*.nhd binary
 tests/formats/nhd/containers/*.zip binary
+tests/formats/cow/fixtures/*.cow binary
+tests/formats/cow/cases/*.cow binary
+tests/formats/cow/cases/*.zip binary
