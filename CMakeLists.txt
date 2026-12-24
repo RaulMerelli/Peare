@@ -820,6 +820,10 @@ add_library(PeareOpener SHARED
     src/opener/fs/SysvBfsReader.cpp
     src/opener/modules/SysvBfsModule.h
     src/opener/modules/SysvBfsModule.cpp
+    src/opener/fs/BeFsReader.h
+    src/opener/fs/BeFsReader.cpp
+    src/opener/modules/BeFsModule.h
+    src/opener/modules/BeFsModule.cpp
     src/opener/fs/Qnx4Reader.h
     src/opener/fs/Qnx4Reader.cpp
     src/opener/modules/Qnx4Module.h

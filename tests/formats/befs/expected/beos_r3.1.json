@@ -1,0 +1,544 @@
+{
+  "container_format": "BEFS",
+  "tree": [
+    {
+      "path": "FILENAME",
+      "size": 0,
+      "is_container": true,
+      "format": "BEFS",
+      "sha256": ""
+    },
+    {
+      "path": "FILENAME/ FILNA",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "a40e817024f8d66fa34aafd9a481bec86b4d6a06e34e6fd988baaf7f8bda5feb"
+    },
+    {
+      "path": "FILENAME/\"QUOT\"",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "213af9b1f9455caa1638b667b42d72a02914575fd1e6356b9ce2ecfb96075ad8"
+    },
+    {
+      "path": "FILENAME/'QUOT'",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "9d4d6e01602262b9acbb793b1a1687e99018cdcd9af4d5bf2151b75b564c61a9"
+    },
+    {
+      "path": "FILENAME/..NAME",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "5644d3666c35f556eabfcafab94071bc87c6e4c57987d96e7e2fafde2b51a12f"
+    },
+    {
+      "path": "FILENAME/.NAME",
+      "size": 35,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "64c6ca9dfe1fac8317eb08664d45d4ac00996539b3d8421f59eb44ab23b9bd40"
+    },
+    {
+      "path": "FILENAME/?NM?E?",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "1fdd46e92d1da9f1496f2109d2f9d9ddb6206f40f0feeaf46e017e2ebbdeacd8"
+    },
+    {
+      "path": "FILENAME/CamUpr",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "4ef9cccf2f62964eeee37e8871765bb12eb10b400dc0cc1e6e83c08034f5d3d4"
+    },
+    {
+      "path": "FILENAME/Dromed",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "614667563e5117d59828bebdf12c527880026f9829b118e257e6730e9ff4a44e"
+    },
+    {
+      "path": "FILENAME/FIL NA",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "295e76a6a4d222ca5e7d3e38f11ab00c1fe47fde6c849ed7eaa75d8958278954"
+    },
+    {
+      "path": "FILENAME/FILE . XT",
+      "size": 39,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "fef913d4d55aa131484d31bc4279141e818e2bc3e23aafffa1741927cdfd5f07"
+    },
+    {
+      "path": "FILENAME/FILE .EXT",
+      "size": 39,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "63cd166ffcbd97d9c48dda32fd37c9884f33abc1897552741f0523db1163af10"
+    },
+    {
+      "path": "FILENAME/FILE. XT",
+      "size": 38,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "7340c33b7608b547701cad82996be6053b803d4a678fa91b6f8b795239a1d265"
+    },
+    {
+      "path": "FILENAME/FILENAME",
+      "size": 38,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "25f2d7097ca4dd1d81abe0d4b9dee931098df2422fc7b5ee8f19579a922bfa03"
+    },
+    {
+      "path": "FILENAME/FILENAME.EXT",
+      "size": 42,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "78d00fcc3cdc9991e0f911e54208fd25663086d86b79257c89361b45e1482523"
+    },
+    {
+      "path": "FILENAME/FILNA ",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "ba6ff15c82f10da63c7100ecc6237219aa5e9127808097dbb5f865c40b5b1b63"
+    },
+    {
+      "path": "FILENAME/FILNAM",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "f2aa26174b054330769bc10bcec3db277d534ee6959f210e499dcd8530a4558a"
+    },
+    {
+      "path": "FILENAME/FILNAM.EXT",
+      "size": 40,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "6ab5e9c0d5e93cf75e87ec614f2300d33f6ad291ef17e01e80b302ed468951be"
+    },
+    {
+      "path": "FILENAME/FifteenCharacts",
+      "size": 45,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "e4355c83efe0461b478b4340d82308960f32e02be74b9a5a33b2606b9308fd91"
+    },
+    {
+      "path": "FILENAME/Fourteen_Chars",
+      "size": 44,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "e60e3e96055ae34ef83a9d09b6100752cd115aa740dd90488479d552bd8c9e5f"
+    },
+    {
+      "path": "FILENAME/N!A!M!",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "53d42301a8ce5c96b30198e279ff7206cf74acdf6f88d08720c122fbd430496a"
+    },
+    {
+      "path": "FILENAME/N$ME",
+      "size": 34,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "f8c26a18b148daa8e2f8dc478d63c93e4b91de5d112acfceaf8d57c9428247c1"
+    },
+    {
+      "path": "FILENAME/N*A*ME",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "8f53697e5c27e837705bcd2b20aed47f861993ee1b2c527186808eae8ebde614"
+    },
+    {
+      "path": "FILENAME/N.A.ME",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "c92c42473521c6b95331c47dad3edacaf8dab2407b9d961dfd2394e66942a127"
+    },
+    {
+      "path": "FILENAME/N<AME<",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "b0064ace298e6d910007f64165b1ed5545423b461b51760429b01fda57c0d9bb"
+    },
+    {
+      "path": "FILENAME/N@ME@",
+      "size": 35,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "0230fd0496f79eb50bd0319da0727d04c21a99cc45e28cec135951d4aa9d53f5"
+    },
+    {
+      "path": "FILENAME/NA%%ME",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "ed083ad8b994ce63046762c2eac64d521e9bf9e585480e6d0cabb8c7b76b8699"
+    },
+    {
+      "path": "FILENAME/NA-ME",
+      "size": 35,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "4b232f2c3229ead82ea45ae237f8d9444c5088f27fddf968cfc20a9046a0b99e"
+    },
+    {
+      "path": "FILENAME/NA:ME",
+      "size": 35,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "69aff8ed778b71effc9f661c707313af6a23f2ddaa8dc972e8938707f0a91881"
+    },
+    {
+      "path": "FILENAME/NA>ME>",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "4eb41c769949caabaa4117e256b417584425e43b62c275f6fd738249fef091a5"
+    },
+    {
+      "path": "FILENAME/NAM#",
+      "size": 34,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "bd96a5ef811fee2d5ca95997cd041b207cd2c98ab6794dbc45e1ca8f0c5076e5"
+    },
+    {
+      "path": "FILENAME/NAME.",
+      "size": 35,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "ef98e7735856e92f182b32e01f280ce5a9474bf7dd3f553b54daf78414602a8d"
+    },
+    {
+      "path": "FILENAME/NAME..",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "04c03191e6f7d4c7a89f20fd48b40055c799ce35d3d6787ecd03872dfc808b2c"
+    },
+    {
+      "path": "FILENAME/NA\\ME",
+      "size": 35,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "6b017ab205a921fe6f51dc518c1a7027941ed8e5457b897679c5352d0953fc54"
+    },
+    {
+      "path": "FILENAME/N|AME|",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "a835e1685b5daacc33c6fc35bc1b827dc8ed9a144e64276c9c59dd2e8c8a5dc5"
+    },
+    {
+      "path": "FILENAME/Sixteen_Characts",
+      "size": 46,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "d7cc61c0f3ba81a705d7e25ca3bff6416eeda6c80fecea26f1414533b80f1283"
+    },
+    {
+      "path": "FILENAME/This filename has fourty four characterrs",
+      "size": 71,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "3af70e79161e3afe3955cfd5b1df0c1e46dda6db6d90575e5b54225fa4ed0f48"
+    },
+    {
+      "path": "FILENAME/This filename has one hundred twenty eight characters and once upon a time in a place which name you must buy the book yetnotget",
+      "size": 158,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "234e49e3610e968ff0f8b0ec2b76c587076b22fda62aa67fb125b2e6e99460c3"
+    },
+    {
+      "path": "FILENAME/This filename has sixty four characters like a redy lazy fox dog",
+      "size": 94,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "e2b33ef9588929a282f80cec69da5e60a483d9931acf5cd0e4dde4b6b3ffe9b5"
+    },
+    {
+      "path": "FILENAME/This filename has sixty three characters like a lazy dromedaire",
+      "size": 93,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "bb9ca13a7871d070dac6bac4b2d6dcbc500089a1f64dadfa06749c27509cfc30"
+    },
+    {
+      "path": "FILENAME/This filename has two hundred fifty five characters and once upon a time in a place which name i have no desire to call to mind there lived not long since one of those gentlemen that keep a lance and well you know it so go and read the book as you mustdo",
+      "size": 284,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "f492fff338a273ab75a6f87449486bc47d38beff81b2b5be1bbbb42890b4da21"
+    },
+    {
+      "path": "FILENAME/This filename has two hundred fifty four characters and once upon a time in a place which name i have no desire to call to mind there lived not long since one of those gentlemen that keep a lance and well you know it so go and read the book as you mustd",
+      "size": 283,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "cfac3702458d5e4638fef66a043b29d4fff0d2adc3ac1826510ebd315878ad73"
+    },
+    {
+      "path": "FILENAME/This filename has two hundred fifty six characters and once upon a time in a place which name i have no desire to call to mind there lived not long since one of those gentlemen that keep a lance and well you know it so go and read the book as you must get",
+      "size": 285,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "b1bd25733cf664d536753b81c67b5019c89e86a9df817edb97e272c4681235f8"
+    },
+    {
+      "path": "FILENAME/This filename has two hundred fifty three characters and once upon a time in a place which name i have no desire to call to mind there lived not long since one of those gentlemen that keep a lance and well you know it so go and read the book as you get",
+      "size": 282,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "524f10e181a37be757b7a71402f15406de32f202958d228850df4a3849c65469"
+    },
+    {
+      "path": "FILENAME/This filename has two hundred fourty eight characters and once upon a time in a place which name i have no desire to call to mind there lived not long since one of those gentlemen that keep a lance and well you know it so go and read the book yout",
+      "size": 277,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "d1b0e695d7bc641bfd37ba730dd892db8995f18b34f3942a0b57c74fbe81f88b"
+    },
+    {
+      "path": "FILENAME/This filename has two hundred thirty six characters and once upon a time in a place which name i have no desire to call to mind there lived not long since one of those gentlemen that keep a lance and well you know it so go and read its",
+      "size": 265,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "dab68a71cec7ec865f52b193dfaea618a99fa55cee2238bd48078e9860804bb2"
+    },
+    {
+      "path": "FILENAME/This name has thirty charactrs",
+      "size": 60,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "b7a50ccc8ee83df275c0b9599066a4f04d5474a78b682101ede1f9d6164a1e8b"
+    },
+    {
+      "path": "FILENAME/This name has thirty one chactrs",
+      "size": 62,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "e578103eb858b79729ff0a51940067b23247101d7857d2c58a8e7938752fea7e"
+    },
+    {
+      "path": "FILENAME/This name has thirty two chacters",
+      "size": 63,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "2ab30037af86729c91c753e3c18be0534939dc547876c1db9c5c71e90340d39a"
+    },
+    {
+      "path": "FILENAME/Twenty_One_Characters",
+      "size": 51,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "a8a99d7eccb2619deb22cef72996e3adcaeb6a32456214035bfebeca6f4fc585"
+    },
+    {
+      "path": "FILENAME/UPPCAS",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "82e88bc9677c6ea8f6dbcf99b661566027c6a35e77e292c6aa4fd773d4336e8e"
+    },
+    {
+      "path": "FILENAME/UPPER.low",
+      "size": 39,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "426a0ede757e19876765d355d81e6036ab302110f89beecbc986833311b24ffb"
+    },
+    {
+      "path": "FILENAME/_NAME_",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "b10163d9e1c9fa0d67cd57bc65ca7b80cd688b8cb915a0a078bf89b98e5a4aae"
+    },
+    {
+      "path": "FILENAME/droMed",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "353abf8871827647aa42576cae87f6eff864d083a09a5c7670c85c57e5d21a7f"
+    },
+    {
+      "path": "FILENAME/lowcas",
+      "size": 36,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "8ede4d561cc9485661ddc099ef037e0e51b695ae367e43391523b0ea61de1f17"
+    },
+    {
+      "path": "FILENAME/lower.UP",
+      "size": 38,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "16193a11c295b88a79f5a5170d99bbff57cb24d0ef89200a95311f4df0bbe321"
+    },
+    {
+      "path": "PERMS",
+      "size": 0,
+      "is_container": true,
+      "format": "BEFS",
+      "sha256": ""
+    },
+    {
+      "path": "PERMS/00001",
+      "size": 29,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "bd9f2527a07270de1d2cd7c7b69418a90f448a560ef29dbb16fd6a13dc81c94f"
+    },
+    {
+      "path": "PERMS/00002",
+      "size": 27,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "701359e459d0b422f0ca14e67a1c0d151c3db9066d1bb8ab4f5773545f4dd914"
+    },
+    {
+      "path": "PERMS/00004",
+      "size": 26,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "03adbd5493e4ca3bd54a9217e640f988420b4c15857e99f1741b66a1bcdbe288"
+    },
+    {
+      "path": "PERMS/00010",
+      "size": 28,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "778596b6fe1484322bf0e911d18b06e5f3cab995b1b1caaffea021058fb5dd1e"
+    },
+    {
+      "path": "PERMS/00020",
+      "size": 26,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "98b0740432ac95c92b2f7fbe03cf6e86752aed056986a4d2ca90bbbac911a30c"
+    },
+    {
+      "path": "PERMS/00040",
+      "size": 25,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "8e8283e4a3c811f1af118dbb50130c741626b5376057ea1e7605fa03784070bb"
+    },
+    {
+      "path": "PERMS/00100",
+      "size": 28,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "afbb8086eed309c3d89f10c0952ad82a56349d51a66de486add981c0aaa71d76"
+    },
+    {
+      "path": "PERMS/00200",
+      "size": 26,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "41a43f04f6cc9815553fc62ac57730e1f7367505e668795b7017fef4ec0ff58e"
+    },
+    {
+      "path": "PERMS/00400",
+      "size": 25,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "613a61477d0f0a008021780ca71246afb99e2a24f7684b768b35c028e0c1a4df"
+    },
+    {
+      "path": "PERMS/01000",
+      "size": 22,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "a59aabf1a0a49b56b83b6a23a00e2731277b913023703b0ff366bfae3b46b888"
+    },
+    {
+      "path": "PERMS/02000",
+      "size": 24,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "cc2f8dec0d51acf174a464d39540c3237fd49cec412a1485450b8df5fbf41ab6"
+    },
+    {
+      "path": "PERMS/04000",
+      "size": 23,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "6cc6bf259651608ccef41f157569151ba1372565cd29b2b5773e4f4af76016bf"
+    },
+    {
+      "path": "PERMS/NONE",
+      "size": 26,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "f14ae2bb886b8493dcb4340a75c94386f1b5eb38195106d5321e1457048ac242"
+    },
+    {
+      "path": "TIMES",
+      "size": 0,
+      "is_container": true,
+      "format": "BEFS",
+      "sha256": ""
+    },
+    {
+      "path": "XATTRS",
+      "size": 0,
+      "is_container": true,
+      "format": "BEFS",
+      "sha256": ""
+    },
+    {
+      "path": "XATTRS/comment",
+      "size": 76,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "9f1295a7c2e246b647c6e0405637ef35771960f8c162b1fb02f6c80fa601da59"
+    },
+    {
+      "path": "XATTRS/icon",
+      "size": 76,
+      "is_container": false,
+      "format": "BEFS",
+      "sha256": "9f1295a7c2e246b647c6e0405637ef35771960f8c162b1fb02f6c80fa601da59"
+    },
+    {
+      "path": "home",
+      "size": 0,
+      "is_container": true,
+      "format": "BEFS",
+      "sha256": ""
+    },
+    {
+      "path": "home/Desktop",
+      "size": 0,
+      "is_container": true,
+      "format": "BEFS",
+      "sha256": ""
+    },
+    {
+      "path": "home/Desktop/Trash",
+      "size": 0,
+      "is_container": true,
+      "format": "BEFS",
+      "sha256": ""
+    }
+  ]
+}

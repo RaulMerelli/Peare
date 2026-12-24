@@ -171,6 +171,7 @@ enum class ModuleFormat {
     MFS,
     AMIGA_VOLUME,
     SYSV_BFS,
+    BEFS,
     QNX4,
     QNX6,
     BTOA,
