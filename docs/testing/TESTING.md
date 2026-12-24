@@ -481,3 +481,8 @@ through the public ABI. See the [fixture notes](../../tests/formats/apple_mfs/fi
 `tests/test_amiga_rdb_abi.py` checks RDB partitions, OFS/FFS payloads, hard and
 soft links, larger blocks, standalone volumes and nested access through the public
 ABI. See the [fixture notes](../../tests/formats/amiga_rdb/fixtures/README.md).
+
+`tests/test_amiga_sfs_abi.py` checks SFS0 and SFS2 directory trees and exact
+payload bytes, including nested and empty files, through the public ABI. Both
+fixtures are detected without relying on a filename extension. See the
+[fixture notes](../../tests/formats/amiga_sfs/fixtures/README.md).

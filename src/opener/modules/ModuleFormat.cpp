@@ -13,6 +13,7 @@
 #include "../fs/NhdDisk.h"
 #include "../fs/QFileByteStore.h"
 #include "../fs/AmigaFsReader.h"
+#include "../fs/AmigaSfsReader.h"
 #include "../fs/Pfs3Reader.h"
 #include "../fs/AmigaRdb.h"
 #include "Ps2RomdirParser.h"
@@ -1084,6 +1085,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::TIBX, 0, QStringLiteral("Acronis TIBX backup"), {}};
     if (hasTibLegacyHeader(file.peek(12)))
         return {ModuleFormat::TIB, 0, QStringLiteral("Acronis TIB backup"), {}};
+    if (fs::AmigaSfsReader::detectBlockSize(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::AMIGA_VOLUME, 0, QStringLiteral("Amiga SmartFilesystem volume"), {}};
     if (fs::Pfs3Reader::detectSectorSize(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::AMIGA_VOLUME, 0, QStringLiteral("Amiga PFS3 volume"), {}};
     const QByteArray vmdkPrefix = file.peek(64);
@@ -2109,6 +2112,13 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (data.size() >= 56) {
+        const fs::ByteStorePtr sfsStore = std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()),
+            static_cast<std::size_t>(data.size()));
+        if (fs::AmigaSfsReader::detectBlockSize(sfsStore))
+            return {ModuleFormat::AMIGA_VOLUME, 0, QStringLiteral("Amiga SmartFilesystem volume"), {}};
+    }
     if (data.size() >= 4 && data.startsWith("PFS") &&
         (static_cast<unsigned char>(data[3]) == 1 || static_cast<unsigned char>(data[3]) == 2))
         return {ModuleFormat::AMIGA_VOLUME, 0, QStringLiteral("Amiga PFS3 volume"), {}};

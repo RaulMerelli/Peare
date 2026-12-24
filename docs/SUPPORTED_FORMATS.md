@@ -119,7 +119,7 @@ package-specific limits on ZIP-based files.
 | `.img` | Android sparse image | Version 1.0 RAW, FILL, DONT_CARE, and CRC32 chunks | Yes | No |
 | `.img` | Android dynamic-partition super image | LP metadata versions 10.0-10.2; one backing block device; linear and zero extents | Yes | No |
 | `.adf` | Amiga floppy image | 880 KiB OFS and FFS volumes, including international and directory-cache variants | Yes | No |
-| `.hdf`, `.rdb`, `.rdisk` | Amiga RDB disk | RDB partitions and standalone OFS/FFS volumes, plus standalone PFS3 volumes with `PFS\1`/`PFS\2` signatures and standard layout; PFS limits are documented in [Amiga RDB](formats/AMIGA_RDB.md) | Yes | No |
+| `.hdf`, `.rdb`, `.rdisk` | Amiga RDB disk | RDB partitions and standalone OFS/FFS, standard-layout PFS3, and SFS0/SFS2 volumes; variant limits are documented in [Amiga disk filesystems](formats/AMIGA_RDB.md) | Yes | No |
 | `.adz` | Amiga compressed floppy image | Single-member GZIP stream containing an 880 KiB floppy image with a valid Amiga DOS file system | Yes | No |
 | `.dms` | Amiga DiskMasher archive | NOCOMP, SIMPLE/RLE, QUICK, MEDIUM, DEEP, HEAVY1, HEAVY2, solid tracks, DD/HD images, partial tracks, attached banner and FILE_ID.DIZ; encrypted archives require a password. FMS file archives are not disk images. See [Amiga DMS](formats/AMIGA_DMS.md). | Yes | No |
 | `.img`, `.ima`, `.vfd` | Raw floppy image | Standard raw floppy images | Yes | Yes |

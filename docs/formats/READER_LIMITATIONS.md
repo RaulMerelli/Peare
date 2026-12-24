@@ -122,6 +122,17 @@ and non-ASCII case folding are not supported. The committed ABI fixture covers
 one small PFS3 volume formatted by an independent implementation; it does not
 establish coverage of every PFS3 version or option.
 
+## Amiga SmartFilesystem
+
+Peare reads the standard SFS0 (`SFS\0`, structure version 3) and SFS2
+(`SFS\2`, structure version 4) volume layouts. Both root copies and metadata
+block checksums are required. The reader lists object-container directory
+chains and reads regular-file extents through the BNDC tree. Soft and hard
+links are omitted; unfinished transaction replay, nonstandard handler forks,
+and exhaustive large-file coverage are not established. Independent 4 MiB
+SFS0 and SFS2 formatter-created fixtures cover nested files, an empty file, and
+ordinary payload extents. See the [fixture record](../../tests/formats/amiga_sfs/fixtures/README.md).
+
 ## Android APK signing metadata
 
 Peare reports APK Signature Scheme v2, v3, and v3.1 signer counts,

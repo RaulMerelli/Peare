@@ -569,6 +569,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/AmigaFsReader.cpp
     src/opener/fs/Pfs3Reader.h
     src/opener/fs/Pfs3Reader.cpp
+    src/opener/fs/AmigaSfsReader.h
+    src/opener/fs/AmigaSfsReader.cpp
     src/opener/fs/AmigaRdb.h
     src/opener/fs/AmigaRdb.cpp
     src/opener/fs/FloppyImage.h
