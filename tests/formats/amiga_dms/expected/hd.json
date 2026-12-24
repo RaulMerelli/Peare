@@ -1,0 +1,26 @@
+{
+  "container_format": "AMIGA_DMS",
+  "tree": [
+    {
+      "path": "hd.adf",
+      "size": 1802240,
+      "is_container": true,
+      "format": "FLOPPY_IMAGE",
+      "sha256": ""
+    },
+    {
+      "path": "hd.adf/FILE_ID.DIZ",
+      "size": 88,
+      "is_container": false,
+      "format": "FLOPPY_IMAGE",
+      "sha256": "af0d18a85edb9d1dcb0038209698e210e6e67d79a65a62b36091d5556d228b0a"
+    },
+    {
+      "path": "hd.adf/LICENSE",
+      "size": 11357,
+      "is_container": false,
+      "format": "FLOPPY_IMAGE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
+  ]
+}

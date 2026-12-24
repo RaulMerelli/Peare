@@ -41,6 +41,7 @@ _SKIP_FORMAT_FIXTURES = {
     ("daa", "split-three.part02.daa"),
     ("daa", "split-three.part03.daa"),
     ("daa", "tiny-plain.daa"),
+    ("amiga_dms", "encrypted.dms"),
     ("zpaq", "input-endian-ambiguous-v1.bin"),
     ("zpaq", "encrypted-one-file.zpaq"),
     ("isz", "ultraiso-aes128.isz"),

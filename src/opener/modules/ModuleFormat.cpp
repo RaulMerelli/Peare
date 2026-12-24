@@ -15,6 +15,7 @@
 #include "../fs/AmigaFsReader.h"
 #include "../fs/AmigaRdb.h"
 #include "Ps2RomdirParser.h"
+#include "DmsModule.h"
 #include "MsiModule.h"
 #include "MsgModule.h"
 #include "AsarModule.h"
@@ -965,6 +966,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     }
     if (fs::hasNrgFooter(*std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::NRG, 0, QStringLiteral("Nero optical disc image"), {}};
+    if (DmsModule::hasPrefix(file.peek(56)))
+        return {ModuleFormat::AMIGA_DMS, 0, QStringLiteral("Amiga DiskMasher archive"), {}};
     if (fs::isCloopDisk(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
     const QByteArray flashPrefix = file.peek(16);
@@ -2103,6 +2106,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (DmsModule::hasPrefix(data))
+        return {ModuleFormat::AMIGA_DMS, 0, QStringLiteral("Amiga DiskMasher archive"), {}};
     if (data.size() >= 12) {
         fs::MemoryStore store(reinterpret_cast<const std::uint8_t*>(data.constData()),
                               static_cast<std::size_t>(data.size()));
@@ -2639,6 +2644,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (DmsModule::hasPrefix(data))
+        return {ModuleFormat::AMIGA_DMS, 0, QStringLiteral("Amiga DiskMasher archive"), {}};
     if (data.startsWith(QByteArray("DAX\0", 4)))
         return {ModuleFormat::DAX, 0, QStringLiteral("DAX compressed ISO image"), {}};
     if (data.startsWith(QByteArrayLiteral("CISO")) || data.startsWith(QByteArrayLiteral("ZISO")))
@@ -3102,6 +3109,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::ZSO: return QStringLiteral("ZSO");
     case ModuleFormat::DAX: return QStringLiteral("DAX");
     case ModuleFormat::NRG: return QStringLiteral("NRG");
+    case ModuleFormat::AMIGA_DMS: return QStringLiteral("Amiga DMS");
     case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
     case ModuleFormat::CLOOP: return QStringLiteral("CLOOP");
     case ModuleFormat::SPARSEBUNDLE: return QStringLiteral("Sparsebundle");

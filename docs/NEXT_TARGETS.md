@@ -41,7 +41,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 - 3FS; UBIFS with its UBI layer; YAFFS; LogFS; CHFS; JesFS; NOVA; WAFL; and Microsoft flash FFS1/FFS2 (distinct from the unrelated Amiga and BSD FFS names).
 - Embedded and commercial families: Reliance, Reliance Nitro, Reliance Velocity/Edge/Assure, Segger emFile, TrueFFS, ExtremeFFS, LSFS, TFAT, Palm NVFS, and XCFiles/exFAT implementations.
-- Cisco ASDM `.img`; Amiga DMS images. [Apple Disk Copy 4.2](formats/DC42.md) and [DART](formats/DART.md) are supported separately. For raw-flash formats, preserve the distinction between a filesystem image, NAND/NOR geometry, and any UBI/translation layer.
+- Cisco ASDM `.img`; [Amiga DMS](formats/AMIGA_DMS.md) is supported. [Apple Disk Copy 4.2](formats/DC42.md) and [DART](formats/DART.md) are supported separately. For raw-flash formats, preserve the distinction between a filesystem image, NAND/NOR geometry, and any UBI/translation layer.
 
 #### Record-oriented, mainframe, and structured storage
 
@@ -86,10 +86,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
   Forward `.vib` and a two-point reverse chain are verified with Veeam 13.
   See [Veeam Backup Reader](formats/VEEAM_VBK.md)
   for remaining limitations and fixture requirements.
-
-### Firmware and executable images
-
-- Qualcomm SBL1 images with the 80-byte SBL header and image ID `0x15`.
 
 ### Unresolved local disk payloads
 

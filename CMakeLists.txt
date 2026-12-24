@@ -750,6 +750,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/DaxModule.cpp
     src/opener/modules/NrgModule.h
     src/opener/modules/NrgModule.cpp
+    src/opener/modules/DmsModule.h
+    src/opener/modules/DmsModule.cpp
     src/opener/modules/BochsModule.h
     src/opener/modules/BochsModule.cpp
     src/opener/modules/CloopModule.h

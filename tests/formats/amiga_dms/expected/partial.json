@@ -1,0 +1,26 @@
+{
+  "container_format": "AMIGA_DMS",
+  "tree": [
+    {
+      "path": "Track 00.bin",
+      "size": 11264,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "5fb81144372cb4f00f70c1c8ab651ddb20c7c210e342f4a9be441b21941c633a"
+    },
+    {
+      "path": "Track 01.bin",
+      "size": 11264,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "5309e677c79cffae49a65728c61b436d3cdc2a2bab4c81bf0038415f74a56880"
+    },
+    {
+      "path": "Track 40.bin",
+      "size": 11264,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "b91e8befa0cbd09599cc459c1f8dbfcad0dbce6e6c4cedf5831c477acdd6df3e"
+    }
+  ]
+}

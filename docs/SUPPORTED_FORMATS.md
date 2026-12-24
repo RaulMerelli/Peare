@@ -121,6 +121,7 @@ package-specific limits on ZIP-based files.
 | `.adf` | Amiga floppy image | 880 KiB OFS and FFS volumes, including international and directory-cache variants | Yes | No |
 | `.hdf`, `.rdb`, `.rdisk` | Amiga RDB disk | RDB partitions and standalone OFS/FFS volumes, including long names and larger filesystem blocks; see [Amiga RDB](formats/AMIGA_RDB.md) | Yes | No |
 | `.adz` | Amiga compressed floppy image | Single-member GZIP stream containing an 880 KiB floppy image with a valid Amiga DOS file system | Yes | No |
+| `.dms` | Amiga DiskMasher archive | NOCOMP, SIMPLE/RLE, QUICK, MEDIUM, DEEP, HEAVY1, HEAVY2, solid tracks, DD/HD images, partial tracks, attached banner and FILE_ID.DIZ; encrypted archives require a password. FMS file archives are not disk images. See [Amiga DMS](formats/AMIGA_DMS.md). | Yes | No |
 | `.img`, `.ima`, `.vfd` | Raw floppy image | Standard raw floppy images | Yes | Yes |
 | `.imz` | WinImage floppy image | Unencrypted ZIP-compatible image with one standard-capacity `.ima` or `.img` member | Yes | No |
 | `.image`, `.dc42` | Apple Disk Copy 4.2 | GCR and MFM disk data, optional sector tags and checksums; see [DC42](formats/DC42.md). | Yes | No |

@@ -144,6 +144,7 @@
 #include "CsoModule.h"
 #include "DaxModule.h"
 #include "NrgModule.h"
+#include "DmsModule.h"
 #include "BochsModule.h"
 #include "CloopModule.h"
 #include "SparseBundleModule.h"
@@ -564,6 +565,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
         return DaxModule::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
     if (info.format == ModuleFormat::NRG)
         return NrgModule::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
+    if (info.format == ModuleFormat::AMIGA_DMS) return DmsModule::open(filePath, password);
     if (info.format == ModuleFormat::DAA) return DaaModule::open(filePath, password);
     if (info.format == ModuleFormat::WIM) return WimModule::open(filePath);
     if (info.format == ModuleFormat::TIBX) return TibxModule::open(filePath, password, tibxPrivateKey, tibxKeyPassphrase);
@@ -1379,6 +1381,18 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return DaxModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::NRG)
         return NrgModule::open(disc, sourceName);
+    if (detected.format == ModuleFormat::AMIGA_DMS) {
+        if (disc->capacity() > std::numeric_limits<int>::max()) {
+            ModuleInfo info;
+            info.filePath = sourceName;
+            info.format = ModuleFormat::AMIGA_DMS;
+            info.error = QStringLiteral("DMS archive is too large to materialise");
+            return peare::makeUnique<DetectedModule>(std::move(info));
+        }
+        const std::vector<std::uint8_t> bytes = disc->readAll();
+        return DmsModule::open(QByteArray(reinterpret_cast<const char*>(bytes.data()),
+                                            int(bytes.size())), sourceName, password);
+    }
     if (detected.format == ModuleFormat::DAA)
         return DaaModule::open(disc, sourceName, password, subPath);
     if (detected.format == ModuleFormat::RAR4)
@@ -1920,6 +1934,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return AlzModule::open(data, logicalName, password);
     if (direct.format == ModuleFormat::EGG)
         return EggModule::open(data, logicalName, password);
+    if (direct.format == ModuleFormat::AMIGA_DMS)
+        return DmsModule::open(data, logicalName, password);
 
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(data);
     if (detected.format == ModuleFormat::Unknown && CpmModule::hasImage(data))

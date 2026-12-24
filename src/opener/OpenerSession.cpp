@@ -166,6 +166,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::ZSO:
     case ModuleFormat::DAX:
     case ModuleFormat::NRG:
+    case ModuleFormat::AMIGA_DMS:
     case ModuleFormat::BOCHS:
     case ModuleFormat::CLOOP:
     case ModuleFormat::HDX:

@@ -1,0 +1,61 @@
+{
+  "container_format": "AMIGA_DMS",
+  "tree": [
+    {
+      "path": "Banner 1.txt",
+      "size": 33,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "50213da304b455e268d280399c05e2f52cf01fb3aa9ab2f5cbecd67d9fa2eff1"
+    },
+    {
+      "path": "Banner 3.txt",
+      "size": 42,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "37674b9f858d8a9eeeacbc44d9ab1b34ac44731395aa254be4d02acf1ac23217"
+    },
+    {
+      "path": "FILE_ID.DIZ",
+      "size": 54,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "d6e705128f22687f3067a69c8f40421d46e3b4ef5f806b9f1a09ab2fc1466037"
+    },
+    {
+      "path": "modes.adf",
+      "size": 901120,
+      "is_container": true,
+      "format": "FLOPPY_IMAGE",
+      "sha256": ""
+    },
+    {
+      "path": "modes.adf/FILE_ID.DIZ",
+      "size": 88,
+      "is_container": false,
+      "format": "FLOPPY_IMAGE",
+      "sha256": "af0d18a85edb9d1dcb0038209698e210e6e67d79a65a62b36091d5556d228b0a"
+    },
+    {
+      "path": "modes.adf/LICENSE",
+      "size": 11357,
+      "is_container": false,
+      "format": "FLOPPY_IMAGE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "modes.adf/docs",
+      "size": 0,
+      "is_container": true,
+      "format": "FLOPPY_IMAGE",
+      "sha256": ""
+    },
+    {
+      "path": "modes.adf/docs/lines.txt",
+      "size": 118893,
+      "is_container": false,
+      "format": "FLOPPY_IMAGE",
+      "sha256": "f6bcbf0dc555467e7b29b564c6359db6f34dd3e2471b0f472ea0b45a554ceb0d"
+    }
+  ]
+}

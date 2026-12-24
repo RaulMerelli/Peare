@@ -1,0 +1,19 @@
+{
+  "container_format": "AMIGA_DMS",
+  "tree": [
+    {
+      "path": "FILE_ID.DIZ",
+      "size": 54,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "d6e705128f22687f3067a69c8f40421d46e3b4ef5f806b9f1a09ab2fc1466037"
+    },
+    {
+      "path": "ndos.adf",
+      "size": 901120,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "3e058128dbe1c259a25c2f0612b6009bf3f0f355d51038fa28f74b42b9f108dd"
+    }
+  ]
+}
