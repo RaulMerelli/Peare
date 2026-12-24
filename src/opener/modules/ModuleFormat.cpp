@@ -13,6 +13,7 @@
 #include "../fs/NhdDisk.h"
 #include "../fs/QFileByteStore.h"
 #include "../fs/AmigaFsReader.h"
+#include "../fs/Pfs3Reader.h"
 #include "../fs/AmigaRdb.h"
 #include "Ps2RomdirParser.h"
 #include "DmsModule.h"
@@ -1083,6 +1084,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::TIBX, 0, QStringLiteral("Acronis TIBX backup"), {}};
     if (hasTibLegacyHeader(file.peek(12)))
         return {ModuleFormat::TIB, 0, QStringLiteral("Acronis TIB backup"), {}};
+    if (fs::Pfs3Reader::detectSectorSize(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::AMIGA_VOLUME, 0, QStringLiteral("Amiga PFS3 volume"), {}};
     const QByteArray vmdkPrefix = file.peek(64);
     if (vmdkPrefix.startsWith("KDMV") || vmdkPrefix.startsWith("# Disk DescriptorFile"))
         return {ModuleFormat::VMDK, 0, QStringLiteral("VMware Virtual Disk (VMDK)"), {}};
@@ -2106,6 +2109,9 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (data.size() >= 4 && data.startsWith("PFS") &&
+        (static_cast<unsigned char>(data[3]) == 1 || static_cast<unsigned char>(data[3]) == 2))
+        return {ModuleFormat::AMIGA_VOLUME, 0, QStringLiteral("Amiga PFS3 volume"), {}};
     if (DmsModule::hasPrefix(data))
         return {ModuleFormat::AMIGA_DMS, 0, QStringLiteral("Amiga DiskMasher archive"), {}};
     if (data.size() >= 12) {

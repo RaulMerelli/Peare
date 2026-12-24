@@ -32,7 +32,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - ProDOS and standalone Apple Pascal volumes are supported in block and DOS sector order. ProDOS Pascal areas and broader disk wrappers remain separate targets. See [ProDOS](formats/PRODOS.md) and [Apple Pascal](formats/APPLE_PASCAL.md).
 - Classic Macintosh HFS volumes are supported separately from HFS+/HFSX; HFS wrappers with embedded HFS+ remain a separate target. See [HFS](formats/HFS.md).
 - Macintosh MFS flat volumes are supported. See [MFS](formats/MFS.md).
-  - Amiga RDB and OFS/FFS volumes are supported. PFS and SFS remain separate targets. See [Amiga RDB](formats/AMIGA_RDB.md).
+  - Amiga RDB, OFS/FFS, and standard-layout PFS3 volumes with `PFS\1`/`PFS\2` signatures are supported. SFS remains a separate target. See [Amiga RDB](formats/AMIGA_RDB.md).
 - Standard Acorn DFS, Watford DFS SSD/DSD, and Acorn ADFS S/M/L/D/E/F/G and plus variants are supported. Apple II CP/M 140/800 KiB layouts are supported; other CP/M geometries and HDFS remain separate targets. See [Apple II CP/M](formats/APPLE_CPM.md), [Acorn DFS](formats/ACORN_DFS.md), [Watford DFS](formats/WATFORD_DFS.md), and [Acorn ADFS](formats/ADFS.md).
 - ROMFS is supported; see [ROMFS](formats/ROMFS.md). Continue with distinct unsupported entries in this inventory, not duplicate format targets.
 - Existing readers also need broader variant review where applicable: FAT/FATX/VFAT and embedded variants; Ext feature combinations; XFS; SquashFS compression variants; UDF metadata, sparable, and virtual partition maps; HFS+/HFSX; UFS1/UFS2; and Android/Cisco `.img` layouts.

@@ -112,6 +112,16 @@ ADZ support is limited to one GZIP member that contains a standard 880 KiB ADF
 with a valid Amiga DOS file system. Extended ADF images and multi-member ADZ
 streams are not supported.
 
+## Amiga PFS3
+
+Peare reads standalone PFS3 volumes using the standard reserved-block layout
+and `PFS\1` or `PFS\2` on-disk signatures. It lists directory chains and reads
+regular file extents, including nested directories. PFS long-filename extension
+records, extended file-size fields, deleted-directory browsing, link entries,
+and non-ASCII case folding are not supported. The committed ABI fixture covers
+one small PFS3 volume formatted by an independent implementation; it does not
+establish coverage of every PFS3 version or option.
+
 ## Android APK signing metadata
 
 Peare reports APK Signature Scheme v2, v3, and v3.1 signer counts,

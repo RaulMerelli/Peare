@@ -2,6 +2,7 @@
 #include "Compat.h"
 #include "FsLevel.h"
 #include "../fs/AmigaFsReader.h"
+#include "../fs/Pfs3Reader.h"
 
 namespace peare {
 
@@ -9,7 +10,12 @@ ModulePtr AmigaVolumeModule::open(const fs::ByteStorePtr& image, const QString& 
     auto module = peare::makeUnique<AmigaVolumeModule>();
     module->info_.filePath = name;
     module->info_.format = ModuleFormat::AMIGA_VOLUME;
-    auto reader = std::make_shared<fs::AmigaFsReader>(image, fs::AmigaFsReader::detectBlockSize(image));
+    fs::DiscFileSystemPtr reader;
+    const std::uint32_t pfsSectorSize = fs::Pfs3Reader::detectSectorSize(image);
+    if (pfsSectorSize)
+        reader = std::make_shared<fs::Pfs3Reader>(image, pfsSectorSize);
+    else
+        reader = std::make_shared<fs::AmigaFsReader>(image, fs::AmigaFsReader::detectBlockSize(image));
     if (!reader->valid()) {
         module->info_.error = QString::fromStdString(reader->error());
         return ModulePtr(std::move(module));
