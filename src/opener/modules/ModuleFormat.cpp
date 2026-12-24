@@ -1,4 +1,5 @@
 #include "ModuleFormat.h"
+#include "../fs/NrgReader.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -962,6 +963,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    if (fs::hasNrgFooter(*std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::NRG, 0, QStringLiteral("Nero optical disc image"), {}};
     if (fs::isCloopDisk(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::CLOOP, 0, QStringLiteral("Compressed loop disk image"), {}};
     const QByteArray flashPrefix = file.peek(16);
@@ -2100,6 +2103,12 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (data.size() >= 12) {
+        fs::MemoryStore store(reinterpret_cast<const std::uint8_t*>(data.constData()),
+                              static_cast<std::size_t>(data.size()));
+        if (fs::hasNrgFooter(store))
+            return {ModuleFormat::NRG, 0, QStringLiteral("Nero optical disc image"), {}};
+    }
     if (fs::hasNhdPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
         return {ModuleFormat::NHD, 0, QStringLiteral("T98-Next NHD disk image"), {}};
     if (fs::hasHdxPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
@@ -3092,6 +3101,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::CSO: return QStringLiteral("CSO");
     case ModuleFormat::ZSO: return QStringLiteral("ZSO");
     case ModuleFormat::DAX: return QStringLiteral("DAX");
+    case ModuleFormat::NRG: return QStringLiteral("NRG");
     case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
     case ModuleFormat::CLOOP: return QStringLiteral("CLOOP");
     case ModuleFormat::SPARSEBUNDLE: return QStringLiteral("Sparsebundle");

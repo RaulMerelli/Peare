@@ -185,7 +185,8 @@ enum class ModuleFormat {
     COW,
     CSO,
     ZSO,
-    DAX
+    DAX,
+    NRG
 };
 
 struct ModuleFormatInfo {

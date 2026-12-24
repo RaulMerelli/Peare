@@ -593,6 +593,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/CsoReader.cpp
     src/opener/fs/DaxReader.h
     src/opener/fs/DaxReader.cpp
+    src/opener/fs/NrgReader.h
+    src/opener/fs/NrgReader.cpp
     src/opener/fs/BochsDisk.h
     src/opener/fs/BochsDisk.cpp
     src/opener/fs/CloopDisk.h
@@ -746,6 +748,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/CsoModule.cpp
     src/opener/modules/DaxModule.h
     src/opener/modules/DaxModule.cpp
+    src/opener/modules/NrgModule.h
+    src/opener/modules/NrgModule.cpp
     src/opener/modules/BochsModule.h
     src/opener/modules/BochsModule.cpp
     src/opener/modules/CloopModule.h

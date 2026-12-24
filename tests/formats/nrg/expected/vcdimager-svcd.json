@@ -1,0 +1,208 @@
+{
+  "container_format": "NRG",
+  "tree": [
+    {
+      "path": "Disc information/disc-info.txt",
+      "size": 96,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "fa56f7b9d17bf27e7d738c57ce63128af45d83dfa39ff538cfdc073a16e8429a"
+    },
+    {
+      "path": "Track information/Track 01.txt",
+      "size": 106,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "61ed50e1acb8af867fb24de277cea3f6e6c7bc74803396b865d59647c31a8971"
+    },
+    {
+      "path": "Track information/Track 02.txt",
+      "size": 113,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "698b23d455d73dd751454497660f1f0b8cf3af2a4acae76cff41c6963171f136"
+    },
+    {
+      "path": "Track information/Track 03.txt",
+      "size": 113,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "bcb722571ca2868e01e71f08e104d5c446944f497b7e00f821c77d0738f1d3aa"
+    },
+    {
+      "path": "Track information/Track 04.txt",
+      "size": 113,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "3dd984f4924aaae2de862667ca577a1f9c79979baf06ecf50db526aee2cbc9ba"
+    },
+    {
+      "path": "Track information/Track 05.txt",
+      "size": 113,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "6daab04d3bc2ff15f9cb0ea7f376c0676f825336799b685687846b59c1ce5ae2"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336",
+      "size": 1384448,
+      "is_container": true,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/EXT",
+      "size": 0,
+      "is_container": true,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/EXT/SCANDATA.DAT",
+      "size": 78,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "6cc9d89c81ca92e2ab4a721f36ac014a5749bfce440276438e549bc93af901bd"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/MPEG2",
+      "size": 0,
+      "is_container": true,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/MPEG2/AVSEQ01.MPG",
+      "size": 153600,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/MPEG2/AVSEQ02.MPG",
+      "size": 153600,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/MPEG2/AVSEQ03.MPG",
+      "size": 153600,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/MPEG2/AVSEQ04.MPG",
+      "size": 153600,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SEGMENT",
+      "size": 0,
+      "is_container": true,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SEGMENT/ITEM0001.MPG",
+      "size": 57344,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "a0adb16c72fc59e4a50a2c949a6d7ceef970aa290d5c446546555a1e11cc6bae"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SEGMENT/ITEM0002.MPG",
+      "size": 57344,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "a0adb16c72fc59e4a50a2c949a6d7ceef970aa290d5c446546555a1e11cc6bae"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SEGMENT/ITEM0003.MPG",
+      "size": 57344,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "a0adb16c72fc59e4a50a2c949a6d7ceef970aa290d5c446546555a1e11cc6bae"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SVCD",
+      "size": 0,
+      "is_container": true,
+      "format": "ISO9660",
+      "sha256": ""
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SVCD/ENTRIES.SVD",
+      "size": 2048,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "ee464a10acc6332b44affb2992ec269ae7830316ededb5ea18bd697adeb71e76"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SVCD/INFO.SVD",
+      "size": 2048,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "ce1a667c03209f58ff54ed849e88379bf3114de76259661190580a91af881e34"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SVCD/LOT.SVD",
+      "size": 65536,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "d115fc19c104069138281b71ff3d7c98f96591bc37e600db58c93c97d7ba49fb"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SVCD/PSD.SVD",
+      "size": 112,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "f23821f362082310600e63376b7d52d1911b229d5711d7fb53b4ffcda300e848"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SVCD/SEARCH.DAT",
+      "size": 40,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "0dcdb55f73461548b8d2b032aacd4a10a43fc10d78a1e31a2d180b75d69572e9"
+    },
+    {
+      "path": "Tracks/Track 01 - Mode 2 / 2336/SVCD/TRACKS.SVD",
+      "size": 2048,
+      "is_container": false,
+      "format": "ISO9660",
+      "sha256": "e5d7e292641eb75befb5b661263e72e393f38bc8979a797960478f59b07d56c1"
+    },
+    {
+      "path": "Tracks/Track 02 - Mode 2 / 2336",
+      "size": 175200,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "83627ab134287b0f289a9448d92ecc13f1949e3471ba2690e711858dd27998ee"
+    },
+    {
+      "path": "Tracks/Track 03 - Mode 2 / 2336",
+      "size": 175200,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "83627ab134287b0f289a9448d92ecc13f1949e3471ba2690e711858dd27998ee"
+    },
+    {
+      "path": "Tracks/Track 04 - Mode 2 / 2336",
+      "size": 175200,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "83627ab134287b0f289a9448d92ecc13f1949e3471ba2690e711858dd27998ee"
+    },
+    {
+      "path": "Tracks/Track 05 - Mode 2 / 2336",
+      "size": 525600,
+      "is_container": false,
+      "format": "NRG",
+      "sha256": "98c094a6d14647956f54d39b35972254cc671f1d7664af8cb9a28009c982feb9"
+    }
+  ]
+}

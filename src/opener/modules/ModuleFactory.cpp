@@ -143,6 +143,7 @@
 #include "CowModule.h"
 #include "CsoModule.h"
 #include "DaxModule.h"
+#include "NrgModule.h"
 #include "BochsModule.h"
 #include "CloopModule.h"
 #include "SparseBundleModule.h"
@@ -561,6 +562,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
         return CsoModule::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
     if (info.format == ModuleFormat::DAX)
         return DaxModule::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
+    if (info.format == ModuleFormat::NRG)
+        return NrgModule::open(std::make_shared<fs::QFileByteStore>(filePath), filePath);
     if (info.format == ModuleFormat::DAA) return DaaModule::open(filePath, password);
     if (info.format == ModuleFormat::WIM) return WimModule::open(filePath);
     if (info.format == ModuleFormat::TIBX) return TibxModule::open(filePath, password, tibxPrivateKey, tibxKeyPassphrase);
@@ -1374,6 +1377,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         return CsoModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::DAX)
         return DaxModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::NRG)
+        return NrgModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::DAA)
         return DaaModule::open(disc, sourceName, password, subPath);
     if (detected.format == ModuleFormat::RAR4)

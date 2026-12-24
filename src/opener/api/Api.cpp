@@ -253,6 +253,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::CSO: return PEARE_CONTAINER_CSO;
     case peare::ModuleFormat::ZSO: return PEARE_CONTAINER_ZSO;
     case peare::ModuleFormat::DAX: return PEARE_CONTAINER_DAX;
+    case peare::ModuleFormat::NRG: return PEARE_CONTAINER_NRG;
     case peare::ModuleFormat::BOCHS: return PEARE_CONTAINER_BOCHS;
     case peare::ModuleFormat::CLOOP: return PEARE_CONTAINER_CLOOP;
     case peare::ModuleFormat::SPARSEBUNDLE: return PEARE_CONTAINER_SPARSEBUNDLE;

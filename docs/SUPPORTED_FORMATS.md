@@ -135,6 +135,7 @@ package-specific limits on ZIP-based files.
 | `.isz` | UltraISO compressed ISO image | ISZ version 1; stored, zlib, BZip2, zero chunks, AES-128/192/256, and split sets. Reserved legacy password mode ID 1 is rejected. See [ISZ Reader](formats/ISZ_READER.md). | Yes | No |
 | `.daa` | PowerISO Direct Access Archive | DAA 1.0; raw Deflate chunks, password-protected images, and numbered split volumes. Payload must contain ISO 9660 or UDF. | Yes | No |
 | `.bin`, `.cue` | CDRWIN multi-track image | Multi-track optical-disc images | Yes | No |
+| `.nrg` | Nero optical-disc image | NERO and NER5 trailers; ETNF/ETN2 and DAOI/DAOX track tables; CUEX/CUES points; Mode 1/Mode 2 data and audio extents. See [NRG](formats/NRG.md) for parsing and validation limits. | Yes | No |
 | `.mdf`, `.mds` | Alcohol disc image | MDF images with MDS descriptors | Yes | No |
 | `.dmg` | Apple disk image | UDIF disk images | Yes | No |
 | `.sparsebundle` | Apple sparsebundle | Directory-backed, unencrypted backing-store version 1; see [Sparsebundle](formats/SPARSEBUNDLE.md) | Yes | No |
