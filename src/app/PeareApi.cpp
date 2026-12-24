@@ -112,6 +112,7 @@ QString containerName(peare_container_format format)
     case PEARE_CONTAINER_COW: return QStringLiteral("COW");
     case PEARE_CONTAINER_CSO: return QStringLiteral("CSO");
     case PEARE_CONTAINER_ZSO: return QStringLiteral("ZSO");
+    case PEARE_CONTAINER_DAX: return QStringLiteral("DAX");
     case PEARE_CONTAINER_BOCHS: return QStringLiteral("BOCHS");
     case PEARE_CONTAINER_CLOOP: return QStringLiteral("CLOOP");
     case PEARE_CONTAINER_SPARSEBUNDLE: return QStringLiteral("Sparsebundle");

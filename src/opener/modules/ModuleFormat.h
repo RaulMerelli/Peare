@@ -184,7 +184,8 @@ enum class ModuleFormat {
     NHD,
     COW,
     CSO,
-    ZSO
+    ZSO,
+    DAX
 };
 
 struct ModuleFormatInfo {

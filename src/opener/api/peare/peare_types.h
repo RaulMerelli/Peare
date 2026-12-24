@@ -258,7 +258,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_NHD,
     PEARE_CONTAINER_COW,
     PEARE_CONTAINER_CSO,
-    PEARE_CONTAINER_ZSO
+    PEARE_CONTAINER_ZSO,
+    PEARE_CONTAINER_DAX
 } peare_container_format;
 
 typedef enum peare_platform {

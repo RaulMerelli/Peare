@@ -164,6 +164,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::COW:
     case ModuleFormat::CSO:
     case ModuleFormat::ZSO:
+    case ModuleFormat::DAX:
     case ModuleFormat::BOCHS:
     case ModuleFormat::CLOOP:
     case ModuleFormat::HDX:
@@ -859,6 +860,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("ISO_FILE") ||
             entry.type == QStringLiteral("ISZ_FILE") ||
             entry.type == QStringLiteral("CSO_FILE") ||
+            entry.type == QStringLiteral("DAX_FILE") ||
             entry.type == QStringLiteral("WIM_FILE") ||
             entry.type == QStringLiteral("TIBX_VOLUME") ||
             entry.type == QStringLiteral("TIBX_FILE") ||

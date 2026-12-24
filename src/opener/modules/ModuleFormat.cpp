@@ -1051,6 +1051,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (csoMagic == QByteArrayLiteral("CISO") || csoMagic == QByteArrayLiteral("ZISO"))
         return {csoMagic == QByteArrayLiteral("ZISO") ? ModuleFormat::ZSO : ModuleFormat::CSO,
                 0, QStringLiteral("Compressed ISO image"), {}};
+    if (csoMagic == QByteArray("DAX\0", 4))
+        return {ModuleFormat::DAX, 0, QStringLiteral("DAX compressed ISO image"), {}};
     if (file.peek(3) == QByteArrayLiteral("DAA"))
         return {ModuleFormat::DAA, 0, QStringLiteral("PowerISO Direct Access Archive"), {}};
     if (ZpaqModule::hasHeader(file.peek(20), file.size()))
@@ -2167,6 +2169,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
     if (data.startsWith(QByteArrayLiteral("CISO")) || data.startsWith(QByteArrayLiteral("ZISO")))
         return {data.startsWith(QByteArrayLiteral("ZISO")) ? ModuleFormat::ZSO : ModuleFormat::CSO,
                 0, QStringLiteral("Compressed ISO image"), {}};
+    if (data.startsWith(QByteArray("DAX\0", 4)))
+        return {ModuleFormat::DAX, 0, QStringLiteral("DAX compressed ISO image"), {}};
     if (data.startsWith(QByteArrayLiteral("DAA")))
         return {ModuleFormat::DAA, 0, QStringLiteral("PowerISO Direct Access Archive"), {}};
     if (data.startsWith(QByteArrayLiteral("EGGA")))
@@ -2626,6 +2630,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
 ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data)
 {
+    if (data.startsWith(QByteArray("DAX\0", 4)))
+        return {ModuleFormat::DAX, 0, QStringLiteral("DAX compressed ISO image"), {}};
     if (data.startsWith(QByteArrayLiteral("CISO")) || data.startsWith(QByteArrayLiteral("ZISO")))
         return {data.startsWith(QByteArrayLiteral("ZISO")) ? ModuleFormat::ZSO : ModuleFormat::CSO,
                 0, QStringLiteral("Compressed ISO image"), {}};
@@ -3085,6 +3091,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::COW: return QStringLiteral("COW");
     case ModuleFormat::CSO: return QStringLiteral("CSO");
     case ModuleFormat::ZSO: return QStringLiteral("ZSO");
+    case ModuleFormat::DAX: return QStringLiteral("DAX");
     case ModuleFormat::BOCHS: return QStringLiteral("BOCHS");
     case ModuleFormat::CLOOP: return QStringLiteral("CLOOP");
     case ModuleFormat::SPARSEBUNDLE: return QStringLiteral("Sparsebundle");
