@@ -1,4 +1,5 @@
 #include "ZipModule.h"
+#include "ApkSignatureCrypto.h"
 #include "Compat.h"
 #include "DeflateDecoder.h"
 #include "WavPackDecoder.h"
@@ -281,6 +282,58 @@ bool appendApkRotationLineage(const QByteArray& data, QStringList* lineage) {
     return !lineage->isEmpty();
 }
 
+bool verifyApkRotationLineage(const QByteArray& data, const QByteArray& expectedLeaf) {
+    if (data.size() < 4 || le32(reinterpret_cast<const std::uint8_t*>(data.constData())) != 1)
+        return false;
+    int offset = 4;
+    QByteArray previousCertificate;
+    quint32 previousSignatureAlgorithm = 0;
+    while (offset < data.size()) {
+        int nodeOffset = 0;
+        int nodeSize = 0;
+        if (!takeLengthPrefixed(data, &offset, data.size(), &nodeOffset, &nodeSize))
+            return false;
+        const int nodeEnd = nodeOffset + nodeSize;
+        int cursor = nodeOffset;
+        int signedDataOffset = 0;
+        int signedDataSize = 0;
+        if (!takeLengthPrefixed(data, &cursor, nodeEnd,
+                                &signedDataOffset, &signedDataSize) || nodeEnd - cursor < 8)
+            return false;
+        const QByteArray signedData = data.mid(signedDataOffset, signedDataSize);
+        const quint32 currentSignatureAlgorithm = le32(
+            reinterpret_cast<const std::uint8_t*>(data.constData() + cursor + 4));
+        cursor += 8;
+        int signatureOffset = 0;
+        int signatureSize = 0;
+        if (!takeLengthPrefixed(data, &cursor, nodeEnd,
+                                &signatureOffset, &signatureSize) || cursor != nodeEnd)
+            return false;
+
+        int signedCursor = 0;
+        int certificateOffset = 0;
+        int certificateSize = 0;
+        if (!takeLengthPrefixed(signedData, &signedCursor, signedData.size(),
+                                &certificateOffset, &certificateSize) ||
+            signedData.size() - signedCursor != 4 || certificateSize <= 0)
+            return false;
+        const quint32 signedSignatureAlgorithm = le32(
+            reinterpret_cast<const std::uint8_t*>(signedData.constData() + signedCursor));
+        const QByteArray certificate = signedData.mid(certificateOffset, certificateSize);
+        if (!previousCertificate.isEmpty()) {
+            if (signedSignatureAlgorithm != previousSignatureAlgorithm) return false;
+            bool supported = false;
+            if (!verifyApkSignature(int(previousSignatureAlgorithm), previousCertificate,
+                                    signedData,
+                                    data.mid(signatureOffset, signatureSize), &supported) ||
+                !supported) return false;
+        }
+        previousCertificate = certificate;
+        previousSignatureAlgorithm = currentSignatureAlgorithm;
+    }
+    return !previousCertificate.isEmpty() && previousCertificate == expectedLeaf;
+}
+
 bool appendApkSignerFingerprints(const QByteArray& scheme, int schemeVersion,
                                 QStringList* fingerprints, QStringList* lineage) {
     int offset = 0;
@@ -386,7 +439,263 @@ bool appendApkSignerFingerprints(const QByteArray& scheme, int schemeVersion,
     return offset == signersEnd && !fingerprints->isEmpty();
 }
 
-QString apkSigningDescription(const fs::IByteStore& file, quint64 centralDirectoryOffset) {
+struct ApkAlgorithmRecord {
+    quint32 id;
+    QByteArray value;
+};
+
+bool apkAlgorithmRecords(const QByteArray& data, QVector<ApkAlgorithmRecord>* records) {
+    if (!records) return false;
+    int offset = 0;
+    while (offset < data.size()) {
+        int recordOffset = 0;
+        int recordSize = 0;
+        if (!takeLengthPrefixed(data, &offset, data.size(), &recordOffset, &recordSize) ||
+            recordSize < 8) return false;
+        const quint32 id = le32(reinterpret_cast<const std::uint8_t*>(
+            data.constData() + recordOffset));
+        int valueOffset = recordOffset + 4;
+        int valueStart = 0;
+        int valueSize = 0;
+        if (!takeLengthPrefixed(data, &valueOffset, recordOffset + recordSize,
+                                &valueStart, &valueSize) ||
+            valueOffset != recordOffset + recordSize) return false;
+        records->push_back({id, data.mid(valueStart, valueSize)});
+    }
+    return !records->isEmpty();
+}
+
+bool certificateSpki(const QByteArray& certificate, QByteArray* spki) {
+    if (!spki) return false;
+    int offset = 0;
+    int certificateOffset = 0;
+    int certificateSize = 0;
+    if (!takeDerField(certificate, &offset, certificate.size(), 0x30,
+                      &certificateOffset, &certificateSize) ||
+        offset != certificate.size())
+        return false;
+    const int certificateEnd = certificateOffset + certificateSize;
+    offset = certificateOffset;
+    int tbsOffset = 0;
+    int tbsSize = 0;
+    if (!takeDerField(certificate, &offset, certificateEnd, 0x30, &tbsOffset, &tbsSize))
+        return false;
+    const int tbsEnd = tbsOffset + tbsSize;
+    offset = tbsOffset;
+    if (offset < tbsEnd && quint8(certificate.at(offset)) == 0xa0) {
+        int ignoredOffset = 0;
+        int ignoredSize = 0;
+        if (!takeDerField(certificate, &offset, tbsEnd, 0xa0,
+                          &ignoredOffset, &ignoredSize)) return false;
+    }
+    for (int field = 0; field < 6; ++field) {
+        int start = offset;
+        int valueOffset = 0;
+        int valueSize = 0;
+        const quint8 tag = field == 0 ? 0x02 : 0x30;
+        if (!takeDerField(certificate, &offset, tbsEnd, tag, &valueOffset, &valueSize))
+            return false;
+        if (field == 5) {
+            *spki = certificate.mid(start, offset - start);
+            return true;
+        }
+    }
+    return false;
+}
+
+QByteArray apkContentDigest(const fs::IByteStore& file, QCryptographicHash::Algorithm algorithm,
+                            quint64 blockOffset, quint64 centralDirectoryOffset,
+                            quint64 eocdOffset, bool* ok) {
+    if (ok) *ok = false;
+    const quint64 fileSize = quint64(file.capacity());
+    if (blockOffset > centralDirectoryOffset || centralDirectoryOffset > eocdOffset ||
+        eocdOffset > fileSize || fileSize - eocdOffset < 22 ||
+        fileSize - eocdOffset > quint64(std::numeric_limits<int>::max())) return {};
+    QByteArray chunkDigests;
+    quint32 chunkCount = 0;
+    const quint64 starts[] = {0, centralDirectoryOffset, eocdOffset};
+    const quint64 ends[] = {blockOffset, eocdOffset, fileSize};
+    for (int section = 0; section < 3; ++section) {
+        quint64 position = starts[section];
+        while (position < ends[section]) {
+            const quint64 count = std::min<quint64>(1024 * 1024, ends[section] - position);
+            if (count > quint64(std::numeric_limits<int>::max())) return {};
+            QByteArray bytes(int(count), '\0');
+            if (!readExact(file, std::int64_t(position),
+                           reinterpret_cast<std::uint8_t*>(bytes.data()), bytes.size())) return {};
+            if (section == 2 && position == eocdOffset) {
+                if (bytes.size() < 20 || blockOffset > 0xffffffffu) return {};
+                const quint32 replacement = quint32(blockOffset);
+                for (int i = 0; i < 4; ++i)
+                    bytes[16 + i] = char((replacement >> (i * 8)) & 0xff);
+            }
+            QByteArray input(5, '\0');
+            input[0] = char(0xa5);
+            const quint32 length = quint32(count);
+            for (int i = 0; i < 4; ++i) input[1 + i] = char((length >> (i * 8)) & 0xff);
+            input += bytes;
+            chunkDigests += QCryptographicHash::hash(input, algorithm);
+            ++chunkCount;
+            position += count;
+        }
+    }
+    if (!chunkCount) return {};
+    QByteArray top(5, '\0');
+    top[0] = char(0x5a);
+    for (int i = 0; i < 4; ++i) top[1 + i] = char((chunkCount >> (i * 8)) & 0xff);
+    top += chunkDigests;
+    if (ok) *ok = true;
+    return QCryptographicHash::hash(top, algorithm);
+}
+
+QString verifyApkScheme(const QByteArray& scheme, int schemeVersion,
+                        const fs::IByteStore& file, quint64 blockOffset,
+                        quint64 centralDirectoryOffset, quint64 eocdOffset) {
+    int offset = 0;
+    int signersOffset = 0;
+    int signersSize = 0;
+    if (!takeLengthPrefixed(scheme, &offset, scheme.size(), &signersOffset, &signersSize) ||
+        offset != scheme.size()) return QStringLiteral("malformed");
+    const int signersEnd = signersOffset + signersSize;
+    offset = signersOffset;
+    bool unsupported = false;
+    int signerCount = 0;
+    while (offset < signersEnd) {
+        int signerOffset = 0;
+        int signerSize = 0;
+        if (!takeLengthPrefixed(scheme, &offset, signersEnd, &signerOffset, &signerSize))
+            return QStringLiteral("malformed");
+        const int signerEnd = signerOffset + signerSize;
+        int cursor = signerOffset;
+        int signedDataOffset = 0;
+        int signedDataSize = 0;
+        if (!takeLengthPrefixed(scheme, &cursor, signerEnd,
+                                &signedDataOffset, &signedDataSize))
+            return QStringLiteral("malformed");
+        if (schemeVersion >= 3) {
+            if (signerEnd - cursor < 8) return QStringLiteral("malformed");
+            cursor += 8;
+        }
+        int signaturesOffset = 0;
+        int signaturesSize = 0;
+        int publicKeyOffset = 0;
+        int publicKeySize = 0;
+        if (!takeLengthPrefixed(scheme, &cursor, signerEnd,
+                                &signaturesOffset, &signaturesSize) ||
+            !takeLengthPrefixed(scheme, &cursor, signerEnd,
+                                &publicKeyOffset, &publicKeySize) || cursor != signerEnd)
+            return QStringLiteral("malformed");
+
+        const QByteArray signedData = scheme.mid(signedDataOffset, signedDataSize);
+        int signedCursor = 0;
+        int digestsOffset = 0;
+        int digestsSize = 0;
+        int certificatesOffset = 0;
+        int certificatesSize = 0;
+        if (!takeLengthPrefixed(signedData, &signedCursor, signedData.size(),
+                                &digestsOffset, &digestsSize) ||
+            !takeLengthPrefixed(signedData, &signedCursor, signedData.size(),
+                                &certificatesOffset, &certificatesSize))
+            return QStringLiteral("malformed");
+        if (schemeVersion >= 3) {
+            if (signedData.size() - signedCursor < 8) return QStringLiteral("malformed");
+            signedCursor += 8;
+        }
+        int attributesOffset = 0;
+        int attributesSize = 0;
+        if (!takeLengthPrefixed(signedData, &signedCursor, signedData.size(),
+                                &attributesOffset, &attributesSize) ||
+            signedData.size() - signedCursor > 4 ||
+            signedData.mid(signedCursor) != QByteArray(signedData.size() - signedCursor, '\0'))
+            return QStringLiteral("malformed");
+        QVector<ApkAlgorithmRecord> digests;
+        QVector<ApkAlgorithmRecord> signatures;
+        if (!apkAlgorithmRecords(signedData.mid(digestsOffset, digestsSize), &digests) ||
+            !apkAlgorithmRecords(scheme.mid(signaturesOffset, signaturesSize), &signatures) ||
+            digests.size() != signatures.size()) return QStringLiteral("malformed");
+        for (int i = 0; i < digests.size(); ++i) {
+            if (digests.at(i).id != signatures.at(i).id) return QStringLiteral("malformed");
+            for (int j = 0; j < i; ++j)
+                if (digests.at(j).id == digests.at(i).id)
+                    return QStringLiteral("malformed");
+        }
+
+        int certificateCursor = certificatesOffset;
+        const int certificatesEnd = certificatesOffset + certificatesSize;
+        int certificateOffset = 0;
+        int certificateSize = 0;
+        if (!takeLengthPrefixed(signedData, &certificateCursor, certificatesEnd,
+                                &certificateOffset, &certificateSize) || certificateSize <= 0)
+            return QStringLiteral("malformed");
+        const QByteArray certificate = signedData.mid(certificateOffset, certificateSize);
+        QByteArray certificateKey;
+        const QByteArray signerKey = scheme.mid(publicKeyOffset, publicKeySize);
+        if (!certificateSpki(certificate, &certificateKey) || certificateKey != signerKey)
+            return QStringLiteral("invalid");
+
+        int attributeCursor = attributesOffset;
+        const int attributesEnd = attributesOffset + attributesSize;
+        while (attributeCursor < attributesEnd) {
+            int attributeOffset = 0;
+            int attributeSize = 0;
+            if (!takeLengthPrefixed(signedData, &attributeCursor, attributesEnd,
+                                    &attributeOffset, &attributeSize) || attributeSize < 4)
+                return QStringLiteral("malformed");
+            const quint32 attributeId = le32(reinterpret_cast<const std::uint8_t*>(
+                signedData.constData() + attributeOffset));
+            if (attributeId == 0x3ba06f8cu &&
+                !verifyApkRotationLineage(
+                    signedData.mid(attributeOffset + 4, attributeSize - 4), certificate))
+                return QStringLiteral("invalid");
+        }
+
+        int selected = -1;
+        const int preference[] = {0x0102, 0x0101, 0x0104, 0x0103,
+                                  0x0202, 0x0201, 0x0301};
+        for (int wanted : preference) {
+            for (int i = 0; i < signatures.size(); ++i) {
+                if (signatures.at(i).id == quint32(wanted)) { selected = i; break; }
+            }
+            if (selected >= 0) break;
+        }
+        if (selected < 0) {
+            unsupported = true;
+            ++signerCount;
+            continue;
+        }
+        bool supported = false;
+        if (!verifyApkSignature(int(signatures.at(selected).id), certificate, signedData,
+                                signatures.at(selected).value, &supported)) {
+            if (!supported) unsupported = true;
+            else return QStringLiteral("invalid signature");
+        }
+        if (!supported) {
+            unsupported = true;
+            ++signerCount;
+            continue;
+        }
+        QCryptographicHash::Algorithm digestAlgorithm = QCryptographicHash::Sha256;
+        const quint32 id = digests.at(selected).id;
+        if (id == 0x0102 || id == 0x0104 || id == 0x0202) {
+            digestAlgorithm = QCryptographicHash::Sha512;
+        } else if (id != 0x0101 && id != 0x0103 && id != 0x0201 && id != 0x0301) {
+            unsupported = true;
+            ++signerCount;
+            continue;
+        }
+        bool digestOk = false;
+        const QByteArray actual = apkContentDigest(file, digestAlgorithm, blockOffset,
+            centralDirectoryOffset, eocdOffset, &digestOk);
+        if (!digestOk || actual != digests.at(selected).value)
+            return QStringLiteral("invalid content digest");
+        ++signerCount;
+    }
+    if (!signerCount) return QStringLiteral("malformed");
+    return unsupported ? QStringLiteral("unsupported algorithm") : QStringLiteral("verified");
+}
+
+QString apkSigningDescription(const fs::IByteStore& file, quint64 centralDirectoryOffset,
+                              quint64 eocdOffset) {
     static const char magic[] = "APK Sig Block 42";
     if (centralDirectoryOffset < 24 || centralDirectoryOffset > quint64(file.capacity()))
         return QStringLiteral("APK signing block: unavailable");
@@ -431,11 +740,16 @@ QString apkSigningDescription(const fs::IByteStore& file, quint64 centralDirecto
                 return QStringLiteral("APK signing block: malformed v%1 data")
                     .arg(id == 0x7109871au ? QStringLiteral("2")
                         : id == 0xf05368c0u ? QStringLiteral("3") : QStringLiteral("3.1"));
-            schemes.push_back(QStringLiteral("v%1 (%2 signer%3)")
-                .arg(id == 0x7109871au ? QStringLiteral("2")
-                    : id == 0xf05368c0u ? QStringLiteral("3") : QStringLiteral("3.1"))
+            const QString version = id == 0x7109871au ? QStringLiteral("2")
+                : id == 0xf05368c0u ? QStringLiteral("3") : QStringLiteral("3.1");
+            const QString verification = verifyApkScheme(
+                pairs.mid(offset + 4, valueSize), schemeVersion, file, blockOffset,
+                centralDirectoryOffset, eocdOffset);
+            schemes.push_back(QStringLiteral("v%1 (%2 signer%3, %4)")
+                .arg(version)
                 .arg(signerFingerprints.size())
-                .arg(signerFingerprints.size() == 1 ? QString() : QStringLiteral("s")));
+                .arg(signerFingerprints.size() == 1 ? QString() : QStringLiteral("s"))
+                .arg(verification));
             fingerprints.append(signerFingerprints);
         }
         offset += 4 + valueSize;
@@ -1722,7 +2036,8 @@ ModulePtr ZipModule::open(const fs::ByteStorePtr& file, const QString& sourceNam
 
     module->info_.format = actual;
     if (actual == ModuleFormat::ANDROID_APK)
-        module->info_.description = apkSigningDescription(*file, cdOffset);
+        module->info_.description = apkSigningDescription(
+            *file, cdOffset, quint64(eocd));
     if (actual == ModuleFormat::APPX || actual == ModuleFormat::MSIX)
         module->info_.description = appPackageDescription(module->resources_, actual);
     else if (actual == ModuleFormat::APPXBUNDLE)

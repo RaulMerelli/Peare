@@ -8,6 +8,7 @@ See [LICENSE](LICENSE) for its terms.
 | Dependency | Use in Peare | Notice or license |
 |---|---|---|
 | Qt | GUI toolkit and platform services | The license depends on each Qt module and build. Review the notices supplied with the Qt distribution and the [official licensing terms](https://www.qt.io/development/qt-licensing). |
+| OpenSSL libcrypto | APK signature verification on Linux | Apache-2.0; system dependency provided by the Linux build environment. |
 
 ## Original third-party code
 

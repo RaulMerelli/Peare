@@ -1,0 +1,12 @@
+{
+  "container_format": "ANDROID_APK",
+  "tree": [
+    {
+      "path": "AndroidManifest.xml",
+      "size": 1132,
+      "is_container": false,
+      "format": "ANDROID_APK",
+      "sha256": "ee3a311464eefc8aa627836b5775b3c84075bf283e2b2805ccd6e722c3f2885e"
+    }
+  ]
+}

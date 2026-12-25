@@ -17,6 +17,15 @@ incremental directory records, and compression tags other than plain and LZ4
 are not supported. VIB/VRB chain assembly and VBM metadata parsing are
 separate work.
 
+## Android APK
+
+Peare verifies APK Signature Scheme v2, v3, and v3.1 signatures and content
+digests for RSA-PSS, RSA PKCS#1, and ECDSA algorithms. DSA/SHA-256 verification
+is available through Linux OpenSSL and Android JCA; the Windows backend reports
+that algorithm as unsupported. Verification does not validate certificate
+trust, expiry, revocation, or publisher identity. Fixture and ABI evidence is
+listed in [Android APK](ANDROID_APK.md).
+
 ## Nintendo Switch NUP
 
 Peare reads unencrypted NUP version 1 package trees with raw and Zstandard file
@@ -133,11 +142,12 @@ and exhaustive large-file coverage are not established. Independent 4 MiB
 SFS0 and SFS2 formatter-created fixtures cover nested files, an empty file, and
 ordinary payload extents. See the [fixture record](../../tests/formats/amiga_sfs/fixtures/README.md).
 
-## Android APK signing metadata
+## Android APK
 
-Peare reports APK Signature Scheme v2, v3, and v3.1 signer counts,
-leaf-certificate SHA-256 fingerprints, common names, and v3 key lineage. It does
-not verify APK signatures. APKS and AAB files use generic ZIP browsing.
+APK Signature Scheme v2, v3, and v3.1 signatures and content digests are
+verified. Windows does not verify DSA/SHA-256 signatures; see
+[Android APK](ANDROID_APK.md) for algorithm and backend coverage. APKS and AAB
+files use generic ZIP browsing.
 
 ## UltraISO ISZ
 

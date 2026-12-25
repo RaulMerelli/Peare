@@ -173,7 +173,7 @@ package-specific limits on ZIP-based files.
 | `-` | AppleDouble header | Versions 1 and 2; exposes embedded metadata/resource fork entries, not the companion data fork. See [AppleDouble](formats/APPLE_DOUBLE.md). | Yes | No |
 | `.bin`, `.macbin` | MacBinary | Versions I, II, and III; exposes header, forks, optional headers/comments, and trailing data. See [MacBinary](formats/MAC_BINARY.md). | Yes | No |
 | `.hqx` | BinHex 4.0 | Decodes the text encoding and RLE; validates header and fork CRCs; exposes header, data fork, and resource fork. See [BinHex](formats/BINHEX.md). | Yes | No |
-| `.apk` | Android package | ZIP package contents and v2/v3/v3.1 signer leaf-certificate metadata | Yes | Yes |
+| `.apk` | Android package | ZIP package contents; v2/v3/v3.1 signatures, content digests, and key-rotation lineage verified. Windows reports DSA/SHA-256 as unsupported. See [Android APK](formats/ANDROID_APK.md). | Yes | Yes |
 | `.sis`, `.sisx` | Symbian installation package | EPOC Release 3-6 and Symbian OS 9.x+ package payloads; signatures are not verified. See [Symbian SIS/SISX](formats/SYMBIAN_SIS.md). | Yes | No |
 | `.tar` | Uncompressed archive | V7 and USTAR | Yes | Yes |
 | `.tar.gz`, `.tgz` | GZIP-compressed archive | USTAR archive in an RFC 1952 stream | Yes | Yes |

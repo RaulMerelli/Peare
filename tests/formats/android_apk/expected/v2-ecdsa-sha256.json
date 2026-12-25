@@ -1,0 +1,33 @@
+{
+  "container_format": "ANDROID_APK",
+  "tree": [
+    {
+      "path": "AndroidManifest.xml",
+      "size": 1132,
+      "is_container": false,
+      "format": "ANDROID_APK",
+      "sha256": "ee3a311464eefc8aa627836b5775b3c84075bf283e2b2805ccd6e722c3f2885e"
+    },
+    {
+      "path": "META-INF/APK-EC.EC",
+      "size": 653,
+      "is_container": false,
+      "format": "ANDROID_APK",
+      "sha256": "84402c0c44e8e971e4f029f3fc0f4d1d064ad706ac83edbf651b87c445de8db7"
+    },
+    {
+      "path": "META-INF/APK-EC.SF",
+      "size": 240,
+      "is_container": false,
+      "format": "ANDROID_APK",
+      "sha256": "6b91510822768f7d4bb7a1de8de938f9c5805826e95d1d46cc1f9e8ce0cf9798"
+    },
+    {
+      "path": "META-INF/MANIFEST.MF",
+      "size": 116,
+      "is_container": false,
+      "format": "ANDROID_APK",
+      "sha256": "bdb9b4ac427ff701218abc3f45c701909184742d1fec514b8ce708a1c02a0de2"
+    }
+  ]
+}

@@ -76,6 +76,10 @@ else()
     set(QT_VERSION_MAJOR 5)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+endif()
+
 if(PEARE_CXX_STANDARD STREQUAL "AUTO")
     if(PEARE_QT_MAJOR STREQUAL "6")
         set(PEARE_EFFECTIVE_CXX_STANDARD 17)
@@ -876,6 +880,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/FfuModule.cpp
     src/opener/modules/ZipModule.h
     src/opener/modules/ZipModule.cpp
+    src/opener/modules/ApkSignatureCrypto.h
+    src/opener/modules/ApkSignatureCrypto.cpp
     src/opener/modules/UnrealPakModule.h
     src/opener/modules/UnrealPakModule.cpp
     src/opener/modules/TarModule.h
@@ -944,7 +950,9 @@ target_include_directories(PeareOpener
 target_link_libraries(PeareOpener PRIVATE
     ${PEARE_QT_CORE} ${PEARE_QT_CORE5COMPAT} PeareBrotliDecoder)
 if(WIN32)
-    target_link_libraries(PeareOpener PRIVATE bcrypt)
+    target_link_libraries(PeareOpener PRIVATE bcrypt crypt32)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(PeareOpener PRIVATE OpenSSL::Crypto)
 endif()
 set_target_properties(PeareOpener PROPERTIES
     C_STANDARD 99

@@ -18,6 +18,7 @@ V31_SAMPLE = Path(os.environ.get("PEARE_ANDROID_V31_SAMPLE", ""))
 SAMPLE_SHA256 = "985f5181d48bb6bafd54083a048b391271e0ab28385881cc41294fb01a222762"
 MANIFEST_SHA256 = "57354b530875b886fa0c82d596a4ed1641c2ae09d5c8db4e4897e88c6be21acd"
 V31_SAMPLE_SHA256 = "0a170dd6ff7e069274635d1d9a857a3c9cbd3e326bf0f4034cf969680613f401"
+SIGNATURE_FIXTURES = ROOT / "tests" / "formats" / "android_apk" / "fixtures"
 
 
 class _BlobArray(C.Structure):
@@ -30,6 +31,39 @@ def _manifest(sample):
         names = apk.namelist()
         assert len(names) == len(set(names))
         return apk.read("AndroidManifest.xml"), names
+
+
+def _description(peare_lib, sample):
+    with peare_lib.open_file(str(sample)) as opener:
+        assert opener.container_format() == "ANDROID_APK"
+        description = _Blob()
+        peare_lib._lib.peare_opener_get_description.argtypes = [
+            C.c_void_p, C.POINTER(_Blob)]
+        peare_lib._lib.peare_opener_get_description.restype = C.c_int
+        peare_lib._lib.peare_blob_free.argtypes = [C.POINTER(_Blob)]
+        assert peare_lib._lib.peare_opener_get_description(
+            opener._h, C.byref(description)) == 0
+        try:
+            return description.to_bytes().decode("utf-8")
+        finally:
+            peare_lib._lib.peare_blob_free(C.byref(description))
+
+
+def test_apk_signature_verification_fixtures(peare_lib):
+    expected = {
+        "v2-rsa-sha256.apk": ["v2 (1 signer, verified)"],
+        "v3-rsa-sha256.apk": ["v2 (1 signer, verified)", "v3 (1 signer, verified)"],
+        "v31-key-rotation.apk": [
+            "v2 (1 signer, verified)", "v3 (1 signer, verified)",
+            "v3.1 (1 signer, verified)", "v3 key lineage:"],
+        "v2-ecdsa-sha256.apk": ["v2 (1 signer, verified)"],
+        "v2-v3-rsa-sha512.apk": ["v2 (1 signer, verified)", "v3 (1 signer, verified)"],
+        "v2-rsa-tampered-content.apk": ["v2 (1 signer, invalid content digest)"],
+    }
+    for filename, markers in expected.items():
+        description = _description(peare_lib, SIGNATURE_FIXTURES / filename)
+        for marker in markers:
+            assert marker in description, f"{filename}: missing {marker!r}: {description}"
 
 
 def test_fdroid_apk_reader_and_manifest_decoder(peare_lib, peare_decoder_path):
