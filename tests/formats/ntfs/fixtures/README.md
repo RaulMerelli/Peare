@@ -10,6 +10,7 @@ Download: <https://sourceforge.net/projects/dftt/files/Test%20Images/3_%20NTFS%2
 License: GNU GPL version 2; the source archive includes `COPYING-GNU.txt`.
 MD5: `389e42124eb23c5053ff6596976d6710`
 
-The image is an independent forensic test sample. It is not evidence that the
-volume was formatted as NTFS 1.0 or 1.1; the source does not identify its NTFS
-volume version.
+The image is an independent forensic test sample. Its MFT record 3 contains a
+resident `$VOLUME_INFORMATION` attribute with version bytes `3.1` (major 3,
+minor 1). The source does not identify it as an NTFS 1.0 or 1.1 volume, and it
+is not evidence for version-specific compatibility with those early revisions.
