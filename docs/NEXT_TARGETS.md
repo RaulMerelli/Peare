@@ -22,7 +22,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 #### Block and removable-media filesystems
 
-- Broader Microsoft ReFS version and feature coverage; early NTFS v1.x (Windows NT 3.1/3.5); broader NTFS compressed-data coverage including LZNT1.
+- Broader Microsoft ReFS version and feature coverage; broader NTFS compressed-data coverage including LZNT1. NTFS named `$DATA` streams are supported; version-identified NTFS 1.0/1.1 sample validation remains open.
 - Broader UFS1/FFS and UFS2/FFS2 coverage; distinguish Solaris, BSD, endian, fragment, and cylinder-group variants. Also identify IBM z/OS HFS and zFS separately from Apple HFS/HFS+.
 - ZFS pools and datasets, including feature flags, pool versions, vdev layouts, and encryption; APFS containers/volumes, snapshots, and encrypted volumes when keys are available.
 - Bcachefs, HAMMER/HAMMER2, Btrfs (including Zstandard), NILFS, XFS (including XZ/LZO where applicable), ReiserFS/Reiser4, SkyFS, Fossil, and Plan 9 filesystems.

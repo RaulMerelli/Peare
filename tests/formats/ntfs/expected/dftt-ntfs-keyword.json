@@ -1,0 +1,110 @@
+{
+  "container_format": "NTFS",
+  "tree": [
+    {
+      "path": "System Volume Information",
+      "size": 0,
+      "is_container": true,
+      "format": "NTFS",
+      "sha256": ""
+    },
+    {
+      "path": "System Volume Information/_restore{A25F48CA-6632-4143-8EF8-3586A84AB5AF}",
+      "size": 0,
+      "is_container": true,
+      "format": "NTFS",
+      "sha256": ""
+    },
+    {
+      "path": "System Volume Information/tracking.log",
+      "size": 20480,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "91652a1fc9625a897b9e822d80f81f8a4708bd7253a0f664863f10d0805c1585"
+    },
+    {
+      "path": "dir-n-6",
+      "size": 0,
+      "is_container": true,
+      "format": "NTFS",
+      "sha256": ""
+    },
+    {
+      "path": "dir-n-6:there",
+      "size": 2000,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "bc67cac3c55d9add2507763aae2d934b8591c832abf303dec2f547b5329abd10"
+    },
+    {
+      "path": "dir-r-4",
+      "size": 0,
+      "is_container": true,
+      "format": "NTFS",
+      "sha256": ""
+    },
+    {
+      "path": "dir-r-4:there",
+      "size": 120,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "2273722f92eba51fe40d4c1cf53bdfd7410f815d516d00620a59f90231fd38dc"
+    },
+    {
+      "path": "file-n-1.dat",
+      "size": 2000,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "4b89332d0940be62eac8b1d7594975aaf4354ec79a6498fbcf2dec18e39c1127"
+    },
+    {
+      "path": "file-n-3.dat",
+      "size": 2600,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "338fba5e5037644bc5ab53c26b06a763768b2d05ac95af84b8367e7834327eb2"
+    },
+    {
+      "path": "file-n-4.dat",
+      "size": 2000,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "92e41ecc1a52b0b4803e96de340eff8884e31951e750e553a8dfa61a2134c191"
+    },
+    {
+      "path": "file-n-5.dat",
+      "size": 1300,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "a91f1e7f30366fb3b8139300f1973036cd51506784c49ad2174eb7214c85c137"
+    },
+    {
+      "path": "file-n-5.dat:here",
+      "size": 2000,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "c74f0f156876741a2c6c2b180761e4cdd13d1cb0a8484ac085be40d86abff5a5"
+    },
+    {
+      "path": "file-r-1.dat",
+      "size": 120,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "3307be33588c4027db071aaa3abccf9185d0ff7b3ec9c61316dd5577c1395b2d"
+    },
+    {
+      "path": "file-r-3.dat",
+      "size": 512,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "1e2d4507d28d9809a26b71f3c3a4e932a595b77ccacb3f5dc0e1af7dc3bdeabf"
+    },
+    {
+      "path": "file-r-3.dat:here",
+      "size": 120,
+      "is_container": false,
+      "format": "NTFS",
+      "sha256": "8dca15454d1ed67845e7916c3c6974426881f1dbc846adbf540cd056415ecfd1"
+    }
+  ]
+}

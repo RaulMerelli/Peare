@@ -26,6 +26,10 @@ resource records as raw bytes with structural context. Pass any resource bytes
 to the Decoder without asking the Opener to classify their payload. Apple
 resource forks are listed as generic typed records.
 
+NTFS directory resources include named `$DATA` streams as separate file-like
+resources, using `file:stream` identifiers. The unnamed default stream remains
+available under the ordinary file name. See the [NTFS reader notes](../formats/NTFS.md).
+
 ## Exports
 
 ```c

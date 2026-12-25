@@ -88,6 +88,7 @@ The available operations depend on the file format and variant.
 - [Add a Writer format](docs/development/ADDING_WRITER.md)
 - [Resource compatibility](docs/formats/RESOURCE_COMPATIBILITY.md)
 - [Raw payload decoding](docs/formats/RAW_PAYLOAD.md)
+- [NTFS reader](docs/formats/NTFS.md)
 - [Desired targets](docs/NEXT_TARGETS.md)
 - [Project origin](docs/about/ORIGIN.md)
 - [Roadmap](docs/about/ROADMAP.md)

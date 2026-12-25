@@ -506,7 +506,8 @@ def test_gui_creates_empty_archive_and_retains_password(peare_gui_path, peare_li
         assert rejected is None
     assert hashlib.sha256(SEED.read_bytes()).digest() == before
 
-def test_gui_empty_creation_all_variants_persistent(writer_lib, peare_gui_path, tmp_path):
+def test_gui_empty_creation_all_variants_persistent(
+        writer_lib, peare_gui_path, tmp_path, gui_cud_exclusive_lock):
     operations = []
     for format in creation_formats(writer_lib):
         if format.id.decode() not in EMPTY_FORMATS:

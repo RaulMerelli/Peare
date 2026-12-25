@@ -16652,7 +16652,8 @@ def test_vdi_create_and_complete_cud_abi(
 @pytest.mark.parametrize("filesystem", [
     "fat12", "fat16", "fat32", "exfat", "ntfs", "ext2", "ext3", "ext4"])
 def test_vdi_create_gui_cud_offscreen(
-        writer_lib, peare_lib, peare_gui_path, tmp_path, variant, view,
+        writer_lib, peare_lib, peare_gui_path, tmp_path, gui_cud_exclusive_lock,
+        variant, view,
         filesystem):
     image = tmp_path / f"gui-vdi-{variant}-{filesystem}-{view}.vdi"
     source = ROOT / "docs" / "SUPPORTED_FORMATS.md"

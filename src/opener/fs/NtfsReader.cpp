@@ -98,6 +98,32 @@ void splitPath(const std::string& path, std::vector<std::string>* out) {
     if (!cur.empty()) out->push_back(cur);
 }
 
+bool splitDataStreamPath(const std::string& path, std::string* filePath,
+                         std::string* streamName, bool* selected) {
+    if (!filePath || !streamName || !selected) return false;
+    const std::size_t slash = path.find_last_of("/\\");
+    const std::size_t colon = path.find(':', slash == std::string::npos ? 0 : slash + 1);
+    if (colon == std::string::npos) {
+        *filePath = path;
+        streamName->clear();
+        *selected = false;
+        return true;
+    }
+    const std::size_t secondColon = path.find(':', colon + 1);
+    const std::string name = path.substr(colon + 1,
+        secondColon == std::string::npos ? std::string::npos : secondColon - colon - 1);
+    if (secondColon != std::string::npos &&
+        toLower(path.substr(secondColon + 1)) != "$data") return false;
+    if (secondColon == std::string::npos && name.empty()) return false;
+    if (secondColon != std::string::npos && name.empty() &&
+        colon + 1 != secondColon) return false;
+    if (name.find_first_of("/\\:") != std::string::npos) return false;
+    *filePath = path.substr(0, colon);
+    *streamName = name;
+    *selected = true;
+    return !filePath->empty();
+}
+
 const std::uint32_t kAttrAttributeList = 0x20;
 const std::uint32_t kAttrData = 0x80;
 const std::uint32_t kAttrIndexRoot = 0x90;
@@ -828,7 +854,7 @@ NtfsReader::Record NtfsReader::readRecord(std::uint64_t index) const {
 const NtfsReader::Attr* NtfsReader::findAttr(const Record& rec, std::uint32_t type,
                                              const std::string& name) const {
     for (const Attr& a : rec.attrs)
-        if (a.type == type && a.name == name) return &a;
+        if (a.type == type && toLower(a.name) == toLower(name)) return &a;
     return nullptr;
 }
 
@@ -1533,6 +1559,19 @@ bool NtfsReader::listChecked(const std::string& dirPath, std::vector<DiscEntry>*
         d.isDirectory = e.isDirectory;
         d.length = e.isDirectory ? 0 : static_cast<std::int64_t>(e.size);
         out.push_back(d);
+
+        Record child = readRecord(e.mftRef);
+        if (!child.valid || e.name.find_first_of(":/\\") != std::string::npos) continue;
+        for (const Attr& attr : child.attrs) {
+            if (attr.type != kAttrData || attr.name.empty() ||
+                attr.name.find_first_of(":/\\") != std::string::npos ||
+                attr.realSize > static_cast<std::uint64_t>(INT64_MAX)) continue;
+            DiscEntry stream;
+            stream.name = e.name + ":" + attr.name;
+            stream.isDirectory = false;
+            stream.length = static_cast<std::int64_t>(attr.realSize);
+            out.push_back(stream);
+        }
     }
     entries->swap(out);
     return true;
@@ -1540,11 +1579,14 @@ bool NtfsReader::listChecked(const std::string& dirPath, std::vector<DiscEntry>*
 
 ByteStorePtr NtfsReader::openFile(const std::string& path) const {
     if (!valid_) return nullptr;
+    std::string filePath, streamName;
+    bool streamSelected = false;
+    if (!splitDataStreamPath(path, &filePath, &streamName, &streamSelected)) return nullptr;
     std::uint64_t ref = 0;
-    if (!resolvePath(path, &ref)) return nullptr;
+    if (!resolvePath(filePath, &ref)) return nullptr;
     Record rec = readRecord(ref);
-    if (!rec.valid || rec.isDirectory) return nullptr;
-    const Attr* data = findAttr(rec, kAttrData, std::string());
+    if (!rec.valid || (rec.isDirectory && !streamSelected)) return nullptr;
+    const Attr* data = findAttr(rec, kAttrData, streamName);
     if (!data) return nullptr;
     if (data->flags & 0x4001) {
         std::vector<LzntRun> runs;
@@ -1562,6 +1604,11 @@ ByteStorePtr NtfsReader::openFile(const std::string& path) const {
         return std::make_shared<LzntFileStore>(disc_, std::move(runs), data->realSize,
                                                 data->initializedSize, bytesPerCluster_,
                                                 data->compressionUnit, valid);
+    }
+    if (streamSelected) {
+        if (!data->nonResident)
+            return std::make_shared<MemoryStore>(data->residentData);
+        return runsStore(data->runs, data->realSize);
     }
     const Attr* reparse = findAttr(rec, kAttrReparsePoint, std::string());
     if (reparse && reparse->residentData.size() >= 4 &&
