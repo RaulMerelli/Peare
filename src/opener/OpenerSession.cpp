@@ -145,6 +145,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::ROMFS:
     case ModuleFormat::SYSV_BFS:
     case ModuleFormat::BEFS:
+    case ModuleFormat::REFS:
     case ModuleFormat::QNX4:
     case ModuleFormat::QNX6:
     case ModuleFormat::JFFS:
@@ -883,6 +884,7 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("ROMFS_FILE") ||
             entry.type == QStringLiteral("SYSV_BFS_FILE") ||
             entry.type == QStringLiteral("BEFS_FILE") ||
+            entry.type == QStringLiteral("REFS_FILE") ||
             entry.type == QStringLiteral("QNX4_FILE") ||
             entry.type == QStringLiteral("QNX6_FILE") ||
             entry.type == QStringLiteral("HFS_FILE") ||

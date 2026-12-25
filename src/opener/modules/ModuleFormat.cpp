@@ -62,6 +62,7 @@
 #include "RomFsModule.h"
 #include "SysvBfsModule.h"
 #include "BeFsModule.h"
+#include "ReFsModule.h"
 #include "Qnx4Module.h"
 #include "Qnx6Module.h"
 #include "JffsModule.h"
@@ -990,6 +991,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (BeFsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::BEFS, 0, QStringLiteral("BeOS Be File System volume"), {}};
+    if (ReFsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
+        return {ModuleFormat::REFS, 0, QStringLiteral("Microsoft ReFS volume"), {}};
     if (RomFsModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::ROMFS, 0, QStringLiteral("ROMFS volume"), {}};
     if (MinixModule::hasHeader(std::make_shared<fs::QFileByteStore>(filePath)))
@@ -2150,6 +2153,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (BeFsModule::hasPrefix(data))
         return {ModuleFormat::BEFS, 0, QStringLiteral("BeOS Be File System volume"), {}};
+    if (ReFsModule::hasPrefix(data))
+        return {ModuleFormat::REFS, 0, QStringLiteral("Microsoft ReFS volume"), {}};
     if (fs::hasAmigaRdbPrefix(reinterpret_cast<const std::uint8_t*>(data.constData()),
                               std::size_t(data.size())))
         return {ModuleFormat::RAW_DISK, 0, QStringLiteral("Amiga RDB disk image"), {}};
@@ -2689,6 +2694,8 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         return {ModuleFormat::SYSV_BFS, 0, QStringLiteral("System V BFS volume"), {}};
     if (BeFsModule::hasPrefix(data))
         return {ModuleFormat::BEFS, 0, QStringLiteral("BeOS Be File System volume"), {}};
+    if (ReFsModule::hasPrefix(data))
+        return {ModuleFormat::REFS, 0, QStringLiteral("Microsoft ReFS volume"), {}};
     if (fs::HfsPlusReader::hasWrapperPrefix(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size())))
         return {ModuleFormat::HFSPLUS, 0, QStringLiteral("HFS+ volume in HFS wrapper"), {}};
@@ -3071,6 +3078,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::ROMFS: return QStringLiteral("ROMFS");
     case ModuleFormat::SYSV_BFS: return QStringLiteral("System V BFS");
     case ModuleFormat::BEFS: return QStringLiteral("BeFS");
+    case ModuleFormat::REFS: return QStringLiteral("ReFS");
     case ModuleFormat::QNX4: return QStringLiteral("QNX 4");
     case ModuleFormat::QNX6: return QStringLiteral("QNX 6");
     case ModuleFormat::BTOA: return QStringLiteral("btoa");

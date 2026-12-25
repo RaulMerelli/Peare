@@ -130,6 +130,7 @@
 #include "RomFsModule.h"
 #include "SysvBfsModule.h"
 #include "BeFsModule.h"
+#include "ReFsModule.h"
 #include "Qnx4Module.h"
 #include "Qnx6Module.h"
 #include "JffsModule.h"
@@ -245,6 +246,7 @@ bool usesPositionedArchiveReader(ModuleFormat format)
         format == ModuleFormat::ADFS ||
         format == ModuleFormat::ROMFS || format == ModuleFormat::SYSV_BFS ||
         format == ModuleFormat::BEFS ||
+        format == ModuleFormat::REFS ||
         format == ModuleFormat::QNX4 || format == ModuleFormat::QNX6) return true;
     return format == ModuleFormat::CHM || format == ModuleFormat::AR || format == ModuleFormat::ARJ || format == ModuleFormat::XAR || format == ModuleFormat::SIMS3PACK || format == ModuleFormat::SYMBIAN_SIS || format == ModuleFormat::ASAR || format == ModuleFormat::VEEAM_VBK || format == ModuleFormat::LITTLEFS || format == ModuleFormat::SPIFFS || format == ModuleFormat::JFFS2 || format == ModuleFormat::JFFS ||
         format == ModuleFormat::CPIO || format == ModuleFormat::RAR4 ||
@@ -595,6 +597,7 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::ROMFS) return RomFsModule::open(filePath);
     if (info.format == ModuleFormat::SYSV_BFS) return SysvBfsModule::open(filePath);
     if (info.format == ModuleFormat::BEFS) return BeFsModule::open(filePath);
+    if (info.format == ModuleFormat::REFS) return ReFsModule::open(filePath);
     if (info.format == ModuleFormat::QNX4) return Qnx4Module::open(filePath);
     if (info.format == ModuleFormat::QNX6) return Qnx6Module::open(filePath);
     if (info.format == ModuleFormat::JFFS) return JffsModule::open(filePath);
@@ -700,6 +703,8 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return SysvBfsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::BEFS)
         return BeFsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
+    if (detected.format == ModuleFormat::REFS)
+        return ReFsModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::QNX4)
         return Qnx4Module::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::QNX6)
@@ -1069,6 +1074,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
         info.error = QStringLiteral("Null byte source");
         return peare::makeUnique<DetectedModule>(std::move(info));
     }
+    if (ReFsModule::hasHeader(disc)) return ReFsModule::open(disc, sourceName, subPath);
     std::uint8_t signature[4];
     if (disc->readExactlyChecked(0, signature, sizeof(signature)) &&
         std::memcmp(signature, "sprs", sizeof(signature)) == 0)
@@ -1451,6 +1457,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::ROMFS) return RomFsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::SYSV_BFS) return SysvBfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::BEFS) return BeFsModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::REFS) return ReFsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::QNX4) return Qnx4Module::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::QNX6) return Qnx6Module::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::JFFS) return JffsModule::open(disc, sourceName, subPath);

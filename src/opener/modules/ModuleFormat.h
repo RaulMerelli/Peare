@@ -188,7 +188,8 @@ enum class ModuleFormat {
     ZSO,
     DAX,
     NRG,
-    AMIGA_DMS
+    AMIGA_DMS,
+    REFS
 };
 
 struct ModuleFormatInfo {

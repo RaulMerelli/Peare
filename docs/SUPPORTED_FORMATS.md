@@ -50,6 +50,7 @@ package-specific limits on ZIP-based files.
 | ROMFS file system | Standard big-endian ROMFS; see [ROMFS](formats/ROMFS.md) for coverage | Yes | No |
 | System V BFS file system | UnixWare boot filesystem; see [System V BFS](formats/SYSV_BFS.md) | Yes | No |
 | BeFS file system | BeOS R3.1, R4.5 and R5 x86 samples; 1 KiB blocks; see [BeFS](formats/BEFS.md) | Yes | No |
+| Microsoft ReFS file system | ReFS 3.4, sampled 4 KiB-cluster linear containers; see [ReFS](formats/REFS.md) for scope and limits | Yes | No |
 | QNX 4 file system | 512-byte volumes; see [QNX 4](formats/QNX4.md) for verified coverage | Yes | No |
 | QNX 6 Power-Safe file system | See [QNX 6](formats/QNX6.md) for verified coverage and limits | Yes | No |
 | ProDOS file system | Raw ProDOS block-order and DOS 3.3 sector-order images; seedling, sapling, tree, and GS/OS forks; see [ProDOS](formats/PRODOS.md) | Yes | No |
