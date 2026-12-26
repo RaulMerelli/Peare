@@ -29,3 +29,5 @@ def test_ntfs_default_stream_remains_unchanged(peare_lib):
         assert "file-r-3.dat" in rows
         assert "file-r-3.dat:here" in rows
         assert rows["file-r-3.dat"]["sha256"] != rows["file-r-3.dat:here"]["sha256"]
+        data = opener.read_member_bytes("file-r-3.dat")
+        assert len(data) == rows["file-r-3.dat"]["size"]

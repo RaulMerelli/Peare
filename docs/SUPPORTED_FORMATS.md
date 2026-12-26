@@ -30,7 +30,7 @@ package-specific limits on ZIP-based files.
 |---|---|---:|---:|
 | FAT file system | FAT12, FAT16, and FAT32 | Yes | Yes |
 | exFAT file system | exFAT 1.0 | Yes | Yes |
-| NTFS file system | NTFS volumes with 512-byte or 4096-byte logical sectors; named `$DATA` streams | Yes | Yes |
+| NTFS file system | NTFS 1.0, 1.1, 1.2, and 3.1 validated on 512-byte sectors; named `$DATA` streams. NTFS 1.0 validation covers opening and enumerating an empty volume. | Yes | Yes |
 | Ext2 file system | Ext2 volumes | Yes | Yes |
 | Ext3 file system | Ext3 volumes | Yes | Yes |
 | Ext4 file system | Ext4 volumes with supported feature flags | Yes | Yes |
