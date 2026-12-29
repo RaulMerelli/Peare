@@ -1,0 +1,475 @@
+{
+  "id": "reader_archives_and_packages",
+  "section": "Reader and Writer",
+  "title": "Archives and Packages",
+  "columns": [
+    {
+      "key": "extension",
+      "label": "Extension",
+      "alignment": "left"
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    },
+    {
+      "key": "read",
+      "label": "Read",
+      "alignment": "right"
+    },
+    {
+      "key": "write",
+      "label": "Write",
+      "alignment": "right"
+    }
+  ],
+  "rows": [
+    {
+      "extension": "`.zip`",
+      "format": "General-purpose archive",
+      "description": "Store, Shrink, Implode, Deflate, Deflate64, BZip2, LZMA, DCL Implode, ZIPX methods, and ZIP64; Writer methods are tracked in [ZIP package compatibility](formats/ZIP_PACKAGE_COMPATIBILITY.md)",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.zipx`",
+      "format": "WinZip extension archive",
+      "description": "XZ, Zstandard, PPMd, WavPack, MP3, and JPEG compression; Writer method coverage is tracked in [ZIP package compatibility](formats/ZIP_PACKAGE_COMPATIBILITY.md)",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.7z`, `.exe` (SFX)",
+      "format": "7-Zip",
+      "description": "7z archives, including console, GUI, and installer-style PE SFX with optional configuration; see [7-Zip SFX reader](formats/7Z_SFX_READER.md)",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.alz`",
+      "format": "ALZip archive",
+      "description": "Stored, Deflate, obfuscated Deflate, ALZ DLZ BZip2, BZip2, ZipCrypto, and split volumes; see [ALZ Reader](formats/ALZ_READER.md) for evidence and limits.",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.egg`",
+      "format": "ALZip EGG archive",
+      "description": "Store, Deflate, BZip2, LZMA, AZO, ZipCrypto, AES, LEA, solid, and split volumes; see [EGG Reader](formats/EGG_READER.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.ace`",
+      "format": "ACE archive",
+      "description": "ACE 1.x and ACE 2.0 archives; coverage and limits are listed in [ACE Reader](formats/ACE_READER.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.bh`",
+      "format": "BlakHole archive",
+      "description": "Stored, Fuse/LZH, and raw Deflate methods; password-protected members. See [BlakHole Reader](formats/BLAKHOLE_READER.md) for verified scope and limits.",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.zpaq`",
+      "format": "ZPAQ",
+      "description": "Level 1/2 streaming and journal archives, entropy models, encrypted archives, and multipart input. Encrypted archives require the `.zpaq` suffix because encryption removes the signature. See [ZPAQ Reader](development/ZPAQ_READER.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.pea`",
+      "format": "PEA",
+      "description": "Revisions 1.0-1.6; PCOMPRESS0-3, split volumes, supported checksums, AES/Twofish/Serpent encryption, and PBKDF2/scrypt/hybrid cascades; see [PEA Reader](formats/PEA_READER.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.pak`",
+      "format": "Unreal Engine PAK",
+      "description": "Reader variants, encrypted-key syntax, codec coverage, and limits are listed in [Unreal PAK Reader](formats/UNREAL_PAK.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.pak`",
+      "format": "Quake PAK",
+      "description": "`PACK` directory archive; entries are exposed as uncompressed byte ranges. See [Quake PAK](formats/QUAKE_PAK.md).",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.narc`",
+      "format": "Nintendo DS NARC",
+      "description": "Nitro FATB/FNTB/FIMG archive; named and unnamed file entries. See [NARC](formats/NARC.md).",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.exe`",
+      "format": "NSIS",
+      "description": "Nullsoft Scriptable Install System installers",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.exe`, `.dll`",
+      "format": "UPX-compressed PE",
+      "description": "PE32 x86 and PE32+ AMD64; PackHeader revisions 10-14; NRV2B/2D/2E methods 2-10 and LZMA method 14; filters 0 and 0x49. Restores sections, imports, relocations, exports, and resources; see [UPX Reader](formats/UPX_READER.md) for tested combinations and reconstruction limits.",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.rar`",
+      "format": "Version 4 archive",
+      "description": "RAR 4.x format",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.rar`",
+      "format": "Version 5 archive",
+      "description": "RAR 5 format, algorithm version 0",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.rar`",
+      "format": "Version 7 archive",
+      "description": "RAR 5 format, algorithm version 1",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.nup`",
+      "format": "Nintendo Switch content package",
+      "description": "Base, update, and add-on trees; raw and Zstandard file payloads",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.as` (common)",
+      "format": "AppleSingle file",
+      "description": "Versions 1 and 2; entry payloads are exposed unchanged. See [AppleSingle](formats/APPLE_SINGLE.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`-`",
+      "format": "AppleDouble header",
+      "description": "Versions 1 and 2; exposes embedded metadata/resource fork entries, not the companion data fork. See [AppleDouble](formats/APPLE_DOUBLE.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.bin`, `.macbin`",
+      "format": "MacBinary",
+      "description": "Versions I, II, and III; exposes header, forks, optional headers/comments, and trailing data. See [MacBinary](formats/MAC_BINARY.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.hqx`",
+      "format": "BinHex 4.0",
+      "description": "Decodes the text encoding and RLE; validates header and fork CRCs; exposes header, data fork, and resource fork. See [BinHex](formats/BINHEX.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.apk`",
+      "format": "Android package",
+      "description": "ZIP package contents; v2/v3/v3.1 signatures, content digests, and key-rotation lineage verified. Windows reports DSA/SHA-256 as unsupported. See [Android APK](formats/ANDROID_APK.md).",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.sis`, `.sisx`",
+      "format": "Symbian installation package",
+      "description": "EPOC Release 3-6 and Symbian OS 9.x+ package payloads; signatures are not verified. See [Symbian SIS/SISX](formats/SYMBIAN_SIS.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.tar`",
+      "format": "Uncompressed archive",
+      "description": "V7 and USTAR",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.tar.gz`, `.tgz`",
+      "format": "GZIP-compressed archive",
+      "description": "USTAR archive in an RFC 1952 stream",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.tar.bz2`, `.tbz`, `.tbz2`",
+      "format": "BZIP2-compressed archive",
+      "description": "USTAR archive in a BZIP2 stream; compression levels 1-9",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.tar.zst`, `.tzst`, `.tar.zstd`",
+      "format": "Zstandard-compressed archive",
+      "description": "USTAR archive in a Zstandard frame; compression levels -5 to 22",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.tar.z`, `.taz`",
+      "format": "Unix-compress archive",
+      "description": "USTAR archive in a Unix compress stream; block and non-block modes, code widths 9-16 bits",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.tar.xz`, `.txz`",
+      "format": "XZ-compressed archive",
+      "description": "USTAR archive in an XZ stream; XZ filter chains and integrity checks",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.tar.lzma`",
+      "format": "LZMA-compressed archive",
+      "description": "USTAR archive in an LZMA-alone stream; compression levels 1-9",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.wpi`",
+      "format": "OS/2 WarpIN",
+      "description": "Raw revision 3 and 4 packages; stored and bzip2-compressed payloads. Self-extracting EXE packages are not included.",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.rpm`",
+      "format": "Red Hat package",
+      "description": "Versions 3 and 4 with CPIO payloads",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.cab`",
+      "format": "Microsoft Cabinet",
+      "description": "Uncompressed, MSZIP, LZX (window sizes 15 to 21), and Quantum (window sizes 10 to 21)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.chm`",
+      "format": "Microsoft Compiled HTML Help",
+      "description": "ITSF versions 2 and 3 with LZX-compressed content",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.asar`",
+      "format": "Electron archive",
+      "description": "Packed and unpacked members",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.gz`, `.gzip`, `.tgz`",
+      "format": "GZIP",
+      "description": "RFC 1952 streams, including concatenated members; the Writer creates one member per selected input file. The Reader also opens `.tgz` streams.",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.xz`, `.txz`",
+      "format": "XZ",
+      "description": "LZMA2, Delta and x86/PowerPC/IA-64/ARM/ARM Thumb/SPARC/ARM64/RISC-V BCJ filters, concatenation, padding, and no check, CRC32, CRC64, or SHA-256 checks",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.lzma`",
+      "format": "LZMA-alone",
+      "description": "LZMA stream with declared unpacked size; Writer levels 1-9",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "varies",
+      "format": "OS/2 PACK",
+      "description": "IBM and Microsoft PACK version 1",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "OS/2 PACK2",
+      "description": "FTCOMP `fT19` and `fT21` streams; see [PACK2 verification](formats/OS2_PACK2.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.bz2`, `.bzip2`, `.tbz`, `.tbz2`",
+      "format": "Block-sorted compression stream",
+      "description": "Levels 1-9; multi-block and concatenated streams; the Writer creates one member per selected input file",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.z`",
+      "format": "Unix compress",
+      "description": "LZW block and non-block modes, code widths 9-16 bits; one input file per stream",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.lz`, `.tlz`",
+      "format": "Lzip",
+      "description": "Version 1 members, including concatenated members; Writer levels 0-9",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.zst`",
+      "format": "Zstandard frame",
+      "description": "Standard dictionary-free frames, including concatenated and checksummed frames; Writer levels -5 through 22",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.br`",
+      "format": "Brotli stream",
+      "description": "RFC 7932; standalone discovery requires `.br` because streams have no magic signature; trailing bytes are rejected; no stream checksum. See [Brotli Stream Reader](formats/BROTLI_STREAM.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.lz4`",
+      "format": "LZ4 stream",
+      "description": "Standard and legacy frames; linked/independent blocks, concatenated frames, skippable frames, and supported checksums. External dictionaries are not supported. See [LZ4 Stream Reader](formats/LZ4_STREAM.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.a`",
+      "format": "Unix ar",
+      "description": "GNU and BSD archives with short and extended member names; thin archives are not supported",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.arj`",
+      "format": "Compressed archive",
+      "description": "Methods 0-4, legacy, GOST40, GOST256, and GOST256L password encryption, and split volumes",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.xar`",
+      "format": "Extensible archive",
+      "description": "Version 1 with stored, zlib, or bzip2 file data",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.pkg`",
+      "format": "Apple flat installer package",
+      "description": "XAR-based package layout and package metadata",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.cpio`",
+      "format": "Copy-in/copy-out archive",
+      "description": "SVR4 `newc` and CRC, POSIX `odc`, afio large ASCII, and old binary little- and big-endian archives",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.deb`, `.udeb`",
+      "format": "Debian package",
+      "description": "Version 2.0; raw or gzip/xz/zstd control TAR, plus raw/gzip/xz/zstd/bzip2/lzma data TAR",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.lha`, `.lzh`, `.pma`",
+      "format": "LHA / LZH / PMarc",
+      "description": "LHA/LZH archives; PMarc `-pm0-`, `-pm1-`, and `-pm2-` methods. See [PMA reader](formats/PMA.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.wad`",
+      "format": "Doom resource archive",
+      "description": "IWAD and PWAD variants",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.wad`",
+      "format": "Quake resource archive",
+      "description": "WAD2 variant; raw lumps",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.wad`",
+      "format": "Half-Life resource archive",
+      "description": "WAD3 variant; raw, untyped lumps (no GoldSrc texture encoding)",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.appx`, `.msix`",
+      "format": "Windows application package",
+      "description": "ZIP package with a validated application manifest",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.eappx`, `.emsix`",
+      "format": "Encrypted APPX / MSIX",
+      "description": "EAPPX and EMSIX envelopes",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.appxbundle`",
+      "format": "Windows application bundle",
+      "description": "ZIP bundle with a validated bundle manifest",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.eappxbundle`, `.emsixbundle`",
+      "format": "Encrypted APPXBUNDLE",
+      "description": "EAPPXBUNDLE and EMSIXBUNDLE envelopes",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.xap`",
+      "format": "Silverlight / Windows Phone package",
+      "description": "ZIP package with a validated application manifest",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.xap`",
+      "format": "PlayReady XAP envelope",
+      "description": "PlayReady-protected XAP packages",
+      "read": "Yes",
+      "write": "No"
+    }
+  ]
+}

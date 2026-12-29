@@ -1,0 +1,119 @@
+{
+  "id": "decoder_images",
+  "section": "Decoder",
+  "title": "Images",
+  "columns": [
+    {
+      "key": "extension",
+      "label": "Extension",
+      "alignment": "left"
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    }
+  ],
+  "rows": [
+    {
+      "extension": "`.png`",
+      "format": "Portable Network Graphics",
+      "description": "Raster image format"
+    },
+    {
+      "extension": "`.jpg`, `.jpeg`",
+      "format": "Joint Photographic Experts Group image",
+      "description": "JPEG image"
+    },
+    {
+      "extension": "`.pcx`, `.pcc`",
+      "format": "ZSoft raster image",
+      "description": "PCX and PCC variants"
+    },
+    {
+      "extension": "`.gif`",
+      "format": "Graphics Interchange Format",
+      "description": "GIF87a and GIF89a variants"
+    },
+    {
+      "extension": "`.bmp`, `.dib`",
+      "format": "Windows DIB, CORE header",
+      "description": "12-byte `BITMAPCOREHEADER`, 1-, 2-, 4-, 8-, and 24-bit pixels"
+    },
+    {
+      "extension": "`.bmp`, `.dib`",
+      "format": "Windows DIB, INFO header",
+      "description": "`BITMAPINFOHEADER` and later headers, 1-, 2-, 4-, 8-, 16-, 24-, and 32-bit pixels, `BI_RGB`, `BI_RLE4`, `BI_RLE8`, and `BI_BITFIELDS`"
+    },
+    {
+      "extension": "`.bmp`, `.dib`",
+      "format": "OS/2 bitmap 1.x",
+      "description": "1-, 2-, 4-, and 8-bit indexed images"
+    },
+    {
+      "extension": "`.bmp`, `.dib`",
+      "format": "OS/2 bitmap 2.x",
+      "description": "`BITMAPINFOHEADER2`, uncompressed, monochrome Huffman 1D, RLE4, RLE8, and RLE24"
+    },
+    {
+      "extension": "`.arr`, `.bmp`",
+      "format": "OS/2 bitmap array",
+      "description": "Array containers with one or more bitmap images"
+    },
+    {
+      "extension": "`.tif`, `.tiff`",
+      "format": "Tagged image file format",
+      "description": "Raster image format"
+    },
+    {
+      "extension": "`.ico`",
+      "format": "Icon image",
+      "description": "Windows icon image"
+    },
+    {
+      "extension": "`.cur`",
+      "format": "Cursor image",
+      "description": "Windows cursor image"
+    },
+    {
+      "extension": "`.wmf`",
+      "format": "Windows Metafile",
+      "description": "Metafile image"
+    },
+    {
+      "extension": "`.emf`",
+      "format": "Enhanced Metafile image",
+      "description": "Vector image format"
+    },
+    {
+      "extension": "—",
+      "format": "Doom patch lump (`WAD_DOOM_PATCH`)",
+      "description": "Column-post picture with the palette from `PLAYPAL`"
+    },
+    {
+      "extension": "—",
+      "format": "Doom sprite lump (`WAD_DOOM_SPRITE`)",
+      "description": "Column-post sprite with the palette from `PLAYPAL`"
+    },
+    {
+      "extension": "—",
+      "format": "Doom wall texture definitions (`TEXTURE1`, `TEXTURE2`)",
+      "description": "Composite textures built from `WAD_TEXTUREX`, `PNAMES`, and Doom patch lumps"
+    },
+    {
+      "extension": "—",
+      "format": "Siemens / Microwindows `MWIMAGEHDR`",
+      "description": "Raw indexed and true-color images, 1, 2, 4, 8, 16, 24, and 32 bpp"
+    },
+    {
+      "extension": "—",
+      "format": "Xbox `XBE_LOGO_RLE`",
+      "description": "Raw run-length encoded Xbox logo image"
+    }
+  ]
+}

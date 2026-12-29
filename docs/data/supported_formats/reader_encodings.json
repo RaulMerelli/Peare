@@ -1,0 +1,111 @@
+{
+  "id": "reader_encodings",
+  "section": "Reader and Writer",
+  "title": "Encodings",
+  "columns": [
+    {
+      "key": "extension",
+      "label": "Extension",
+      "alignment": "left"
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    },
+    {
+      "key": "read",
+      "label": "Read",
+      "alignment": "right"
+    },
+    {
+      "key": "write",
+      "label": "Write",
+      "alignment": "right"
+    }
+  ],
+  "rows": [
+    {
+      "extension": "`.uue`, `.uu`, `.b64`",
+      "format": "UUencode",
+      "description": "Classic and GNU Base64 blocks; flat member create and update",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.xxe`, `.xx`",
+      "format": "XXencode",
+      "description": "Classic XX alphabet and translation-table blocks",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.a85`, `.ascii85`",
+      "format": "Adobe ASCII85",
+      "description": "PostScript/PDF ASCII85 data, wrapped or filter form; validates tuples and `~>` end marker",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.btoa`, `.btoa5`",
+      "format": "btoa",
+      "description": "Classic and xbtoa5 streams; validates sizes and checksums, including version 5 line checksums",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.z85`",
+      "format": "Z85",
+      "description": "ZeroMQ base-85 alphabet and complete five-character groups; suffix required",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.ahx`, `.asciihex`",
+      "format": "Adobe ASCIIHex",
+      "description": "PostScript/PDF ASCIIHex stream; ignores Adobe whitespace and validates `>` end marker",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.base64`, `.base64url`",
+      "format": "Base64",
+      "description": "RFC 4648 standard and URL-safe alphabets; suffix fallback after full-stream validation",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.base32`, `.base32hex`",
+      "format": "Base32",
+      "description": "RFC 4648 standard and extended-hex alphabets; suffix selects alphabet and full-stream validation",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.base16`, `.hexbytes`",
+      "format": "Base16",
+      "description": "RFC 4648 hexadecimal alphabet; requires paired digits, without whitespace or terminator",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.qp`, `.quoted-printable`",
+      "format": "Quoted-Printable",
+      "description": "RFC 2045 encoded bodies; validates CRLF, 76-character lines, escapes, and trailing whitespace",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "yEnc",
+      "description": "Single-part and multipart blocks; validates declared sizes and CRC32 values",
+      "read": "Yes",
+      "write": "No"
+    }
+  ]
+}

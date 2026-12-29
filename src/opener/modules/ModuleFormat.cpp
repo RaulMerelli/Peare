@@ -1703,6 +1703,19 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         file.seek(0);
     }
 
+    // Virtual disk signatures take precedence over filesystem signatures in
+    // their allocated payload blocks.
+    if (file.size() >= 72) {
+        char pre[72];
+        if (file.seek(0) && file.read(pre, 72) == 72 &&
+            readLe32(QByteArray(pre, 72), 64) == 0xBEDA107FU) {
+            file.seek(0);
+            return {ModuleFormat::VDI, 0,
+                    QStringLiteral("VirtualBox Disk Image (VDI)"), {}};
+        }
+        file.seek(0);
+    }
+
     // Standalone JFS volumes can carry a 55AA boot signature and arbitrary
     // bytes in the MBR table area. Recognise the authoritative aggregate
     // superblock before treating those bytes as a partition table.
@@ -2508,6 +2521,10 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
     const ModuleFormatInfo direct = directOs2Executable(data);
     if (direct.format != ModuleFormat::Unknown) return direct;
+
+    if (data.size() >= 72 && readLe32(data, 64) == 0xBEDA107FU)
+        return {ModuleFormat::VDI, 0,
+                QStringLiteral("VirtualBox Disk Image (VDI)"), {}};
 
     const qsizetype earlyJfsSuperOffsets[] = {0x8000, 0xF000};
     for (qsizetype superOffset : earlyJfsSuperOffsets) {

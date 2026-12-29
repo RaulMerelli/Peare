@@ -286,6 +286,9 @@ Assert-CiLinuxBuildContract
 Assert-CiTestEnvironment
 $inputPython = (Get-Command py.exe -CommandType Application -ErrorAction Stop |
     Select-Object -First 1).Source
+$supportedFormatsGenerator = Join-Path $root "tools\generate_supported_formats.py"
+& $inputPython -3.12 $supportedFormatsGenerator --check
+if ($LASTEXITCODE -ne 0) { throw "Supported-format JSON and Markdown are out of sync." }
 & $inputPython -3.12 (Join-Path $root "tests\check_test_inputs.py")
 if ($LASTEXITCODE -ne 0) { throw "CI fixture inputs are not reproducible from the Git index." }
 

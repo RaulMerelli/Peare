@@ -1,0 +1,97 @@
+{
+  "id": "reader_backups_and_deployment_images",
+  "section": "Reader and Writer",
+  "title": "Backups and Deployment Images",
+  "columns": [
+    {
+      "key": "extension",
+      "label": "Extension",
+      "alignment": "left"
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    },
+    {
+      "key": "read",
+      "label": "Read",
+      "alignment": "right"
+    },
+    {
+      "key": "write",
+      "label": "Write",
+      "alignment": "right"
+    }
+  ],
+  "rows": [
+    {
+      "extension": "`.mtf`, `.bkf`",
+      "format": "Microsoft tape backup",
+      "description": "MTF and NTBackup BKF",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.tib`",
+      "format": "Acronis True Image Backup",
+      "description": "Reader scope and limits: [Acronis TIB/TIBX compatibility](formats/ACRONIS_READER.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.tibx`",
+      "format": "Acronis TIBX backup",
+      "description": "Reader scope and limits: [Acronis TIB/TIBX compatibility](formats/ACRONIS_READER.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.vbk`, `.vib`, `.vrb`",
+      "format": "Veeam backup",
+      "description": "VBR 13 forward chains and a two-point reverse chain verified; encryption unsupported. See [Veeam Backup Reader](formats/VEEAM_VBK.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.Sims3Pack`",
+      "format": "The Sims 3 package",
+      "description": "Package files and associated resources listed by its XML manifest",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.wim`",
+      "format": "Windows imaging format",
+      "description": "Single-part images with Store, XPRESS, or LZX compression",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.swm`",
+      "format": "Split Windows image set",
+      "description": "Split image sets",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.ffu`",
+      "format": "Firmware update image",
+      "description": "Windows Phone and desktop versions 1 and 2",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.sdi`",
+      "format": "System deployment image",
+      "description": "System Deployment Image sections",
+      "read": "Yes",
+      "write": "No"
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "id": "decoder_fonts",
+  "section": "Decoder",
+  "title": "Fonts",
+  "columns": [
+    {
+      "key": "extension",
+      "label": "Extension",
+      "alignment": "left"
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    }
+  ],
+  "rows": [
+    {
+      "extension": "`.fnt`",
+      "format": "Windows bitmap font",
+      "description": "Versions 1.0, 2.0, and 3.0"
+    },
+    {
+      "extension": "`.fnt`",
+      "format": "OS/2 bitmap and outline font",
+      "description": "OS/2 font data"
+    },
+    {
+      "extension": "`.bdf`, `.afb`",
+      "format": "Bitmap Distribution / Sun ASCII font",
+      "description": "BDF and AFB variants"
+    },
+    {
+      "extension": "`.vfont`",
+      "format": "Berkeley / Sun VFONT",
+      "description": "Berkeley and Sun VFONT bitmap fonts"
+    },
+    {
+      "extension": "`.fb`",
+      "format": "Sun X11/NeWS binary bitmap font",
+      "description": "Legacy and extended CJK tables"
+    },
+    {
+      "extension": "`.dwf`",
+      "format": "DECwindows Font (DWF), legacy",
+      "description": "ULTRIX/UWS 75 dpi and 100 dpi compiled bitmap fonts"
+    },
+    {
+      "extension": "`.dwf`",
+      "format": "DECwindows Font (DWF), MIT X11",
+      "description": "MIT X11 compiled bitmap font variant"
+    },
+    {
+      "extension": "`.dwf`",
+      "format": "DECwindows Font (DWF), CompX10",
+      "description": "DEC CompX10 compiled bitmap font variant"
+    },
+    {
+      "extension": "`.bmf`",
+      "format": "ByteMap font",
+      "description": "Versions 1.1 and 1.2"
+    },
+    {
+      "extension": "`.psf`",
+      "format": "PC Screen font",
+      "description": "Versions 1 and 2"
+    },
+    {
+      "extension": "`.pcf`",
+      "format": "Portable compiled bitmap font",
+      "description": "PCF font data"
+    },
+    {
+      "extension": "`.snf`",
+      "format": "X11 server font",
+      "description": "Version 4, little-endian"
+    },
+    {
+      "extension": "`.fzx`",
+      "format": "ZX Spectrum proportional font",
+      "description": "Proportional bitmap font data"
+    },
+    {
+      "extension": "`.pk`",
+      "format": "TeX Packed Font (PK)",
+      "description": "Short, extended, and long packet forms"
+    },
+    {
+      "extension": "`.afm`",
+      "format": "Adobe font metrics",
+      "description": "Outline rendering is not supported"
+    },
+    {
+      "extension": "`.pfm`",
+      "format": "Printer font metrics",
+      "description": "Binary metrics; outline rendering is not supported"
+    },
+    {
+      "extension": "`.pfa`, `.pfb`",
+      "format": "PostScript Type 1",
+      "description": "ASCII PFA and binary PFB"
+    },
+    {
+      "extension": "`.ps`",
+      "format": "PostScript Type 3",
+      "description": "Type 3 fonts with supported path operators"
+    },
+    {
+      "extension": "`.svg`",
+      "format": "SVG Font",
+      "description": "SVG 1.1 embedded fonts"
+    },
+    {
+      "extension": "`.sfn`",
+      "format": "Scalable screen font",
+      "description": "SFN2 fonts and SFNC collections"
+    },
+    {
+      "extension": "`.ttf`, `.ttc`",
+      "format": "TrueType",
+      "description": "TrueType fonts and collections"
+    },
+    {
+      "extension": "`.otf`, `.ttc`",
+      "format": "OpenType",
+      "description": "CFF/CFF2 OpenType fonts and collections"
+    },
+    {
+      "extension": "`.woff`",
+      "format": "Web Open Font Format",
+      "description": "WOFF 1.0"
+    },
+    {
+      "extension": "`.woff2`",
+      "format": "Web Open Font Format 2",
+      "description": "WOFF2"
+    },
+    {
+      "extension": "`.eot`",
+      "format": "Embedded OpenType",
+      "description": "EOT 1.0, 2.0.1, and 2.0.2"
+    },
+    {
+      "extension": "`.shp`, `.shx`",
+      "format": "AutoCAD source / compiled font",
+      "description": "SHP source fonts and compiled SHX fonts"
+    },
+    {
+      "extension": "`.fch`, `.tfch`",
+      "format": "Amiga bitmap font",
+      "description": "FCH and supported TFCH font data"
+    },
+    {
+      "extension": "`.anim`",
+      "format": "Amiga AnimFont",
+      "description": "IFF FORM ANIM brush fonts"
+    },
+    {
+      "extension": "—",
+      "format": "Apple resource-fork font records",
+      "description": "sfnt, NFNT/FONT bitmap strikes, and FOND metadata"
+    }
+  ]
+}

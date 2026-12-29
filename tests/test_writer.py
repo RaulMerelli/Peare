@@ -188,13 +188,13 @@ def test_supported_filesystems_are_advertised_for_partitioned_disk_creation(
     format_id_bytes = format_id.encode("ascii")
     count = writer_lib.peare_writer_create_filesystem_count(format_id_bytes)
     filesystems = (_WriterVariant * count)()
-    assert count == 8
+    assert count == 9
     assert all(writer_lib.peare_writer_get_create_filesystem(
         format_id_bytes, index, C.byref(filesystems[index])) == 0
         for index in range(count))
     assert {item.id for item in filesystems} == {
         b"fat12", b"fat16", b"fat32", b"exfat", b"ntfs", b"ext2", b"ext3",
-        b"ext4"}
+        b"ext4", b"jfs"}
 
 def test_lumia_ext4_add_file_on_disposable_copy(writer_lib, peare_lib, tmp_path):
     sample = os.environ.get("PEARE_EXT_TEST_IMAGE")
@@ -1363,7 +1363,6 @@ def test_ext4_extent_tree_depths_replace_on_disposable_copy(
     assert _sha256_file(sample) == original_hash
 
 @pytest.mark.parametrize("sample_env", [
-    "PEARE_JFS_TEST_IMAGE",
     "PEARE_HPFS_TEST_IMAGE",
     "PEARE_QCOW2_TEST_IMAGE",
 ])
@@ -1376,6 +1375,127 @@ def test_read_only_disk_samples_expose_no_writer_target(writer_lib, sample_env):
     assert writer_lib.peare_writer_can_add_files(str(image).encode()) == 0
     assert writer_lib.peare_writer_update_target_count(str(image).encode()) == 0
     assert {path: _sha256_file(path) for path in source_hashes} == source_hashes
+
+def test_jfs_writer_cud_on_disposable_arcaos_copy(writer_lib, peare_lib, tmp_path):
+    sample_value = os.environ.get("PEARE_JFS_TEST_IMAGE")
+    if not sample_value or not Path(sample_value).is_file():
+        pytest.skip("Set PEARE_JFS_TEST_IMAGE to a disposable ArcaOS VMDK")
+    image = Path(sample_value)
+    image_path = str(image).encode()
+    target_count = writer_lib.peare_writer_add_target_count(image_path)
+    assert target_count >= 1
+    jfs_target = None
+    for index in range(target_count):
+        target = C.create_string_buffer(256)
+        assert writer_lib.peare_writer_get_add_target_name(
+            image_path, index, target, len(target)) == 0
+        if b"JFS" in target.value:
+            jfs_target = index
+            break
+    assert jfs_target is not None, _fat_writer_targets(writer_lib, image)
+    capabilities = C.c_uint32(0)
+    assert writer_lib.peare_writer_get_update_capabilities(
+        image_path, jfs_target, C.byref(capabilities)) == 0
+    assert capabilities.value == 0x3F
+    baseline = _jfs_directory_listing(peare_lib, image, "/")
+    payload = tmp_path / "jfs-cud-payload.bin"
+    payload.write_bytes(b"Peare JFS writer CUD ABI payload")
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    names = [f"/PEARE-CUD-P{index:03X}" for index in range(130)]
+    try:
+        status = writer_lib.peare_writer_add_files_begin_target(
+            writer, image_path, jfs_target)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_add_file(
+            writer, str(payload).encode(), names[0].encode())
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        for name in names[1:]:
+            status = writer_lib.peare_writer_create_empty_file(
+                writer, name.encode())
+            assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_replace_file(
+            writer, str(payload).encode(), names[-1].encode())
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_rename_entry(
+            writer, names[-1].encode(), b"/PEARE-CUD-RENAMED.TMP")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_delete_entry(
+            writer, b"/PEARE-CUD-RENAMED.TMP", 0)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        for name in reversed(names[:-1]):
+            status = writer_lib.peare_writer_delete_entry(writer, name.encode(), 0)
+            assert status == 0, writer_lib.peare_writer_last_error(writer)
+        directory = b"/PEARE-CUD-DIR"
+        status = writer_lib.peare_writer_create_directory(writer, directory)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_create_empty_file(
+            writer, directory + b"/EMPTY")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_delete_entry(writer, directory, 1)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_update_finish(writer)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+    after = _jfs_directory_listing(peare_lib, image, "/")
+    assert after == baseline
+
+@pytest.mark.parametrize(("format_id", "variant"), [
+    ("raw-disk", "mbr"), ("raw-disk", "gpt"),
+    ("vhd", "fixed"), ("vhd", "dynamic"),
+    ("vdi", "v0.2-fixed"), ("vdi", "v0.2-dynamic"),
+    ("vdi", "fixed"), ("vdi", "dynamic"),
+    ("vhdx", "fixed"), ("vhdx", "dynamic"),
+    ("vhdx", "fixed-4kn"), ("vhdx", "dynamic-4kn"),
+    ("vmdk", "monolithic-sparse"), ("vmdk", "two-gb-sparse"),
+    ("vmdk", "stream-optimized"), ("vmdk", "monolithic-flat"),
+    ("vmdk", "two-gb-flat"),
+])
+def test_peare_creates_jfs_and_supports_cud(
+        writer_lib, peare_lib, tmp_path, format_id, variant):
+    extension = {"raw-disk": "img", "vhd": "vhd", "vdi": "vdi",
+                 "vhdx": "vhdx", "vmdk": "vmdk"}[format_id]
+    output = tmp_path / f"peare-created-jfs-{format_id}-{variant}.{extension}"
+    source = tmp_path / "jfs-create-source.bin"
+    source_payload = b"JFS create-from-zero ABI payload"
+    source.write_bytes(source_payload)
+    options = _WriterCreateOptions(
+        format_id.encode(), variant.encode(), b"jfs")
+    inputs = (_WriterInputFile * 1)(
+        (str(source).encode(), b"PEARE.TXT"))
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        status = writer_lib.peare_writer_add_files_to_ex(
+            writer, str(output).encode(), C.byref(options), 0, inputs, 1)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    targets = _fat_writer_targets(writer_lib, output)
+    assert len(targets) == 1 and "JFS" in targets[0], targets
+    capabilities = C.c_uint32(0)
+    assert writer_lib.peare_writer_get_update_capabilities(
+        str(output).encode(), 0, C.byref(capabilities)) == 0
+    assert capabilities.value == 0x3f
+
+    before = {
+        row["path"]: row["sha256"]
+        for row in _disk_filesystem_tree(peare_lib, output, "JFS", max_depth=2)
+    }
+    readme = next(path for path in before if _fat_path_matches(path, "PEARE.TXT"))
+    assert before[readme] == hashlib.sha256(source_payload).hexdigest()
+
+    cud = _fat_writer_cud(writer_lib, output, tmp_path)
+    after = {
+        row["path"]: row["sha256"]
+        for row in _disk_filesystem_tree(peare_lib, output, "JFS", max_depth=2)
+    }
+    assert readme in after and after[readme] == before[readme]
+    final = next(path for path in after
+                 if _fat_path_matches(path, cud["final_name"]))
+    assert after[final] == hashlib.sha256(cud["replacement_payload"]).hexdigest()
 
 def test_chr_ext2_cud_operations_on_disposable_copy(writer_lib, peare_lib, tmp_path):
     sample = os.environ.get("PEARE_EXT_DISK_TEST_IMAGE")
@@ -14705,6 +14825,102 @@ def test_chr_7207_ext4_cud_on_multi_extent_vmdk(
         raw_result, 2048 * 512, (partition_start - 2048) * 512) == \
         _sha256_file_range(sample, 2048 * 512, (partition_start - 2048) * 512)
     assert _sha256_file(sample) == original_hash
+
+def _jfs_directory_listing(peare_lib, image, path):
+    opener = peare_lib.open_file(str(image))
+    assert opener is not None
+    api = peare_lib._lib
+    current = opener
+    owned_openers = []
+    owned_sources = []
+    owned_resources = []
+    try:
+        partition = None
+        for folder in range(current.folder_count()):
+            for index in range(current.resource_count(folder)):
+                resource = po._HANDLE()
+                if api.peare_opener_open_resource_at(
+                        current._h, folder, index, C.byref(resource)) != 0:
+                    continue
+                context = po._Context()
+                if api.peare_resource_get_context(resource, C.byref(context)) != 0:
+                    api.peare_resource_destroy(resource)
+                    continue
+                is_jfs = (bool(context.is_container) and
+                          po.CONTAINER_NAMES.get(context.container_format) == "JFS")
+                api.peare_resource_context_free(C.byref(context))
+                if is_jfs:
+                    partition = resource
+                    break
+                api.peare_resource_destroy(resource)
+            if partition:
+                break
+        assert partition is not None
+        owned_resources.append(partition)
+        source = po._HANDLE()
+        assert api.peare_resource_get_source(partition, C.byref(source)) == 0
+        owned_sources.append(source)
+        current = peare_lib._open_source(source)
+        assert current is not None
+        owned_openers.append(current)
+        components = [component for component in
+                      path.strip("/\\").replace("\\", "/").split("/")
+                      if component]
+        for component in components:
+            directory = None
+            for folder in range(current.folder_count()):
+                for index in range(current.resource_count(folder)):
+                    resource = po._HANDLE()
+                    if api.peare_opener_open_resource_at(
+                            current._h, folder, index, C.byref(resource)) != 0:
+                        continue
+                    context = po._Context()
+                    if api.peare_resource_get_context(resource, C.byref(context)) != 0:
+                        api.peare_resource_destroy(resource)
+                        continue
+                    name = context.identifier_utf8.to_bytes().decode(
+                        "utf-8", "replace")
+                    is_directory = (bool(context.is_container) and
+                                    context.type_utf8.to_bytes().decode(
+                                        "utf-8", "replace") == "JFS_DIR")
+                    api.peare_resource_context_free(C.byref(context))
+                    if name.casefold() == component.casefold() and is_directory:
+                        directory = resource
+                        break
+                    api.peare_resource_destroy(resource)
+                if directory:
+                    break
+            assert directory is not None, f"JFS directory not found: {component}"
+            owned_resources.append(directory)
+            source = po._HANDLE()
+            assert api.peare_resource_get_source(directory, C.byref(source)) == 0
+            owned_sources.append(source)
+            current = peare_lib._open_source(source)
+            assert current is not None
+            owned_openers.append(current)
+        result = {}
+        for folder in range(current.folder_count()):
+            for index in range(current.resource_count(folder)):
+                resource = po._HANDLE()
+                if api.peare_opener_open_resource_at(
+                        current._h, folder, index, C.byref(resource)) != 0:
+                    continue
+                context = po._Context()
+                if api.peare_resource_get_context(resource, C.byref(context)) == 0:
+                    name = context.identifier_utf8.to_bytes().decode(
+                        "utf-8", "replace")
+                    result[name] = int(context.data_size)
+                    api.peare_resource_context_free(C.byref(context))
+                api.peare_resource_destroy(resource)
+        return result
+    finally:
+        for child in reversed(owned_openers):
+            child.close()
+        for source in owned_sources:
+            api.peare_source_destroy(source)
+        for resource in owned_resources:
+            api.peare_resource_destroy(resource)
+        opener.close()
 
 def _disk_filesystem_tree(peare_lib, image, filesystem, max_depth=8):
     opener = peare_lib.open_file(str(image))

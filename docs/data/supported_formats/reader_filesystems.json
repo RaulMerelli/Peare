@@ -1,0 +1,287 @@
+{
+  "id": "reader_filesystems",
+  "section": "Reader and Writer",
+  "title": "Filesystems",
+  "columns": [
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    },
+    {
+      "key": "read",
+      "label": "Read",
+      "alignment": "right"
+    },
+    {
+      "key": "write",
+      "label": "Write",
+      "alignment": "right"
+    }
+  ],
+  "rows": [
+    {
+      "format": "FAT file system",
+      "description": "FAT12, FAT16, and FAT32",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "format": "exFAT file system",
+      "description": "exFAT 1.0",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "format": "NTFS file system",
+      "description": "NTFS 1.0, 1.1, 1.2, and 3.1 validated on 512-byte sectors; named `$DATA` streams. NTFS 1.0 validation covers opening and enumerating an empty volume.",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "format": "Ext2 file system",
+      "description": "Ext2 volumes",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "format": "Ext3 file system",
+      "description": "Ext3 volumes",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "format": "Ext4 file system",
+      "description": "Ext4 volumes with supported feature flags",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "format": "XFS file system",
+      "description": "XFS versions 4 and 5",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "JFS file system",
+      "description": "JFS1 versions 1 and 2",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "format": "HPFS file system",
+      "description": "OS/2 HPFS",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Btrfs file system",
+      "description": "Single-device volumes",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "SquashFS file system",
+      "description": "SquashFS version 4",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "CramFS file system",
+      "description": "[CramFS](formats/CRAMFS.md): both byte orders, boot padding, shifted roots, extended block pointers, XIP and holes",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "LittleFS file system",
+      "description": "On-disk 1.1, 2.0 and 2.1, standalone block images; see [LittleFS](formats/LITTLEFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "SPIFFS file system",
+      "description": "Standalone flash images with 16-bit object and page indices; see [SPIFFS](formats/SPIFFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "JFFS2 file system",
+      "description": "Standalone flash images; see [JFFS2](formats/JFFS2.md) for codec and verification coverage",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "JFFS file system",
+      "description": "Version 1 flash images; see [JFFS](formats/JFFS.md) for coverage",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "EROFS file system",
+      "description": "Block and chunk layouts, compressed extents, fragments and metadata boxes; see [EROFS](formats/EROFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "F2FS file system",
+      "description": "Checkpoint, NAT, inline and indexed data, sparse files and compressed clusters; see [F2FS](formats/F2FS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "MINIX file system",
+      "description": "V1, V2 and V3; see [MINIX](formats/MINIX.md) for coverage",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "ROMFS file system",
+      "description": "Standard big-endian ROMFS; see [ROMFS](formats/ROMFS.md) for coverage",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "System V BFS file system",
+      "description": "UnixWare boot filesystem; see [System V BFS](formats/SYSV_BFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "BeFS file system",
+      "description": "BeOS R3.1, R4.5 and R5 x86 samples; 1 KiB blocks; see [BeFS](formats/BEFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Microsoft ReFS file system",
+      "description": "ReFS 3.4, sampled 4 KiB-cluster linear containers; see [ReFS](formats/REFS.md) for scope and limits",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "QNX 4 file system",
+      "description": "512-byte volumes; see [QNX 4](formats/QNX4.md) for verified coverage",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "QNX 6 Power-Safe file system",
+      "description": "See [QNX 6](formats/QNX6.md) for verified coverage and limits",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "ProDOS file system",
+      "description": "Raw ProDOS block-order and DOS 3.3 sector-order images; seedling, sapling, tree, and GS/OS forks; see [ProDOS](formats/PRODOS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Apple Pascal file system",
+      "description": "UCSD Apple Pascal contiguous files in block-order and 140/160 KiB DOS-order images; see [Apple Pascal](formats/APPLE_PASCAL.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Apple II CP/M file system",
+      "description": "140 KiB SoftCard and 800 KiB CP/AM layouts; see [Apple II CP/M](formats/APPLE_CPM.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "HFS file system",
+      "description": "Classic Macintosh HFS, data and resource forks, overflow extents; see [HFS](formats/HFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "MFS file system",
+      "description": "Macintosh MFS flat volumes, data and resource forks; see [MFS](formats/MFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Apple DOS file system",
+      "description": "DOS 3.2/3.3; 13-, 16-, and 32-sector geometries including tested 50-track/32-sector and 80-track/16-sector images; see [Apple DOS](formats/APPLE_DOS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Acorn DFS file system",
+      "description": "Standard Acorn DFS 40/80-track SSD and DSD images, interleaved and sequential side layouts; see [Acorn DFS](formats/ACORN_DFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Watford DFS file system",
+      "description": "Watford extended catalogue, up to 62 files; 40/80-track SSD and DSD, interleaved and sequential side layouts; see [Watford DFS](formats/WATFORD_DFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Acorn ADFS file system",
+      "description": "Old-map S/M/L and D formats; zoned-map E/F/G and E+/F+/G+; interleaved and sequential 640 KiB layouts; see [Acorn ADFS](formats/ADFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "HFS+ / HFSX file system",
+      "description": "Standalone HFS+/HFSX and HFS-wrapped HFS+; see [HFS](formats/HFS.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "UDF file system",
+      "description": "UDF Type 1 partitions",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "UFS1 file system",
+      "description": "Traditional UFS1 layout, including Solaris/SPARC big-endian volumes",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "UFS2 / FFS2 file system",
+      "description": "BSD disklabel and GPT volumes, including FreeBSD UFS2",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Linux swap",
+      "description": "Versions 1 and 2",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Linux LVM2",
+      "description": "Single-PV linear and striped volumes",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Linux MD RAID",
+      "description": "RAID1, metadata versions 0.90 and 1.x",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "Windows Dynamic Disk",
+      "description": "Concatenated and striped LDM volumes",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "format": "PlayStation 2 ROMDIR / IOPRP",
+      "description": "BIOS and reboot-image file systems",
+      "read": "Yes",
+      "write": "No"
+    }
+  ]
+}

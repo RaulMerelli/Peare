@@ -1,0 +1,195 @@
+{
+  "id": "reader_virtual_hard_disks",
+  "section": "Reader and Writer",
+  "title": "Virtual Hard Disks",
+  "columns": [
+    {
+      "key": "extension",
+      "label": "Extension",
+      "alignment": "left"
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    },
+    {
+      "key": "read",
+      "label": "Read",
+      "alignment": "right"
+    },
+    {
+      "key": "write",
+      "label": "Write",
+      "alignment": "right"
+    }
+  ],
+  "rows": [
+    {
+      "extension": "`.vmdk`",
+      "format": "monolithicSparse",
+      "description": "Sparse extent, versions 1 and 2",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vmdk`",
+      "format": "twoGbMaxExtentSparse",
+      "description": "Split sparse extents, versions 1 and 2",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vmdk`",
+      "format": "monolithicFlat",
+      "description": "Monolithic flat extent",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vmdk`",
+      "format": "twoGbMaxExtentFlat",
+      "description": "Split flat extents",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vmdk`",
+      "format": "streamOptimized",
+      "description": "Version 3 compressed extent",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vhd`",
+      "format": "Fixed",
+      "description": "Fixed disk",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vhd`",
+      "format": "Dynamic",
+      "description": "Dynamic disk",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vhd`",
+      "format": "Differencing",
+      "description": "Differencing disk",
+      "read": "No",
+      "write": "No"
+    },
+    {
+      "extension": "`.vhdx`",
+      "format": "Fixed",
+      "description": "Fixed disk with 512-byte or 4Kn logical sectors",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vhdx`",
+      "format": "Dynamic",
+      "description": "Dynamic disk with 512-byte or 4Kn logical sectors",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vhdx`",
+      "format": "Differencing / dirty log",
+      "description": "Differencing disks and dirty-log recovery",
+      "read": "No",
+      "write": "No"
+    },
+    {
+      "extension": "`.vdi`",
+      "format": "Version 0.2, type 2",
+      "description": "Legacy fixed/preallocated image",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vdi`",
+      "format": "Version 0.2, type 1",
+      "description": "Legacy normal/dynamic image",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vdi`",
+      "format": "Version 1.1, type 2",
+      "description": "Fixed/preallocated image",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vdi`",
+      "format": "Version 1.1, type 1",
+      "description": "Normal/dynamic image",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "`.vdi`",
+      "format": "Types 3 and 4",
+      "description": "Undo and differencing images require a parent",
+      "read": "No",
+      "write": "No"
+    },
+    {
+      "extension": "`.qcow`",
+      "format": "QEMU disk image",
+      "description": "Version 1",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.qcow2`",
+      "format": "QEMU disk image",
+      "description": "Versions 2 and 3",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.qed`",
+      "format": "QEMU Enhanced Disk",
+      "description": "Sparse clusters, zero clusters and local backing chains; see [QED](formats/QED.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.cow`",
+      "format": "Legacy QEMU / UML COW",
+      "description": "Sector bitmap and local backing chains; see [COW](formats/COW.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.cloop`, `.ci`, `.uci`, or no suffix",
+      "format": "Compressed loop",
+      "description": "Historical indexes and V2/V4 block layouts; see [cloop](formats/CLOOP.md)",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.img`, `.redolog`, or no suffix",
+      "format": "Bochs disk",
+      "description": "Sparse, growing, undoable and volatile redologs; flat images use raw disk detection. See [Bochs](formats/BOCHS.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.hdd`",
+      "format": "Parallels disk image",
+      "description": "Expandable sparse disk images",
+      "read": "Yes",
+      "write": "No"
+    }
+  ]
+}

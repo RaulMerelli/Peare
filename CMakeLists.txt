@@ -1159,6 +1159,8 @@ add_library(PeareWriter SHARED
     src/opener/compression/third_party/lzma/Bcj2.c
     src/writer/formats/ExtVolumeUpdate.h
     src/writer/formats/ExtVolumeUpdate.cpp
+    src/writer/formats/JfsVolumeUpdate.h
+    src/writer/formats/JfsVolumeUpdate.cpp
     src/writer/formats/NtfsVolumeUpdate.h
     src/writer/formats/NtfsVolumeUpdate.cpp
     src/writer/formats/VhdxImageWriter.h

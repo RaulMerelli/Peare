@@ -8446,12 +8446,19 @@ const char* peare_writer_create_empty_extensions(const char* formatIdUtf8) {
 
 size_t peare_writer_create_filesystem_count(const char* formatIdUtf8) {
     if (!formatIdUtf8) return 0;
-    return std::strcmp(formatIdUtf8, "vhd") == 0 ||
+    const bool disk = std::strcmp(formatIdUtf8, "vhd") == 0 ||
            std::strcmp(formatIdUtf8, "vdi") == 0 ||
            std::strcmp(formatIdUtf8, "vhdx") == 0 ||
            std::strcmp(formatIdUtf8, "vmdk") == 0 ||
-           std::strcmp(formatIdUtf8, "raw-disk") == 0 ? 8 :
-           std::strcmp(formatIdUtf8, "floppy") == 0 ? 1 : 0;
+           std::strcmp(formatIdUtf8, "raw-disk") == 0;
+    if (disk) {
+#ifdef PEARE_NTFS_WRITER
+        return 9;
+#else
+        return 8;
+#endif
+    }
+    return std::strcmp(formatIdUtf8, "floppy") == 0 ? 1 : 0;
 }
 
 peare_writer_status peare_writer_get_create_filesystem(
@@ -8465,14 +8472,16 @@ peare_writer_status peare_writer_get_create_filesystem(
 #ifdef PEARE_NTFS_WRITER
         {"ntfs", "NTFS"},
 #endif
-        {"ext2", "Ext2"}, {"ext3", "Ext3"}, {"ext4", "Ext4"}
+        {"ext2", "Ext2"}, {"ext3", "Ext3"}, {"ext4", "Ext4"},
+        {"jfs", "JFS (OS/2-compatible)"}
     };
     if (std::strcmp(formatIdUtf8, "floppy") == 0) {
         if (index != 0) return PEARE_WRITER_INVALID_ARGUMENT;
         *outFilesystem = {"fat12", "FAT12"};
         return PEARE_WRITER_OK;
     }
-    if (index >= 8) return PEARE_WRITER_INVALID_ARGUMENT;
+    if (index >= peare_writer_create_filesystem_count(formatIdUtf8))
+        return PEARE_WRITER_INVALID_ARGUMENT;
     *outFilesystem = filesystems[index];
     return PEARE_WRITER_OK;
 }
@@ -9804,6 +9813,16 @@ peare_writer_status peare_writer_get_update_capabilities(
             return PEARE_WRITER_OK;
         }
         if (peare_writer_add_target_count(containerPathUtf8)) {
+            const std::vector<peare::writer::DiskImageTarget> targets =
+                peare::writer::DiskImageUpdate::inspectTargets(
+                    QString::fromUtf8(containerPathUtf8));
+            if (targetIndex < targets.size() && targets[targetIndex].jfs) {
+                *outCapabilities |= PEARE_WRITER_CAP_CREATE_DIRECTORY |
+                                    PEARE_WRITER_CAP_UPDATE_FILE |
+                                    PEARE_WRITER_CAP_RENAME_ENTRY |
+                                    PEARE_WRITER_CAP_DELETE_ENTRY;
+                return PEARE_WRITER_OK;
+            }
             setArchiveCapabilities();
             return PEARE_WRITER_OK;
         }

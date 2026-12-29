@@ -7,6 +7,7 @@
 #include "VmdkSplitImageWriter.h"
 #include "NtfsVolumeUpdate.h"
 #include "ExtVolumeUpdate.h"
+#include "JfsVolumeUpdate.h"
 
 #include "third_party/fatfs/ff.h"
 #include "third_party/fatfs/diskio.h"
@@ -78,6 +79,7 @@ using peare::writer::VmdkStreamOptimizedWriter;
 using peare::writer::VmdkImageAccess;
 using peare::writer::VmdkSplitImageWriter;
 using peare::writer::ExtVolumeUpdate;
+using peare::writer::JfsVolumeUpdate;
 
 const qint64 kSectorSize = 512;
 const qint64 kCopyChunkSize = 1024 * 1024;
@@ -213,6 +215,14 @@ bool ntfsImageMountable(Image* image, qint64 offset, qint64 size) {
     peare_ntfs_io io = {&context, size, ntfsProbeRead<Image>,
                         ntfsProbeWrite, ntfsProbeFlush};
     return peare::writer::NtfsVolumeUpdate::probe(io);
+}
+
+template <typename Image>
+bool jfsImageMountable(Image* image, qint64 offset, qint64 size) {
+    NtfsProbeContext<Image> context = {image, offset, size};
+    peare::writer::peare_jfs_io io = {&context, size, ntfsProbeRead<Image>,
+        ntfsProbeWrite, ntfsProbeFlush};
+    return JfsVolumeUpdate::probe(io);
 }
 
 bool writeAll(QIODevice* output, const char* data, qint64 length) {
@@ -644,6 +654,7 @@ bool createRawPartitionedImage(QFile* file, const QString& layout,
     const bool extFilesystem = filesystem == QStringLiteral("ext2") ||
         filesystem == QStringLiteral("ext3") ||
         filesystem == QStringLiteral("ext4");
+    const bool jfsFilesystem = filesystem == QStringLiteral("jfs");
     entry[0] = extFilesystem ? char(0x00) : char(0x80);
     entry[1] = char(0xfe);
     entry[2] = char(0xff);
@@ -652,6 +663,7 @@ bool createRawPartitionedImage(QFile* file, const QString& layout,
         filesystem == QStringLiteral("fat12") ? char(0x01) :
         filesystem == QStringLiteral("fat16") ? char(0x06) :
         extFilesystem ? char(0x83) :
+        jfsFilesystem ? char(0x35) :
         (filesystem == QStringLiteral("exfat") ||
          filesystem == QStringLiteral("ntfs")) ? char(0x07) : char(0x0c);
     entry[5] = char(0xfe);
@@ -1069,6 +1081,16 @@ bool readDiskVolumeTargets(Image* image,
         targets->push_back(target);
         return true;
     }
+    if (jfsImageMountable(image, 0, image->capacity())) {
+        peare::writer::DiskImageTarget target;
+        target.offset = 0;
+        target.size = image->capacity();
+        target.jfs = true;
+        target.label = QStringLiteral("Whole disk JFS volume (%1 MiB)")
+            .arg(QString::number(target.size / (1024.0 * 1024.0), 'f', 1));
+        targets->push_back(target);
+        return true;
+    }
     bool wholeDiskExt3 = false;
     bool wholeDiskExt4 = false;
     if (extImageMountable(image, 0, image->capacity(), &wholeDiskExt3,
@@ -1283,6 +1305,19 @@ bool readDiskVolumeTargets(Image* image,
             targets->push_back(target);
             continue;
         }
+        if (jfsImageMountable(image, partition.offset, partition.size)) {
+            peare::writer::DiskImageTarget target;
+            target.offset = partition.offset;
+            target.size = partition.size;
+            target.efiSystem = partition.efiSystem;
+            target.jfs = true;
+            target.label = QStringLiteral("%1 partition %2 JFS (%3 MiB)")
+                .arg(protectiveMbr ? QStringLiteral("GPT") : QStringLiteral("MBR"))
+                .arg(partition.number)
+                .arg(QString::number(target.size / (1024.0 * 1024.0), 'f', 1));
+            targets->push_back(target);
+            continue;
+        }
         if (exfatBootRegionsConsistent(image, partition.offset, partition.size,
                                        logicalSectorSize)) {
             peare::writer::DiskImageTarget target;
@@ -1353,11 +1388,11 @@ private:
 bool containsFatTarget(const std::vector<peare::writer::DiskImageTarget>& targets,
                        qint64 offset, qint64 size, bool ntfs = false,
                        bool exfat = false, bool ext = false, bool ext3 = false,
-                       bool ext4 = false) {
+                       bool ext4 = false, bool jfs = false) {
     for (const peare::writer::DiskImageTarget& target : targets)
         if (target.offset == offset && target.size == size && target.ntfs == ntfs &&
             target.exfat == exfat && target.ext == ext && target.ext3 == ext3 &&
-            target.ext4 == ext4)
+            target.ext4 == ext4 && target.jfs == jfs)
             return true;
     return false;
 }
@@ -1694,7 +1729,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
         if (!vmdk->valid() ||
             !readDiskVolumeTargets(vmdk.get(), &candidates, &efiPartitionCount)) return result;
         for (const DiskImageTarget& candidate : candidates) {
-            if (candidate.ntfs || candidate.ext) {
+            if (candidate.ntfs || candidate.ext || candidate.jfs) {
                 result.push_back(candidate);
                 continue;
             }
@@ -1714,7 +1749,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
             readDiskVolumeTargets(&vmdk, &candidates, &efiPartitionCount);
         if (!readTargets) return result;
         for (const DiskImageTarget& candidate : candidates) {
-            if (candidate.ntfs || candidate.ext) {
+            if (candidate.ntfs || candidate.ext || candidate.jfs) {
                 result.push_back(candidate);
                 continue;
             }
@@ -1733,7 +1768,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
         if (!vdi.valid() || !readDiskVolumeTargets(
                 &vdi, &candidates, &efiPartitionCount)) return result;
         for (const DiskImageTarget& candidate : candidates) {
-            if (candidate.ntfs || candidate.ext) {
+            if (candidate.ntfs || candidate.ext || candidate.jfs) {
                 result.push_back(candidate);
                 continue;
             }
@@ -1753,7 +1788,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
             return result;
         Q_UNUSED(efiPartitionCount);
         for (const DiskImageTarget& candidate : candidates) {
-            if (candidate.ntfs || candidate.ext) {
+            if (candidate.ntfs || candidate.ext || candidate.jfs) {
                 result.push_back(candidate);
                 continue;
             }
@@ -1773,7 +1808,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
         int efiPartitionCount = 0;
         if (!readDiskVolumeTargets(&vhd, &candidates, &efiPartitionCount)) return result;
         for (const DiskImageTarget& candidate : candidates) {
-            if (candidate.ntfs || candidate.ext) {
+            if (candidate.ntfs || candidate.ext || candidate.jfs) {
                 result.push_back(candidate);
                 continue;
             }
@@ -1796,7 +1831,7 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
         return result;
     Q_UNUSED(fixedVhd);
     for (const DiskImageTarget& candidate : candidates) {
-        if (candidate.ntfs || candidate.ext) {
+        if (candidate.ntfs || candidate.ext || candidate.jfs) {
             result.push_back(candidate);
             continue;
         }
@@ -2471,6 +2506,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             sourceTargets[targetIndex].ext != target.ext ||
             sourceTargets[targetIndex].ext3 != target.ext3 ||
             sourceTargets[targetIndex].ext4 != target.ext4 ||
+            sourceTargets[targetIndex].jfs != target.jfs ||
             sourceTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = vmdkError.isEmpty()
                 ? QStringLiteral("The selected monolithic sparse VMDK FAT volume changed or is invalid.")
@@ -2493,6 +2529,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             sourceTargets[targetIndex].ext != target.ext ||
             sourceTargets[targetIndex].ext3 != target.ext3 ||
             sourceTargets[targetIndex].ext4 != target.ext4 ||
+            sourceTargets[targetIndex].jfs != target.jfs ||
             sourceTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = vmdkError.isEmpty()
                 ? QStringLiteral("The selected split VMDK FAT volume changed or is invalid.")
@@ -2515,6 +2552,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             sourceTargets[targetIndex].ext != target.ext ||
             sourceTargets[targetIndex].ext3 != target.ext3 ||
             sourceTargets[targetIndex].ext4 != target.ext4 ||
+            sourceTargets[targetIndex].jfs != target.jfs ||
             sourceTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = vdiError.isEmpty()
                 ? QStringLiteral("The selected VDI volume changed or is invalid.") : vdiError;
@@ -2536,6 +2574,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             sourceTargets[targetIndex].ext != target.ext ||
             sourceTargets[targetIndex].ext3 != target.ext3 ||
             sourceTargets[targetIndex].ext4 != target.ext4 ||
+            sourceTargets[targetIndex].jfs != target.jfs ||
             sourceTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = vhdxError.isEmpty() ? QStringLiteral(
                 "The selected VHDX FAT volume changed or is ambiguous.") : vhdxError;
@@ -2558,6 +2597,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             sourceTargets[targetIndex].ext != target.ext ||
             sourceTargets[targetIndex].ext3 != target.ext3 ||
             sourceTargets[targetIndex].ext4 != target.ext4 ||
+            sourceTargets[targetIndex].jfs != target.jfs ||
             sourceTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = vhdError.isEmpty()
                 ? QStringLiteral("The selected dynamic VHD FAT volume changed or is invalid.")
@@ -2577,7 +2617,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
                                 kSectorSize, targetIndex, true) ||
             !containsFatTarget(sourceTargets, volumeOffset, volumeSize,
                                target.ntfs, target.exfat, target.ext, target.ext3,
-                               target.ext4) ||
+                               target.ext4, target.jfs) ||
             targetIndex >= sourceTargets.size() ||
             sourceTargets[targetIndex].xdf != target.xdf) {
             if (error) *error = QStringLiteral(
@@ -2690,6 +2730,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             stagedTargets[targetIndex].ext != target.ext ||
             stagedTargets[targetIndex].ext3 != target.ext3 ||
             stagedTargets[targetIndex].ext4 != target.ext4 ||
+            stagedTargets[targetIndex].jfs != target.jfs ||
             stagedTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = QStringLiteral("The staged monolithic sparse VMDK layout or FAT target changed.");
             return false;
@@ -2710,6 +2751,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             stagedTargets[targetIndex].ext != target.ext ||
             stagedTargets[targetIndex].ext3 != target.ext3 ||
             stagedTargets[targetIndex].ext4 != target.ext4 ||
+            stagedTargets[targetIndex].jfs != target.jfs ||
             stagedTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = vmdkError.isEmpty()
                 ? QStringLiteral("The staged split VMDK layout or FAT target changed.")
@@ -2732,6 +2774,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             stagedTargets[targetIndex].ext != target.ext ||
             stagedTargets[targetIndex].ext3 != target.ext3 ||
             stagedTargets[targetIndex].ext4 != target.ext4 ||
+            stagedTargets[targetIndex].jfs != target.jfs ||
             stagedTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = vdiError.isEmpty()
                 ? QStringLiteral("The staged VDI layout or selected volume changed.") : vdiError;
@@ -2753,6 +2796,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             stagedTargets[targetIndex].ext != target.ext ||
             stagedTargets[targetIndex].ext3 != target.ext3 ||
             stagedTargets[targetIndex].ext4 != target.ext4 ||
+            stagedTargets[targetIndex].jfs != target.jfs ||
             stagedTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = QStringLiteral("The staged VHDX layout changed or the selected volume is ambiguous.");
             return false;
@@ -2772,6 +2816,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             stagedTargets[targetIndex].ext != target.ext ||
             stagedTargets[targetIndex].ext3 != target.ext3 ||
             stagedTargets[targetIndex].ext4 != target.ext4 ||
+            stagedTargets[targetIndex].jfs != target.jfs ||
             stagedTargets[targetIndex].exfat != target.exfat) {
             if (error) *error = QStringLiteral("The staged dynamic VHD layout or FAT target changed.");
             return false;
@@ -2787,7 +2832,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
                                 kSectorSize, targetIndex, true) ||
             !containsFatTarget(stagedTargets, volumeOffset, volumeSize,
                                target.ntfs, target.exfat, target.ext, target.ext3,
-                               target.ext4) ||
+                               target.ext4, target.jfs) ||
             targetIndex >= stagedTargets.size() ||
             stagedTargets[targetIndex].xdf != target.xdf) {
             if (error) *error = QStringLiteral("The staged image layout is invalid or ambiguous.");
@@ -2798,6 +2843,8 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     std::unique_ptr<NtfsVolumeUpdate> ntfsUpdate;
     std::unique_ptr<DiskImageIoContext> extContext;
     std::unique_ptr<ExtVolumeUpdate> extUpdate;
+    std::unique_ptr<DiskImageIoContext> jfsContext;
+    std::unique_ptr<JfsVolumeUpdate> jfsUpdate;
     if (target.ntfs) {
         ntfsContext.reset(new (std::nothrow) DiskImageIoContext);
         if (!ntfsContext) {
@@ -2871,6 +2918,32 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
         if (!extUpdate->begin(io, error,
                 extJournalSize_ ? &journalIo : nullptr)) return false;
         extJournalContext_ = std::move(journalContext);
+    } else if (target.jfs) {
+        if (extJournalSize_) {
+            if (error) *error = QStringLiteral(
+                "An external journal range is valid only for an Ext volume.");
+            return false;
+        }
+        jfsContext.reset(new (std::nothrow) DiskImageIoContext);
+        jfsUpdate.reset(new (std::nothrow) JfsVolumeUpdate);
+        if (!jfsContext || !jfsUpdate) {
+            if (error) *error = QStringLiteral("Could not allocate the JFS volume writer.");
+            return false;
+        }
+        jfsContext->file = staging.get();
+        jfsContext->offset = volumeOffset;
+        jfsContext->size = volumeSize;
+        jfsContext->vhdx = stagedVhdx.get();
+        jfsContext->vhd = stagedVhd.get();
+        jfsContext->vdi = stagedVdi.get();
+        jfsContext->vmdk = stagedVmdk.get();
+        peare_jfs_io io = {jfsContext.get(), volumeSize, ntfsImageRead,
+                           ntfsImageWrite, ntfsImageFlush};
+        if (!jfsUpdate->begin(io, error)) {
+            if (error && error->isEmpty())
+                *error = QStringLiteral("The selected JFS volume could not be opened for update.");
+            return false;
+        }
     } else {
         if (extJournalSize_) {
             if (error) *error = QStringLiteral(
@@ -2888,6 +2961,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     if (externalWriteGuard && !externalWriteGuard->matches(originalHash.result())) {
         if (ntfsUpdate) ntfsUpdate->abort();
         if (extUpdate) extUpdate->abort();
+        if (jfsUpdate) jfsUpdate->abort();
         if (error) *error = QStringLiteral(
             "The image changed while it was being staged or could not be write-guarded.");
         return false;
@@ -2910,8 +2984,12 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     ntfsUpdate_ = std::move(ntfsUpdate);
     extContext_ = std::move(extContext);
     extUpdate_ = std::move(extUpdate);
+    jfsContext_ = std::move(jfsContext);
+    jfsUpdate_ = std::move(jfsUpdate);
     ntfsVolume_ = target.ntfs;
     extVolume_ = target.ext;
+    jfsVolume_ = target.jfs;
+    jfsDirty_ = false;
     extJournalOffset_ = 0;
     extJournalSize_ = 0;
     splitVmdk_ = splitVmdkSource;
@@ -2937,6 +3015,13 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
     const bool xdfFloppyCreate = floppy && variant == QStringLiteral("xdf-1.84m");
     const bool rawDisk = formatId == QStringLiteral("raw-disk");
     const bool vdiCreate = formatId == QStringLiteral("vdi");
+    const bool partitionedJfsCreate = filesystem == QStringLiteral("jfs") &&
+        !rawDisk && !rawFat && !floppy &&
+        (formatId == QStringLiteral("vhd") || vdiCreate ||
+         formatId == QStringLiteral("vmdk") ||
+         (formatId == QStringLiteral("vhdx") &&
+          variant != QStringLiteral("fixed-4kn") &&
+          variant != QStringLiteral("dynamic-4kn")));
     const bool splitVmdkCreate = formatId == QStringLiteral("vmdk") &&
         variant == QStringLiteral("two-gb-sparse");
     const bool flatVmdkCreate = formatId == QStringLiteral("vmdk") &&
@@ -2971,7 +3056,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         filesystem == QStringLiteral("fat16") || filesystem == QStringLiteral("fat32") ||
         filesystem == QStringLiteral("exfat") || filesystem == QStringLiteral("ntfs") ||
         filesystem == QStringLiteral("ext2") || filesystem == QStringLiteral("ext3") ||
-        filesystem == QStringLiteral("ext4");
+        filesystem == QStringLiteral("ext4") || filesystem == QStringLiteral("jfs");
     if (!rawFat && !floppy && !supportedFilesystem) {
         if (error) *error = QStringLiteral("The requested virtual disk filesystem is not supported.");
         return false;
@@ -2999,6 +3084,8 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
     } else if (filesystem == QStringLiteral("ext2") ||
                filesystem == QStringLiteral("ext3") ||
                filesystem == QStringLiteral("ext4")) {
+        imageSize = 128 * 1024 * 1024;
+    } else if (filesystem == QStringLiteral("jfs")) {
         imageSize = 128 * 1024 * 1024;
     }
     if (rawFat && !supportedFilesystem) {
@@ -3037,15 +3124,28 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         if (error) *error = staging->errorString();
         return false;
     }
+    QByteArray jfsPartitionTable;
+    if (partitionedJfsCreate) {
+        if (!createRawPartitionedImage(staging.get(), QStringLiteral("mbr"),
+                filesystem, imageSize, &containerSize, &volumeOffset, error) ||
+            !staging->seek(0)) return false;
+        jfsPartitionTable = staging->read(kSectorSize);
+        if (jfsPartitionTable.size() != kSectorSize) {
+            if (error) *error = QStringLiteral("Cannot prepare the JFS partition table.");
+            return false;
+        }
+    }
     std::unique_ptr<VhdxImageWriter> newVhdx;
     std::unique_ptr<VhdImageWriter> newVhd;
     std::unique_ptr<VdiImageWriter> newVdi;
     std::unique_ptr<VmdkImageAccess> newVmdk;
     std::unique_ptr<DiskImageIoContext> extContext;
     std::unique_ptr<ExtVolumeUpdate> extUpdate;
+    std::unique_ptr<DiskImageIoContext> jfsContext;
+    std::unique_ptr<JfsVolumeUpdate> jfsUpdate;
     bool initialized = false;
     if (rawFat || floppy || splitVmdkCreate || flatVmdkCreate) {
-        initialized = staging->resize(imageSize);
+        initialized = staging->resize(containerSize);
     } else if (rawDisk) {
         initialized = createRawPartitionedImage(staging.get(), variant, filesystem,
                                                 imageSize, &containerSize,
@@ -3101,6 +3201,26 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
             *error = QStringLiteral("The requested virtual disk variant is not supported.");
         return false;
     }
+    if (!jfsPartitionTable.isEmpty()) {
+        bool partitionWritten = false;
+        if (splitVmdkCreate || flatVmdkCreate) {
+            partitionWritten = writeAt(staging.get(), 0, jfsPartitionTable);
+        } else {
+            DiskImageIoContext partitionContext = {};
+            partitionContext.file = staging.get();
+            partitionContext.size = containerSize;
+            partitionContext.vhdx = newVhdx.get();
+            partitionContext.vhd = newVhd.get();
+            partitionContext.vdi = newVdi.get();
+            partitionContext.vmdk = newVmdk.get();
+            partitionWritten = ntfsImageWrite(&partitionContext, 0,
+                jfsPartitionTable.constData(), jfsPartitionTable.size()) != 0;
+        }
+        if (!partitionWritten) {
+            if (error) *error = QStringLiteral("Cannot write the JFS partition table.");
+            return false;
+        }
+    }
     if (!staging->flush()) {
         if (error) *error = staging->errorString();
         return false;
@@ -3108,6 +3228,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
     FRESULT formatted = FR_DISK_ERR;
     bool ntfsFormatted = false;
     bool extFormatted = false;
+    bool jfsFormatted = false;
     if (filesystem == QStringLiteral("ntfs")) {
 #ifdef PEARE_NTFS_WRITER
         DiskImageIoContext context = {};
@@ -3154,6 +3275,24 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         const bool ext4 = filesystem == QStringLiteral("ext4");
         extFormatted = ExtVolumeUpdate::format(io, ext3, ext4, error);
         if (!extFormatted) return false;
+    } else if (filesystem == QStringLiteral("jfs")) {
+        jfsContext.reset(new (std::nothrow) DiskImageIoContext);
+        jfsUpdate.reset(new (std::nothrow) JfsVolumeUpdate);
+        if (!jfsContext || !jfsUpdate) {
+            if (error) *error = QStringLiteral("Could not allocate the JFS volume writer.");
+            return false;
+        }
+        jfsContext->file = staging.get();
+        jfsContext->offset = volumeOffset;
+        jfsContext->size = imageSize;
+        jfsContext->vhdx = newVhdx.get();
+        jfsContext->vhd = newVhd.get();
+        jfsContext->vdi = newVdi.get();
+        jfsContext->vmdk = newVmdk.get();
+        peare_jfs_io io = {jfsContext.get(), imageSize, ntfsImageRead,
+                           ntfsImageWrite, ntfsImageFlush};
+        jfsFormatted = JfsVolumeUpdate::formatEmpty(io, error);
+        if (!jfsFormatted || !jfsUpdate->begin(io, error)) return false;
     } else {
         QMutexLocker locker(&g_fatMutex);
         g_device = staging.get();
@@ -3184,7 +3323,7 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         g_writeEnabled = false;
         g_logicalSectorSize = kSectorSize;
     }
-    if (!ntfsFormatted && !extFormatted && formatted != FR_OK) {
+    if (!ntfsFormatted && !extFormatted && !jfsFormatted && formatted != FR_OK) {
         if (error) *error = fatError(QStringLiteral("Format FAT image"), formatted);
         return false;
     }
@@ -3206,7 +3345,8 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
                    filesystem != QStringLiteral("ntfs") &&
                    filesystem != QStringLiteral("ext2") &&
                    filesystem != QStringLiteral("ext3") &&
-                   filesystem != QStringLiteral("ext4")) {
+                   filesystem != QStringLiteral("ext4") &&
+                   filesystem != QStringLiteral("jfs")) {
             qToLittleEndian<quint32>(quint32(volumeOffset / kSectorSize),
                                      reinterpret_cast<uchar*>(boot.data() + 28));
         }
@@ -3268,6 +3408,17 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
             if (error) *error = QStringLiteral("The newly formatted Ext volume failed validation.");
             return false;
         }
+    } else if (filesystem == QStringLiteral("jfs")) {
+        peare_jfs_io io = {jfsContext.get(), imageSize, ntfsImageRead,
+                           ntfsImageWrite, ntfsImageFlush};
+        JfsVolumeInfo formattedJfs;
+        if (!JfsVolumeUpdate::probe(io, &formattedJfs, error) ||
+            formattedJfs.version != 1 || !formattedJfs.os2CaseInsensitive ||
+            !jfsUpdate || !jfsUpdate->active()) {
+            if (error && error->isEmpty())
+                *error = QStringLiteral("The newly formatted JFS volume failed validation.");
+            return false;
+        }
     } else {
         MountedVolume volume(staging.get(), imageSize, volumeOffset,
                              newVhdx.get(), newVhd.get(), newVdi.get(), newVmdk.get(), false,
@@ -3318,6 +3469,9 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
         peare_ext_io io = {extContext.get(), imageSize, ntfsImageRead,
                             ntfsImageWrite, ntfsImageFlush};
         if (!extUpdate->begin(io, error)) return false;
+    } else if (filesystem != QStringLiteral("jfs")) {
+        jfsUpdate.reset();
+        jfsContext.reset();
     }
     imagePath_ = imagePath;
     staging_ = std::move(staging);
@@ -3342,10 +3496,13 @@ bool DiskImageUpdate::beginNew(const QString& imagePath, const QString& formatId
     ntfsUpdate_ = std::move(ntfsUpdate);
     extContext_ = std::move(extContext);
     extUpdate_ = std::move(extUpdate);
+    jfsContext_ = std::move(jfsContext);
+    jfsUpdate_ = std::move(jfsUpdate);
     ntfsVolume_ = filesystem == QStringLiteral("ntfs");
     extVolume_ = filesystem == QStringLiteral("ext2") ||
                  filesystem == QStringLiteral("ext3") ||
                  filesystem == QStringLiteral("ext4");
+    jfsVolume_ = filesystem == QStringLiteral("jfs");
     vmdkSplitCreate_ = splitVmdkCreate;
     vmdkFlatCreateMode_ = variant == QStringLiteral("monolithic-flat") ? 1 :
                           variant == QStringLiteral("two-gb-flat") ? 2 : 0;
@@ -3373,6 +3530,30 @@ bool DiskImageUpdate::addFile(const QString& sourcePath, const QByteArray& entry
         if (extUpdate_) return extUpdate_->addFile(sourcePath, entryNameUtf8, error);
         if (error) *error = QStringLiteral("No active Ext writer is available.");
         return false;
+    }
+    if (jfsVolume_) {
+        if (!jfsUpdate_) {
+            if (error) *error = QStringLiteral("No active JFS writer is available.");
+            return false;
+        }
+        QFile source(sourcePath);
+        if (!source.open(QIODevice::ReadOnly) || source.size() < 0) {
+            if (error) *error = source.errorString().isEmpty()
+                ? QStringLiteral("The JFS source size is invalid.") : source.errorString();
+            return false;
+        }
+        const qint64 sourceSize = source.size();
+        if (!jfsUpdate_->createEmptyFile(entryNameUtf8, error)) return false;
+        if (!jfsUpdate_->replaceFileFromDevice(entryNameUtf8, &source,
+                static_cast<std::uint64_t>(sourceSize), error)) {
+            QString rollbackError;
+            if (!jfsUpdate_->removeInlineEntry(entryNameUtf8, false,
+                                                &rollbackError) && error)
+                *error += QStringLiteral(" Rollback failed: %1").arg(rollbackError);
+            return false;
+        }
+        jfsDirty_ = true;
+        return true;
     }
     QString path;
     if (!normalizeFatPath(entryNameUtf8, &path, error)) return false;
@@ -3456,6 +3637,15 @@ bool DiskImageUpdate::createDirectory(const QByteArray& entryNameUtf8, QString* 
         if (error) *error = QStringLiteral("No active Ext writer is available.");
         return false;
     }
+    if (jfsVolume_) {
+        if (!jfsUpdate_) {
+            if (error) *error = QStringLiteral("No active JFS writer is available.");
+            return false;
+        }
+        if (!jfsUpdate_->createDirectory(entryNameUtf8, error)) return false;
+        jfsDirty_ = true;
+        return true;
+    }
     QString path;
     if (!normalizeFatPath(entryNameUtf8, &path, error)) return false;
     if (!staging_->flush() || !staging_->seek(0)) {
@@ -3490,6 +3680,23 @@ bool DiskImageUpdate::replaceFile(const QString& sourcePath,
         if (extUpdate_) return extUpdate_->replaceFile(sourcePath, entryNameUtf8, error);
         if (error) *error = QStringLiteral("No active Ext writer is available.");
         return false;
+    }
+    if (jfsVolume_) {
+        if (!jfsUpdate_) {
+            if (error) *error = QStringLiteral("No active JFS writer is available.");
+            return false;
+        }
+        QFile source(sourcePath);
+        if (!source.open(QIODevice::ReadOnly) || source.size() < 0) {
+            if (error) *error = source.errorString().isEmpty()
+                ? QStringLiteral("The JFS source size is invalid.") : source.errorString();
+            return false;
+        }
+        const qint64 sourceSize = source.size();
+        if (!jfsUpdate_->replaceFileFromDevice(entryNameUtf8, &source,
+                static_cast<std::uint64_t>(sourceSize), error)) return false;
+        jfsDirty_ = true;
+        return true;
     }
     QFile source(sourcePath);
     if (!source.open(QIODevice::ReadOnly)) {
@@ -3561,6 +3768,35 @@ bool DiskImageUpdate::renameEntry(const QByteArray& entryNameUtf8,
         if (error) *error = QStringLiteral("No active Ext writer is available.");
         return false;
     }
+    if (jfsVolume_) {
+        if (!jfsUpdate_) {
+            if (error) *error = QStringLiteral("No active JFS writer is available.");
+            return false;
+        }
+        QString oldPath = QString::fromUtf8(entryNameUtf8.constData(),
+                                             entryNameUtf8.size());
+        QString newPath = QString::fromUtf8(newEntryNameUtf8.constData(),
+                                             newEntryNameUtf8.size());
+        oldPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
+        newPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
+        const int oldSeparator = oldPath.lastIndexOf(QLatin1Char('/'));
+        const int newSeparator = newPath.lastIndexOf(QLatin1Char('/'));
+        const QString oldParent = oldSeparator < 0 ? QString()
+            : oldPath.left(oldSeparator);
+        const QString newParent = newSeparator < 0 ? oldParent
+            : newPath.left(newSeparator);
+        if (QString::compare(oldParent, newParent, Qt::CaseInsensitive) != 0) {
+            if (error) *error = QStringLiteral(
+                "Moving a JFS entry between directories is not implemented yet.");
+            return false;
+        }
+        const QByteArray newName = (newSeparator < 0 ? newPath
+            : newPath.mid(newSeparator + 1)).toUtf8();
+        if (!jfsUpdate_->renameInlineEntry(entryNameUtf8, newName, error))
+            return false;
+        jfsDirty_ = true;
+        return true;
+    }
     QString oldPath, newPath;
     if (!normalizeFatPath(entryNameUtf8, &oldPath, error) ||
         !normalizeFatPath(newEntryNameUtf8, &newPath, error)) return false;
@@ -3606,6 +3842,16 @@ bool DiskImageUpdate::deleteEntry(const QByteArray& entryNameUtf8, bool recursiv
         if (extUpdate_) return extUpdate_->deleteEntry(entryNameUtf8, recursive, error);
         if (error) *error = QStringLiteral("No active Ext writer is available.");
         return false;
+    }
+    if (jfsVolume_) {
+        if (!jfsUpdate_) {
+            if (error) *error = QStringLiteral("No active JFS writer is available.");
+            return false;
+        }
+        if (!jfsUpdate_->removeInlineEntry(entryNameUtf8, recursive, error))
+            return false;
+        jfsDirty_ = true;
+        return true;
     }
     QString path;
     if (!normalizeFatPath(entryNameUtf8, &path, error)) return false;
@@ -3693,10 +3939,15 @@ bool DiskImageUpdate::finish(QString* error) {
         extJournalContext_.reset();
         if (!closed) return false;
     }
-    if (!createMode_ && ((ntfsVolume_ && !ntfsDirty) || (extVolume_ && !extDirty))) {
+    const bool jfsDirty = jfsVolume_ && jfsDirty_;
+    if (!createMode_ && ((ntfsVolume_ && !ntfsDirty) ||
+                         (extVolume_ && !extDirty) ||
+                         (jfsVolume_ && !jfsDirty))) {
         abort();
         return true;
     }
+    jfsUpdate_.reset();
+    jfsContext_.reset();
     if (xdfVolume_) {
         if (!staging_->flush() || !staging_->seek(xdfProtectedOffset_)) {
             if (error) *error = QStringLiteral("The XDF compatibility area could not be rechecked.");
@@ -3976,6 +4227,8 @@ bool DiskImageUpdate::finish(QString* error) {
     xdfVolume_ = false;
     ntfsVolume_ = false;
     extVolume_ = false;
+    jfsVolume_ = false;
+    jfsDirty_ = false;
     ntfsUpdate_.reset();
     extUpdate_.reset();
     extContext_.reset();
@@ -3993,11 +4246,14 @@ bool DiskImageUpdate::finish(QString* error) {
 void DiskImageUpdate::abort() {
     if (ntfsUpdate_) ntfsUpdate_->abort();
     if (extUpdate_) extUpdate_->abort();
+    if (jfsUpdate_) jfsUpdate_->abort();
     ntfsUpdate_.reset();
     extUpdate_.reset();
     ntfsContext_.reset();
     extContext_.reset();
     extJournalContext_.reset();
+    jfsUpdate_.reset();
+    jfsContext_.reset();
     vhdx_.reset();
     vhd_.reset();
     vdi_.reset();
@@ -4016,6 +4272,8 @@ void DiskImageUpdate::abort() {
     xdfVolume_ = false;
     ntfsVolume_ = false;
     extVolume_ = false;
+    jfsVolume_ = false;
+    jfsDirty_ = false;
     ntfsUpdate_.reset();
     extUpdate_.reset();
     xdfProtectedOffset_ = 0;

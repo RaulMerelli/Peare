@@ -1,0 +1,29 @@
+{
+  "id": "decoder_structured_data",
+  "section": "Decoder",
+  "title": "Structured data",
+  "columns": [
+    {
+      "key": "extension",
+      "label": "Extension",
+      "alignment": "left"
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    }
+  ],
+  "rows": [
+    {
+      "extension": "—",
+      "format": "Android Binary XML (AXML)",
+      "description": "Compiled Android XML resources, including `AndroidManifest.xml`"
+    }
+  ]
+}

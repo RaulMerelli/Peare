@@ -34,6 +34,9 @@ if not exist "CMakeLists.txt" (
 cmake -DPEARE_SOURCE_ROOT="%ROOT_DIR%" -P cmake\CheckRepositoryRoot.cmake
 if errorlevel 1 goto :fail
 
+py -3.12 tools\generate_supported_formats.py
+if errorlevel 1 goto :fail
+
 if not exist "%QT_ROOT%\bin\qmake.exe" (
     echo ERROR: Qt 5.15.2 not found in:
     echo %QT_ROOT%

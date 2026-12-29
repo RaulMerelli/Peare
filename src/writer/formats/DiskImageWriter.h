@@ -19,6 +19,7 @@ namespace writer {
 struct DiskImageIoContext;
 class NtfsVolumeUpdate;
 class ExtVolumeUpdate;
+class JfsVolumeUpdate;
 
 class ExternalWriteGuard;
 
@@ -32,6 +33,7 @@ struct DiskImageTarget {
     bool ext = false;
     bool ext3 = false;
     bool ext4 = false;
+    bool jfs = false;
     bool exfat = false;
     qint64 protectedOffset = 0;
     qint64 protectedSize = 0;
@@ -92,8 +94,12 @@ private:
     std::unique_ptr<DiskImageIoContext> extContext_;
     std::unique_ptr<DiskImageIoContext> extJournalContext_;
     std::unique_ptr<ExtVolumeUpdate> extUpdate_;
+    std::unique_ptr<DiskImageIoContext> jfsContext_;
+    std::unique_ptr<JfsVolumeUpdate> jfsUpdate_;
     bool ntfsVolume_ = false;
     bool extVolume_ = false;
+    bool jfsVolume_ = false;
+    bool jfsDirty_ = false;
     qint64 extJournalOffset_ = 0;
     qint64 extJournalSize_ = 0;
     bool splitVmdk_ = false;

@@ -1,0 +1,279 @@
+{
+  "id": "reader_binaries",
+  "section": "Reader and Writer",
+  "title": "Binaries",
+  "columns": [
+    {
+      "key": "extension",
+      "label": "Extension",
+      "alignment": "left"
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "alignment": "left"
+    },
+    {
+      "key": "description",
+      "label": "Description",
+      "alignment": "left"
+    },
+    {
+      "key": "read",
+      "label": "Read",
+      "alignment": "right"
+    },
+    {
+      "key": "write",
+      "label": "Write",
+      "alignment": "right"
+    }
+  ],
+  "rows": [
+    {
+      "extension": "`.exe`",
+      "format": "DOS MZ executable",
+      "description": "DOS MZ executables",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.exe`, `.dll`",
+      "format": "Windows NE executable",
+      "description": "16-bit Windows NE",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.exe`, `.dll`",
+      "format": "OS/2 NE executable",
+      "description": "OS/2 NE",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "Windows PE executable",
+      "description": "32-bit and 64-bit PE",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "OS/2 LE executable",
+      "description": "OS/2 LE",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "OS/2 LX executable",
+      "description": "OS/2 LX",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.xbe`",
+      "format": "Xbox XBE executable",
+      "description": "Original Xbox XBE",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.xex`",
+      "format": "Xbox 360 executable",
+      "description": "XEX1 and XEX2",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.hex`, `.ihx`",
+      "format": "Intel HEX firmware records",
+      "description": "Record types 00-05, 32-bit extended addressing, checksums, and sparse data segments",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.srec`, `.s19`, `.s28`, `.s37`",
+      "format": "Motorola S-Record firmware",
+      "description": "S0-S3 and S5-S9 records; validates checksums and optional record counts, preserves sparse addresses, rejects overlaps. See [Motorola S-Record Reader](formats/MOTOROLA_SREC.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.mbn`, `.bin`",
+      "format": "Qualcomm SBL1 boot image",
+      "description": "80-byte SBL header, image ID `0x15`, code, optional signature and certificate-chain sections; exposes raw bytes and does not verify signatures. See [Qualcomm SBL1 Reader](formats/QUALCOMM_SBL1.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.elf`",
+      "format": "ARM ELF firmware image",
+      "description": "ELF32 `EM_ARM`, ELF64 `EM_AARCH64`, and observed ELF64 `e_machine=40`; bounded header, program-header, segment, section-header, and section payload access. See [ELF Firmware Reader](formats/ELF_FIRMWARE.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.fd`, `.fv`, `.rom`",
+      "format": "UEFI firmware volume",
+      "description": "PI firmware-volume headers, FFS2/FFS3 files, section payloads, and nested volumes in ELF load segments. Compressed encapsulated sections are exposed as stored bytes. See [UEFI Firmware Volume Reader](formats/UEFI_FIRMWARE_VOLUME.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.txt`",
+      "format": "Texas Instruments TI-TXT firmware",
+      "description": "16-bit sections, sparse memory ranges, optional initial data at address zero, and mandatory `q` terminator. See [TI-TXT Reader](formats/TI_TXT.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.tek`, `.tekhex`",
+      "format": "Tektronix Extended HEX firmware",
+      "description": "Data, symbol, and termination records; variable-width 64-bit addresses, checksums, and sparse segments. See [Tektronix Extended HEX Reader](formats/TEKTRONIX_HEX.md).",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.dxbc`",
+      "format": "DirectX Shader Container",
+      "description": "Version 1 containers; validated chunk table and lazy raw chunk access",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.xdbf`, `.gpd`",
+      "format": "Xbox 360 database",
+      "description": "Version 1.0 records, title string, and image records",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.xnb`",
+      "format": "XNA / MonoGame content",
+      "description": "Versions 4 and 5; uncompressed, LZX, and raw LZ4; metadata and serialized root asset, with Color Texture2D preview",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.resx`",
+      "format": ".NET resource XML",
+      "description": ".NET XML resource files",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.msi`, `.msm`, `.msp`, `.mst`, `.pcp`, `.cub`",
+      "format": "Windows Installer CFB",
+      "description": "Windows Installer compound files",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.msg`",
+      "format": "Outlook message",
+      "description": "Outlook MSG files",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "Apple resource fork",
+      "description": "Generic Apple resource records, including data-fork resource maps",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "OS/2 FEALIST",
+      "description": "OS/2 extended-attribute files",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "Microsoft Compress",
+      "description": "SZDD variants A and B",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "Microsoft KWAJ compression",
+      "description": "Methods 0, 1, 2, 3, and 4",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "Microsoft XBCOMPRESS",
+      "description": "LZMS and MSZIP",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.pup`",
+      "format": "PlayStation 3 update package",
+      "description": "Version 1",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.img`",
+      "format": "Siemens ProSave image",
+      "description": "Siemens HMI image",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.fwf`",
+      "format": "Siemens ProSave firmware",
+      "description": "Siemens HMI firmware",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.fsf`",
+      "format": "Siemens file system image",
+      "description": "Filesystem content and metadata",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "Siemens ADONIS / SMART_OS",
+      "description": "ADONIS and SMART_OS images",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.hex`, `.ihx`",
+      "format": "Intel HEX",
+      "description": "Data records, checksums, and segment or linear addresses",
+      "read": "Yes",
+      "write": "Yes"
+    },
+    {
+      "extension": "varies",
+      "format": "Windows CE ROM / IMGFS",
+      "description": "Windows CE ROM and IMGFS variants",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "varies",
+      "format": "Windows Registry hive",
+      "description": "Windows Registry hive files",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.bcd`",
+      "format": "Windows boot configuration",
+      "description": "Boot entry data",
+      "read": "Yes",
+      "write": "No"
+    }
+  ]
+}
