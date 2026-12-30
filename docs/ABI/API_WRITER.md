@@ -582,9 +582,13 @@ geometry.
 
 The Writer creates missing parent directories and supports UTF-8 long names.
 It validates fixed VHD footer metadata and preserves it byte-for-byte.
-It formats new disks with FAT12, FAT16, FAT32, exFAT 1.0, NTFS, or Ext2/3/4.
-It creates and updates fixed and dynamic VDI 0.2 and 1.1 images. VDI
-differencing and undo images, JFS, XFS, Btrfs, and QCOW images are not writable.
+It formats new disks with FAT12, FAT16, FAT32, exFAT 1.0, NTFS, Ext2/3/4,
+and JFS1 version 1 with an inline log. It can update existing JFS1 version 1
+and version 2 volumes through the public CUD API. Version 2 uses an external
+journal; creating a new version 2 filesystem and its journal as a paired output
+is not supported. It creates and updates fixed and dynamic VDI 0.2 and 1.1
+images. VDI differencing and undo images, XFS, Btrfs, and QCOW images are not
+writable.
 
 FAT updates are staged as a complete temporary copy. Peare validates and edits
 that copy, checks that the source image has not changed, then commits the new

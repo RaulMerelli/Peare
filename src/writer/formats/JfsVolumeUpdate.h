@@ -56,6 +56,10 @@ struct JfsBlockMapInfo {
     std::uint64_t allocationGroupSize = 0;
     std::uint64_t allocationGroupBitmapMismatches = 0;
     std::uint64_t dmapSummaryTreeMismatches = 0;
+    std::uint64_t firstDmapSummaryMismatchPage = 0;
+    std::uint32_t firstDmapSummaryMismatchNode = 0;
+    std::int32_t firstDmapSummaryMismatchActual = 0;
+    std::int32_t firstDmapSummaryMismatchExpected = 0;
     std::uint64_t dmapControlTreeMismatches = 0;
     std::uint64_t dmapFirstControlTreeMismatch = 0;
     std::uint32_t dmapFirstControlTreeMismatchLevel = 0;

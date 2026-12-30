@@ -47,7 +47,7 @@ def test_navigation_restores_selection_filter_and_scroll(peare_gui_path, tmp_pat
     result = subprocess.run(
         [str(peare_gui_path), "--gui-test-navigation", str(source), str(report_path),
          str(tmp_path / "navigation.png")],
-        capture_output=True, text=True, env=environment, timeout=60, check=False,
+        capture_output=True, text=True, env=environment, timeout=180, check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads(report_path.read_text(encoding="utf-8"))

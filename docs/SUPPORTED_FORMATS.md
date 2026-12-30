@@ -37,7 +37,8 @@ package-specific limits on ZIP-based files.
 | Ext3 file system | Ext3 volumes | Yes | Yes |
 | Ext4 file system | Ext4 volumes with supported feature flags | Yes | Yes |
 | XFS file system | XFS versions 4 and 5 | Yes | No |
-| JFS file system | JFS1 versions 1 and 2 | Yes | Yes |
+| JFS file system | JFS1 version 1 with inline journal | Yes | Yes |
+| JFS file system | JFS1 version 2 with external journal | Yes | No |
 | HPFS file system | OS/2 HPFS | Yes | No |
 | Btrfs file system | Single-device volumes | Yes | No |
 | SquashFS file system | SquashFS version 4 | Yes | No |

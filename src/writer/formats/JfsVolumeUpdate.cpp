@@ -25,6 +25,7 @@ const std::uint32_t kInodeMapInode = 16;
 const std::uint32_t kRootInode = 2;
 const std::uint32_t kInodesPerIag = 4096;
 const std::uint32_t kInodesPerExtent = 32;
+const std::uint32_t kFirstFilesetObjectInode = 4;
 const std::uint32_t kExtentsPerIag = 128;
 const std::uint32_t kIagInodeExtentOffset = 3072;
 const std::uint32_t kInodeSize = 512;
@@ -135,6 +136,7 @@ std::uint32_t nameSlotCount(std::size_t length, std::uint32_t headCapacity) {
 
 void writeDirectoryName(std::uint8_t* node, std::uint32_t headSlot,
                         std::uint32_t firstCapacity,
+                        bool internalEntry,
                         const std::vector<ushort>& characters,
                         std::uint32_t* nextSlot) {
     std::uint8_t* head = node + std::size_t(headSlot) * 32;
@@ -142,12 +144,14 @@ void writeDirectoryName(std::uint8_t* node, std::uint32_t headSlot,
         firstCapacity, static_cast<std::uint32_t>(characters.size()));
     const std::uint32_t continuationCount = nameSlotCount(
         characters.size(), firstCapacity) - 1;
-    head[firstCapacity == 13 ? 4 : 8] = continuationCount
+    const std::uint32_t nextOffset = internalEntry ? 8 : 4;
+    const std::uint32_t lengthOffset = internalEntry ? 9 : 5;
+    const std::uint32_t nameOffset = internalEntry ? 10 : 6;
+    head[nextOffset] = continuationCount
         ? static_cast<std::uint8_t>(headSlot + 1)
         : static_cast<std::uint8_t>(-1);
-    head[firstCapacity == 13 ? 5 : 9] =
+    head[lengthOffset] =
         static_cast<std::uint8_t>(characters.size());
-    const std::uint32_t nameOffset = firstCapacity == 13 ? 6 : 10;
     for (std::uint32_t i = 0; i < firstCount; ++i)
         writeLe16(head + nameOffset + i * 2, characters[i]);
     std::uint32_t copied = firstCount;
@@ -847,7 +851,10 @@ bool rebuildDmapSummaryTree(std::array<std::uint8_t, kDmapPageBytes>* page) {
     return true;
 }
 
-bool validateDmapSummaryTree(const std::array<std::uint8_t, kDmapPageBytes>& page) {
+bool validateDmapSummaryTree(const std::array<std::uint8_t, kDmapPageBytes>& page,
+                             std::uint32_t* firstMismatch = 0,
+                             std::int32_t* actualMismatch = 0,
+                             std::int32_t* expectedMismatch = 0) {
     std::array<std::uint8_t, kDmapPageBytes> rebuilt = page;
     if (!rebuildDmapSummaryTree(&rebuilt)) return false;
     for (std::uint32_t node = 0; node < kDmapTreeNodeCount; ++node) {
@@ -855,7 +862,12 @@ bool validateDmapSummaryTree(const std::array<std::uint8_t, kDmapPageBytes>& pag
             page[kDmapTreeLeavesOffset + node]);
         const std::int8_t expected = static_cast<std::int8_t>(
             rebuilt[kDmapTreeLeavesOffset + node]);
-        if (actual != expected) return false;
+        if (actual != expected) {
+            if (firstMismatch) *firstMismatch = node;
+            if (actualMismatch) *actualMismatch = actual;
+            if (expectedMismatch) *expectedMismatch = expected;
+            return false;
+        }
     }
     return true;
 }
@@ -925,8 +937,6 @@ bool validateDmapPages(const peare_jfs_io& io, std::uint32_t blockSize,
                 .arg(qulonglong(index)).arg(qulonglong(free)).arg(declaredFree);
             return false;
         }
-        if (!validateDmapSummaryTree(page))
-            ++info->dmapSummaryTreeMismatches;
         totalFree += free;
         totalPersistentFree += persistentFree;
         const std::uint64_t group = expectedStart / info->allocationGroupSize;
@@ -944,6 +954,32 @@ bool validateDmapPages(const peare_jfs_io& io, std::uint32_t blockSize,
     info->verifiedPersistentFreeBlocks = totalPersistentFree;
     info->verifiedDmapPages = pageCount;
     info->verifiedAllocationGroupFreeCounts = verifiedGroupFree;
+    info->dmapSummaryTreeMismatches = 0;
+    info->firstDmapSummaryMismatchPage = 0;
+    info->firstDmapSummaryMismatchNode = 0;
+    info->firstDmapSummaryMismatchActual = 0;
+    info->firstDmapSummaryMismatchExpected = 0;
+    for (std::uint64_t index = 0; index < pageCount; ++index) {
+        const std::uint64_t logicalPage = firstPage +
+            index * info->blocksPerPage +
+            (index >> 10) * info->blocksPerPage +
+            (index >> 20) * info->blocksPerPage;
+        if (!readMappedBytes(io, blockSize, extents,
+                logicalPage * blockSize, page.data(), page.size()))
+            return false;
+        std::uint32_t node = 0;
+        std::int32_t actual = 0;
+        std::int32_t expected = 0;
+        if (!validateDmapSummaryTree(page, &node, &actual, &expected)) {
+            if (!info->dmapSummaryTreeMismatches) {
+                info->firstDmapSummaryMismatchPage = index;
+                info->firstDmapSummaryMismatchNode = node;
+                info->firstDmapSummaryMismatchActual = actual;
+                info->firstDmapSummaryMismatchExpected = expected;
+            }
+            ++info->dmapSummaryTreeMismatches;
+        }
+    }
     return true;
 }
 
@@ -1744,12 +1780,18 @@ bool JfsVolumeUpdate::changeBlocks(std::uint64_t startBlock,
         return false;
     }
     const JfsBlockMapInfo& current = state_->blockMapInfo;
-    if (current.dmapSummaryTreeMismatches ||
-        current.allocationGroupBitmapMismatches ||
+    if (current.allocationGroupBitmapMismatches ||
         current.verifiedFreeBlocks != current.freeBlocks ||
         current.allocationGroupFreeBlocks != current.freeBlocks) {
         if (error) *error = QStringLiteral(
-            "The JFS block allocation maps and counters are inconsistent.");
+            "The JFS block allocation maps and counters are inconsistent "
+            "(summary=%1, groups=%2, bitmap-free=%3, header-free=%4, "
+            "group-free=%5).")
+            .arg(qulonglong(current.dmapSummaryTreeMismatches))
+            .arg(qulonglong(current.allocationGroupBitmapMismatches))
+            .arg(qulonglong(current.verifiedFreeBlocks))
+            .arg(qulonglong(current.freeBlocks))
+            .arg(qulonglong(current.allocationGroupFreeBlocks));
         return false;
     }
     if (startBlock > current.blockCount ||
@@ -1770,6 +1812,7 @@ bool JfsVolumeUpdate::changeBlocks(std::uint64_t startBlock,
         return false;
     }
     std::uint64_t diskFree = 0;
+    std::set<std::uint64_t> changedPages;
     std::vector<std::uint64_t> diskGroupFree(groupFree.size(), 0);
     for (std::uint64_t index = 0; index < dmapCount; ++index) {
         const std::uint64_t logicalPage = dmapLogicalPage(
@@ -1783,11 +1826,18 @@ bool JfsVolumeUpdate::changeBlocks(std::uint64_t startBlock,
         }
         const std::array<std::uint8_t, kDmapPageBytes>& page =
             pages[std::size_t(index)];
-        if (!validateDmapSummaryTree(page) ||
-            readLe32(page.data() + 4) > readLe32(page.data())) {
+        if (readLe32(page.data() + 4) > readLe32(page.data())) {
             if (error) *error = QStringLiteral("JFS dmap %1 is inconsistent.")
                 .arg(qulonglong(index));
             return false;
+        }
+        if (!validateDmapSummaryTree(page)) {
+            if (!rebuildDmapSummaryTree(&pages[std::size_t(index)])) {
+                if (error) *error = QStringLiteral(
+                    "Cannot rebuild the JFS dmap summary tree.");
+                return false;
+            }
+            changedPages.insert(index);
         }
         std::uint64_t pageFree = 0;
         const std::uint32_t validBlocks = readLe32(page.data());
@@ -1815,7 +1865,11 @@ bool JfsVolumeUpdate::changeBlocks(std::uint64_t startBlock,
         diskGroupFree[std::size_t(group)] += pageFree;
     }
     if (diskFree != readLe64(header.data() + 8) || diskFree != current.freeBlocks) {
-        if (error) *error = QStringLiteral("The JFS global free-block count changed.");
+        if (error) *error = QStringLiteral(
+            "The JFS global free-block count changed (bitmap=%1, header=%2, state=%3).")
+            .arg(qulonglong(diskFree))
+            .arg(qulonglong(readLe64(header.data() + 8)))
+            .arg(qulonglong(current.freeBlocks));
         return false;
     }
     for (std::size_t group = 0; group < diskGroupFree.size(); ++group) {
@@ -1868,7 +1922,6 @@ bool JfsVolumeUpdate::changeBlocks(std::uint64_t startBlock,
         if (allocate) --groupFree[std::size_t(group)];
         else ++groupFree[std::size_t(group)];
     }
-    std::set<std::uint64_t> changedPages;
     const std::uint64_t firstChangedPage = startBlock / kBlocksPerDmap;
     const std::uint64_t lastChangedPage =
         (startBlock + blockCount - 1) / kBlocksPerDmap;
@@ -1964,6 +2017,9 @@ bool JfsVolumeUpdate::changeBlocks(std::uint64_t startBlock,
     state_->blockMapInfo.verifiedAllocationGroupFreeCounts = groupFree;
     state_->blockMapInfo.allocationGroupFreeBlocks = newFree;
     state_->blockMapInfo.highestActiveAllocationGroup = highest;
+    state_->blockMapInfo.dmapSummaryTreeMismatches = 0;
+    state_->blockMapInfo.firstDmapSummaryMismatchPage = 0;
+    state_->blockMapInfo.firstDmapSummaryMismatchNode = 0;
     if (error) error->clear();
     return true;
 }
@@ -1981,17 +2037,53 @@ bool JfsVolumeUpdate::allocateBlocks(std::uint32_t blockCount,
         return false;
     }
     const JfsBlockMapInfo& info = state_->blockMapInfo;
-    if (info.dmapSummaryTreeMismatches ||
-        info.allocationGroupBitmapMismatches ||
+    if (info.allocationGroupBitmapMismatches ||
         info.verifiedFreeBlocks != info.freeBlocks ||
         info.allocationGroupFreeBlocks != info.freeBlocks ||
         blockCount > info.freeBlocks) {
         if (error) *error = QStringLiteral(
-            "The JFS block allocation maps and counters are inconsistent or full.");
+            "The JFS block allocation maps and counters are inconsistent or full "
+            "(summary=%1, groups=%2, bitmap-free=%3, header-free=%4, "
+            "group-free=%5, requested=%6).")
+            .arg(qulonglong(info.dmapSummaryTreeMismatches))
+            .arg(qulonglong(info.allocationGroupBitmapMismatches))
+            .arg(qulonglong(info.verifiedFreeBlocks))
+            .arg(qulonglong(info.freeBlocks))
+            .arg(qulonglong(info.allocationGroupFreeBlocks))
+            .arg(qulonglong(blockCount))
+            .append(QStringLiteral("; first summary mismatch page=%1 node=%2")
+                .arg(qulonglong(info.firstDmapSummaryMismatchPage))
+                .arg(info.firstDmapSummaryMismatchNode)
+                .append(QStringLiteral(" actual=%1 expected=%2")
+                    .arg(info.firstDmapSummaryMismatchActual)
+                    .arg(info.firstDmapSummaryMismatchExpected)));
         return false;
     }
     std::uint64_t runStart = 0;
     std::uint32_t runLength = 0;
+    const auto overlapsReservedMetadata = [this](std::uint64_t block) {
+        const std::uint64_t blockStart = block * state_->info.blockSize;
+        const std::uint64_t blockEnd = blockStart + state_->info.blockSize;
+        const std::uint64_t superOffsets[] = {
+            std::uint64_t(kPrimarySuperOffset),
+            std::uint64_t(kSecondarySuperOffset)
+        };
+        for (std::uint64_t superOffset : superOffsets) {
+            if (blockStart < superOffset + 184 && superOffset < blockEnd)
+                return true;
+        }
+        const std::vector<JfsExtent>* maps[] = {
+            &state_->blockMap, &state_->inodeMap
+        };
+        for (const std::vector<JfsExtent>* map : maps) {
+            for (const JfsExtent& extent : *map) {
+                if (block >= extent.physicalBlock &&
+                    block - extent.physicalBlock < extent.blockCount)
+                    return true;
+            }
+        }
+        return false;
+    };
     for (std::uint64_t pageIndex = 0; pageIndex < info.verifiedDmapPages; ++pageIndex) {
         std::array<std::uint8_t, kDmapPageBytes> page = {};
         if (!readMappedBytes(state_->io, state_->info.blockSize,
@@ -2011,6 +2103,10 @@ bool JfsVolumeUpdate::allocateBlocks(std::uint32_t blockCount,
             const std::uint32_t mask = 0x80000000U >> (bit % 32);
             const bool free = !(word & mask) && !(persistentWord & mask);
             const std::uint64_t block = pageIndex * kBlocksPerDmap + bit;
+            if (block == 0 || overlapsReservedMetadata(block)) {
+                runLength = 0;
+                continue;
+            }
             if (!free) {
                 runLength = 0;
                 continue;
@@ -2131,11 +2227,15 @@ bool JfsVolumeUpdate::allocateInode(std::uint32_t* inodeNumber, QString* error) 
                 readLe32(iag.data() + 64) >= 2) {
                 for (std::uint32_t bit = 0; bit < 32; ++bit) {
                     if (!(working & (0x80000000U >> bit))) {
-                        candidateIag = iagNumber;
-                        candidateExtent = extent;
-                        candidateBit = bit;
-                        candidateInode = iagNumber * kInodesPerIag + extent * 32 + bit;
-                        break;
+                        const std::uint64_t inode = iagNumber * kInodesPerIag +
+                            extent * 32 + bit;
+                        if (inode >= kFirstFilesetObjectInode) {
+                            candidateIag = iagNumber;
+                            candidateExtent = extent;
+                            candidateBit = bit;
+                            candidateInode = inode;
+                            break;
+                        }
                     }
                 }
             }
@@ -2200,7 +2300,8 @@ bool JfsVolumeUpdate::allocateInode(std::uint32_t* inodeNumber, QString* error) 
 }
 
 bool JfsVolumeUpdate::freeInode(std::uint32_t inodeNumber, QString* error) {
-    if (!state_ || !state_->io.write || !state_->io.flush || inodeNumber < 32) {
+    if (!state_ || !state_->io.write || !state_->io.flush ||
+        inodeNumber < kFirstFilesetObjectInode) {
         if (error) *error = QStringLiteral(
             "The JFS update is inactive or the inode number is reserved.");
         return false;
@@ -2557,6 +2658,17 @@ bool JfsVolumeUpdate::replaceFileFromDevice(const QByteArray& entryPathUtf8,
                 releaseStagedRange(error);
                 return false;
             }
+            std::vector<std::uint8_t> verify(static_cast<std::size_t>(count));
+            if (!readBytes(state_->io,
+                    static_cast<std::uint64_t>(startOffset) + copied,
+                    verify.data(), static_cast<std::uint64_t>(count)) ||
+                std::memcmp(verify.data(), buffer.data(),
+                            static_cast<std::size_t>(count)) != 0) {
+                if (error) *error = QStringLiteral(
+                    "JFS payload verification failed after writing the staged extent.");
+                releaseStagedRange(error);
+                return false;
+            }
             copied += static_cast<std::uint64_t>(count);
         }
         if (!source->atEnd()) {
@@ -2606,12 +2718,12 @@ bool JfsVolumeUpdate::rewriteDirectory(
             "The JFS update is inactive or the directory path is invalid.");
         return false;
     }
-    if (state_->info.state != kJfsCleanState ||
-        (state_->info.flags & kJfsDirectoryIndexFlag)) {
+    if (state_->info.state != kJfsCleanState) {
         if (error) *error = QStringLiteral(
-            "Inline directory updates require a clean, non-indexed JFS volume.");
+            "JFS directory updates require an unmounted, clean volume.");
         return false;
     }
+    const bool indexed = (state_->info.flags & kJfsDirectoryIndexFlag) != 0;
     QString normalized = QString::fromUtf8(path.constData(), path.size());
     normalized.replace(QLatin1Char('\\'), QLatin1Char('/'));
     QStringList components;
@@ -2645,7 +2757,7 @@ bool JfsVolumeUpdate::rewriteDirectory(
             return false;
         }
         const std::vector<JfsDirectoryRecord> current = readDirectoryRecords(
-            state_->io, state_->info.blockSize, false, directory);
+            state_->io, state_->info.blockSize, indexed, directory);
         bool found = false;
         for (const JfsDirectoryRecord& record : current) {
             const QString existing = QString::fromUtf8(record.nameUtf8);
@@ -2697,6 +2809,7 @@ bool JfsVolumeUpdate::rewriteDirectory(
     std::vector<EncodedEntry> sorted;
     sorted.reserve(entries.size());
     std::uint32_t usedSlots = 0;
+    const std::uint32_t leafHeadCapacity = indexed ? 11 : 13;
     for (const JfsDirectoryEntry& entry : entries) {
         if (entry.nameUtf8.size() > 1020) {
             if (error) *error = QStringLiteral("A JFS name exceeds 255 UTF-16 units.");
@@ -2725,8 +2838,9 @@ bool JfsVolumeUpdate::rewriteDirectory(
         const ushort* utf16 = name.utf16();
         encoded.characters.assign(utf16, utf16 + name.size());
         encoded.inode = entry.inode;
-        encoded.slotCount = 1 + (encoded.characters.size() > 13
-            ? (static_cast<std::uint32_t>(encoded.characters.size() - 13) + 14) / 15
+        encoded.slotCount = 1 + (encoded.characters.size() > leafHeadCapacity
+            ? (static_cast<std::uint32_t>(encoded.characters.size() -
+                leafHeadCapacity) + 14) / 15
             : 0);
         usedSlots += encoded.slotCount;
         sorted.push_back(encoded);
@@ -2829,7 +2943,7 @@ bool JfsVolumeUpdate::rewriteDirectory(
                 page[stblOffset + i] = static_cast<std::uint8_t>(headSlot);
                 writeLe32(page.data() + std::size_t(headSlot) * 32,
                           group[i].inode);
-                writeDirectoryName(page.data(), headSlot, 13,
+                writeDirectoryName(page.data(), headSlot, leafHeadCapacity, false,
                                    group[i].characters, &nextSlot);
             }
             std::int64_t pageOffset = 0;
@@ -2905,7 +3019,7 @@ bool JfsVolumeUpdate::rewriteDirectory(
                     std::vector<ushort> characters;
                     const ushort* raw = key.utf16();
                     characters.assign(raw, raw + key.size());
-                    writeDirectoryName(page.data(), headSlot, 11,
+                    writeDirectoryName(page.data(), headSlot, 11, true,
                                        characters, &nextSlot);
                 }
                 std::int64_t pageOffset = 0;
@@ -2947,7 +3061,7 @@ bool JfsVolumeUpdate::rewriteDirectory(
             std::vector<ushort> characters;
             const ushort* raw = key.utf16();
             characters.assign(raw, raw + key.size());
-            writeDirectoryName(rebuiltRoot.data(), headSlot, 11,
+            writeDirectoryName(rebuiltRoot.data(), headSlot, 11, true,
                                characters, &rootNextSlot);
         }
         for (std::uint32_t slot = rootNextSlot; slot <= 8; ++slot)
@@ -3004,7 +3118,7 @@ bool JfsVolumeUpdate::rewriteDirectory(
         std::uint8_t* head = rebuilt.data() + std::size_t(headSlot) * 32;
         writeLe32(head, entry.inode);
         const std::uint32_t firstCount = qMin<std::uint32_t>(
-            13, static_cast<std::uint32_t>(entry.characters.size()));
+            leafHeadCapacity, static_cast<std::uint32_t>(entry.characters.size()));
         const std::uint32_t continuationCount = entry.slotCount - 1;
         head[4] = continuationCount ? static_cast<std::uint8_t>(headSlot + 1)
                                     : static_cast<std::uint8_t>(-1);
@@ -3326,7 +3440,8 @@ bool JfsVolumeUpdate::createDirectory(const QByteArray& entryPathUtf8,
         }
         bool found = false;
         for (const JfsDirectoryRecord& record : readDirectoryRecords(
-                state_->io, state_->info.blockSize, false, parent)) {
+                state_->io, state_->info.blockSize,
+                (state_->info.flags & kJfsDirectoryIndexFlag) != 0, parent)) {
             if (QString::compare(QString::fromUtf8(record.nameUtf8), part,
                                  sensitivity) != 0) continue;
             parent = readFilesetInode(state_->io, state_->info.blockSize,
@@ -3586,7 +3701,9 @@ bool JfsVolumeUpdate::removeInlineEntry(const QByteArray& entryPathUtf8,
         for (const QString& part : parentParts) {
             bool found = false;
             for (const JfsDirectoryRecord& record : readDirectoryRecords(
-                    state_->io, state_->info.blockSize, false, parentInode)) {
+                    state_->io, state_->info.blockSize,
+                    (state_->info.flags & kJfsDirectoryIndexFlag) != 0,
+                    parentInode)) {
                 if (QString::compare(QString::fromUtf8(record.nameUtf8), part,
                                      sensitivity) != 0) continue;
                 parentInode = readFilesetInode(state_->io, state_->info.blockSize,

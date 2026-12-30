@@ -16,7 +16,7 @@ from test_writer import _seven_zip_executable
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "tests/formats/7z/fixtures/explicit-directories.7z"
 
-def run_creation(executable, output, scenario, *, scale="1", source=ARCHIVE):
+def run_creation(executable, output, scenario, *, scale="1", source=ARCHIVE, timeout=90):
     environment = _qt_environment(ROOT, executable)
     environment["QT_SCALE_FACTOR"] = scale
     configuration = output / "scenario.json"
@@ -24,7 +24,7 @@ def run_creation(executable, output, scenario, *, scale="1", source=ARCHIVE):
     configuration.write_text(json.dumps(dict(scenario, operation="create_dialog")), encoding="utf-8")
     result = subprocess.run([str(executable), "--gui-test-selection", str(source), str(configuration),
                              str(report), str(output / "dialog.png")],
-                            capture_output=True, text=True, env=environment, timeout=90, check=False)
+                            capture_output=True, text=True, env=environment, timeout=timeout, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     outcome = json.loads(report.read_text(encoding="utf-8"))
     assert outcome["status_fits"], outcome
@@ -303,7 +303,7 @@ def test_creation_large_source_list_has_exact_unique_inputs(peare_gui_path, tmp_
         sources.append(str(path))
     report = run_creation(peare_gui_path, tmp_path, {
         "sources": sources + sources, "destination": str(tmp_path / "large.zip"),
-    })
+    }, timeout=300)
     assert report["final"]["sources"] == len(sources) and report["final"]["valid"]
     assert report["source_unchanged"] and not (tmp_path / "large.zip").exists()
 

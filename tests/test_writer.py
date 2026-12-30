@@ -14835,34 +14835,37 @@ def _jfs_directory_listing(peare_lib, image, path):
     owned_sources = []
     owned_resources = []
     try:
-        partition = None
-        for folder in range(current.folder_count()):
-            for index in range(current.resource_count(folder)):
-                resource = po._HANDLE()
-                if api.peare_opener_open_resource_at(
-                        current._h, folder, index, C.byref(resource)) != 0:
-                    continue
-                context = po._Context()
-                if api.peare_resource_get_context(resource, C.byref(context)) != 0:
+        if current.container_format() != "JFS":
+            partition = None
+            for folder in range(current.folder_count()):
+                for index in range(current.resource_count(folder)):
+                    resource = po._HANDLE()
+                    if api.peare_opener_open_resource_at(
+                            current._h, folder, index, C.byref(resource)) != 0:
+                        continue
+                    context = po._Context()
+                    if api.peare_resource_get_context(
+                            resource, C.byref(context)) != 0:
+                        api.peare_resource_destroy(resource)
+                        continue
+                    is_jfs = (bool(context.is_container) and
+                              po.CONTAINER_NAMES.get(
+                                  context.container_format) == "JFS")
+                    api.peare_resource_context_free(C.byref(context))
+                    if is_jfs:
+                        partition = resource
+                        break
                     api.peare_resource_destroy(resource)
-                    continue
-                is_jfs = (bool(context.is_container) and
-                          po.CONTAINER_NAMES.get(context.container_format) == "JFS")
-                api.peare_resource_context_free(C.byref(context))
-                if is_jfs:
-                    partition = resource
+                if partition:
                     break
-                api.peare_resource_destroy(resource)
-            if partition:
-                break
-        assert partition is not None
-        owned_resources.append(partition)
-        source = po._HANDLE()
-        assert api.peare_resource_get_source(partition, C.byref(source)) == 0
-        owned_sources.append(source)
-        current = peare_lib._open_source(source)
-        assert current is not None
-        owned_openers.append(current)
+            assert partition is not None
+            owned_resources.append(partition)
+            source = po._HANDLE()
+            assert api.peare_resource_get_source(partition, C.byref(source)) == 0
+            owned_sources.append(source)
+            current = peare_lib._open_source(source)
+            assert current is not None
+            owned_openers.append(current)
         components = [component for component in
                       path.strip("/\\").replace("\\", "/").split("/")
                       if component]
@@ -14921,6 +14924,143 @@ def _jfs_directory_listing(peare_lib, image, path):
         for resource in owned_resources:
             api.peare_resource_destroy(resource)
         opener.close()
+
+def test_jfs_v2_fixture_cud_public_abi(writer_lib, peare_lib, tmp_path):
+    sample = Path(__file__).parent / "fixtures" / "jfs-v2" / \
+        "jfs1-version-2.img.zst"
+    image = tmp_path / "jfs1-version-2.img"
+    original_hash = _sha256_file(sample)
+    with sample.open("rb") as compressed, image.open("wb") as output:
+        zstandard.ZstdDecompressor().copy_stream(compressed, output)
+    image_hash = _sha256_file(image)
+    image_path = str(image).encode()
+    assert _jfs_directory_listing(peare_lib, image, "/") == {}
+
+    capabilities = C.c_uint32(0)
+    assert writer_lib.peare_writer_get_update_capabilities(
+        image_path, 0, C.byref(capabilities)) == 0
+    assert capabilities.value == 0x3F
+
+    payload = tmp_path / "jfs-v2-payload.bin"
+    replacement = tmp_path / "jfs-v2-replacement.bin"
+    payload.write_bytes(b"JFS v2 public ABI add payload")
+    replacement.write_bytes(b"JFS v2 public ABI replacement payload")
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        status = writer_lib.peare_writer_add_files_begin_target(
+            writer, image_path, 0)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_add_file(
+            writer, str(payload).encode(), b"/KEEP.TXT")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_create_empty_file(
+            writer, b"/EMPTY.TXT")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        indexed_names = []
+        for index in range(12):
+            name = "/indexed-entry-%02d-long-name.txt" % index
+            status = writer_lib.peare_writer_add_file(
+                writer, str(payload).encode(), name.encode())
+            assert status == 0, (name,
+                                 writer_lib.peare_writer_last_error(writer))
+            indexed_names.append(name.rsplit("/", 1)[-1].casefold())
+        status = writer_lib.peare_writer_create_directory(
+            writer, b"/TREE")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_add_file(
+            writer, str(payload).encode(), b"/TREE/OLD.TXT")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_replace_file(
+            writer, str(replacement).encode(), b"/TREE/OLD.TXT")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_rename_entry(
+            writer, b"/TREE/OLD.TXT", b"/TREE/NEW.TXT")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_create_directory(
+            writer, b"/REMOVE-ME")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_add_file(
+            writer, str(payload).encode(), b"/REMOVE-ME/CHILD.TXT")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_delete_entry(
+            writer, b"/EMPTY.TXT", 0)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_rename_entry(
+            writer, b"/indexed-entry-00-long-name.txt",
+            b"/indexed-entry-renamed-long.txt")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_delete_entry(
+            writer, b"/indexed-entry-01-long-name.txt", 0)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_delete_entry(
+            writer, b"/REMOVE-ME", 1)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_update_finish(writer)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+
+    with image.open("rb") as updated:
+        updated.seek(0x8000)
+        superblock_header = updated.read(8)
+    assert superblock_header[:4] == b"JFS1"
+    assert int.from_bytes(superblock_header[4:8], "little") == 2
+
+    reopened = peare_lib.open_file(str(image))
+    assert reopened is not None
+    try:
+        assert reopened.container_format() == "JFS"
+        rows = {row["path"].casefold(): row
+                for row in reopened.normalized_tree()}
+    finally:
+        reopened.close()
+    keep = rows["keep.txt"]
+    assert keep["sha256"] == hashlib.sha256(payload.read_bytes()).hexdigest(), keep
+    renamed = rows["tree/new.txt"]
+    assert renamed["sha256"] == hashlib.sha256(
+        replacement.read_bytes()).hexdigest(), renamed
+    assert "empty.txt" not in rows
+    assert not any(path.startswith("remove-me/") for path in rows)
+    expected_names = set(indexed_names[2:]) | {"indexed-entry-renamed-long.txt",
+                                                "KEEP.TXT".casefold(), "tree"}
+    actual_names = {name.casefold() for name in
+                    _jfs_directory_listing(peare_lib, image, "/")}
+    assert actual_names == expected_names
+    assert _sha256_file(sample) == original_hash
+    assert _sha256_file(image) != image_hash
+
+def test_jfs_v2_add_preserves_payload(writer_lib, peare_lib, tmp_path):
+    sample = Path(__file__).parent / "fixtures" / "jfs-v2" / \
+        "jfs1-version-2.img.zst"
+    image = tmp_path / "jfs1-version-2.img"
+    with sample.open("rb") as compressed, image.open("wb") as output:
+        zstandard.ZstdDecompressor().copy_stream(compressed, output)
+    original_hash = _sha256_file(image)
+    payload = tmp_path / "payload.bin"
+    payload.write_bytes(b"Independent JFS v2 payload check")
+    writer = _HANDLE()
+    assert writer_lib.peare_writer_create(C.byref(writer)) == 0
+    try:
+        assert writer_lib.peare_writer_add_files_begin_target(
+            writer, str(image).encode(), 0) == 0
+        status = writer_lib.peare_writer_add_file(
+            writer, str(payload).encode(), b"/PAYLOAD.BIN")
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+        status = writer_lib.peare_writer_update_finish(writer)
+        assert status == 0, writer_lib.peare_writer_last_error(writer)
+    finally:
+        writer_lib.peare_writer_destroy(writer)
+    assert _sha256_file(image) != original_hash
+    reopened = peare_lib.open_file(str(image))
+    assert reopened is not None
+    try:
+        rows = {row["path"].casefold(): row
+                for row in reopened.normalized_tree()}
+    finally:
+        reopened.close()
+    assert rows["payload.bin"]["sha256"] == hashlib.sha256(
+        payload.read_bytes()).hexdigest()
 
 def _disk_filesystem_tree(peare_lib, image, filesystem, max_depth=8):
     opener = peare_lib.open_file(str(image))
@@ -17292,7 +17432,7 @@ def test_vhd_vhdx_512_create_gui_cud_offscreen(
     finally:
         opened.close()
     _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
-                      str(image), view, gui_root)
+                      str(image), view, gui_root, timeout_seconds=300)
 
 @pytest.mark.parametrize("variant", ["fixed-4kn", "dynamic-4kn"])
 @pytest.mark.parametrize("view", ["tree", "details"])

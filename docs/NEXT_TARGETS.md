@@ -27,6 +27,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - ZFS pools and datasets, including feature flags, pool versions, vdev layouts, and encryption; APFS containers/volumes, snapshots, and encrypted volumes when keys are available.
 - Bcachefs, HAMMER/HAMMER2, Btrfs (including Zstandard), NILFS, XFS (including XZ/LZO where applicable), ReiserFS/Reiser4, SkyFS, Fossil, and Plan 9 filesystems.
 - Historical and platform-specific disk filesystems: ADFS, AdvFS, AthFS/AFS, z/VM BFS, CP/M, IRIX EFS, Files-11/ODS, Flex, HPFS, HTFS, IBM JFS variants, LFS, TiVo MFS, NetWare FS/NSS, NeXT FS, Next3, OFS/FFS/PFS/SFS and variants for Amiga, OS-9, Reliance/Reliance Nitro, RTEMS RFS, UDF variants, VxFS, and IBM zFS.
+- AIX JFS2 (Enhanced Journaled File System), distinct from the `JFS1`-signature JFS layout used by Linux and OS/2-derived systems. Track its AIX logical-volume layout and `J2FS` superblock as a separate reader target.
 - [QNX 4](formats/QNX4.md) and [QNX 6](formats/QNX6.md) are supported.
 - [System V BFS](formats/SYSV_BFS.md), also called UnixWare BootFS, is supported. It is distinct from z/VM BFS and BeFS.
 - [BeFS](formats/BEFS.md), the BeOS/Haiku Be File System, is supported separately from System V BFS.

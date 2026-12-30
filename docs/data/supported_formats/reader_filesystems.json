@@ -69,9 +69,15 @@
     },
     {
       "format": "JFS file system",
-      "description": "JFS1 versions 1 and 2",
+      "description": "JFS1 version 1 with inline journal",
       "read": "Yes",
       "write": "Yes"
+    },
+    {
+      "format": "JFS file system",
+      "description": "JFS1 version 2 with external journal",
+      "read": "Yes",
+      "write": "No"
     },
     {
       "format": "HPFS file system",
