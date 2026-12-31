@@ -58,6 +58,13 @@ The reader lists lumps and returns their stored bytes. It does not decompress
 lumps marked with the WAD3 LZSS flag. The tested `decals.wad` sample uses
 uncompressed lumps.
 
+## Atari Jaguar Doom WAD
+
+Peare recognizes the big-endian IWAD directory layout and the high-bit lump-name
+marker used for Jaguar LZSS-compressed lumps. The LZSS path is checked through
+the public ABI with a FreeDoom-derived WAD made by an independent compressor.
+No Jaguar cartridge WAD is included or claimed as sample-verified.
+
 ## Xbox 360 XDBF/GPD
 
 Peare reads XDBF version 1.0 record tables, shows the GPD title string, and

@@ -142,7 +142,9 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 ### Executables, games, and graphics
 
-- Console WAD variants with compressed lumps, including Atari Jaguar Doom and Doom 64.
+- Doom 64's N64 WAD compression and asset-level format; Atari Jaguar WAD metadata
+  and Jaguar LZSS-compressed lumps are implemented, but no cartridge WAD sample
+  is available for direct validation.
 - .NET resources embedded in PE files.
 - In-place editing of executable resources.
 

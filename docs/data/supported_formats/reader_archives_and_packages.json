@@ -411,9 +411,16 @@
     {
       "extension": "`.wad`",
       "format": "Doom resource archive",
-      "description": "IWAD and PWAD variants",
+      "description": "Standard little-endian IWAD and PWAD variants",
       "read": "Yes",
       "write": "Yes"
+    },
+    {
+      "extension": "`.wad`",
+      "format": "Atari Jaguar Doom WAD",
+      "description": "Big-endian IWAD directory and Jaguar LZSS-compressed lumps",
+      "read": "Yes",
+      "write": "No"
     },
     {
       "extension": "`.wad`",
