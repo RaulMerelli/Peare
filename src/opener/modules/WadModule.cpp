@@ -3,6 +3,7 @@
 #include "../fs/QFileByteStore.h"
 #include <QFile>
 #include <QSet>
+#include <array>
 #include <cstring>
 namespace peare {
 namespace {
@@ -80,6 +81,190 @@ bool decodeJaguarLzss(const std::vector<std::uint8_t>& input, quint32 expectedSi
         if (distance + 1u > output->size() || length > expectedSize - output->size()) return false;
         for (std::size_t i = 0; i < length; ++i)
             output->push_back(output->at(output->size() - distance - 1u));
+    }
+    return ended && output->size() == expectedSize;
+}
+
+class D64BitReader {
+public:
+    explicit D64BitReader(const std::vector<std::uint8_t>& bytes)
+        : bytes_(bytes), position_(0), remaining_(0), current_(0) {}
+
+    bool readBit(unsigned int* bit) {
+        if (remaining_ == 0) {
+            if (position_ >= bytes_.size()) return false;
+            current_ = bytes_[position_++];
+            remaining_ = 8;
+        }
+        *bit = (current_ & 0x80u) != 0 ? 1u : 0u;
+        current_ = static_cast<std::uint8_t>(current_ << 1);
+        --remaining_;
+        return true;
+    }
+
+    bool readLowBits(unsigned int count, unsigned int* value) {
+        *value = 0;
+        for (unsigned int i = 0; i < count; ++i) {
+            unsigned int bit = 0;
+            if (!readBit(&bit)) return false;
+            *value |= bit << i;
+        }
+        return true;
+    }
+
+private:
+    const std::vector<std::uint8_t>& bytes_;
+    std::size_t position_;
+    unsigned int remaining_;
+    std::uint8_t current_;
+};
+
+class D64HuffmanTree {
+public:
+    D64HuffmanTree() {
+        table_.fill(0);
+        weight_.fill(0);
+        short* left = &table_[0];
+        short* right = &table_[629];
+        short* parent = &table_[1258];
+        for (int node = 2; node < kNodeCount; ++node) {
+            parent[node] = static_cast<short>(node / 2);
+            weight_[node] = 1;
+        }
+        for (int node = 1; node < kLeafBase; ++node) {
+            left[node] = static_cast<short>(node * 2);
+            right[node] = static_cast<short>(node * 2 + 1);
+        }
+    }
+
+    bool decode(D64BitReader* reader, unsigned int* symbol) {
+        int node = 1;
+        short* left = &table_[0];
+        short* right = &table_[629];
+        int steps = 0;
+        while (node < kLeafBase) {
+            unsigned int bit = 0;
+            if (!reader->readBit(&bit)) return false;
+            node = bit ? right[node] : left[node];
+            if (node <= 0 || node >= kNodeCount || ++steps > kLeafBase) return false;
+        }
+        *symbol = static_cast<unsigned int>(node - kLeafBase);
+        update(node);
+        return true;
+    }
+
+private:
+    static const int kLeafBase = 0x275;
+    static const int kNodeCount = 0x4ea;
+
+    void checkPath(int current, int sibling) {
+        short* left = &table_[0];
+        short* right = &table_[629];
+        short* parent = &table_[1258];
+        do {
+            const int next = parent[current];
+            weight_[next] = weight_[sibling] + weight_[current];
+            current = next;
+            if (next != 1) {
+                const int grandparent = parent[next];
+                sibling = left[grandparent];
+                if (current == sibling) sibling = right[grandparent];
+            }
+        } while (current != 1);
+        if (weight_[1] == 0x7d0) {
+            for (int i = 1; i < kNodeCount; ++i) weight_[i] >>= 1;
+        }
+    }
+
+    void update(int current) {
+        short* left = &table_[0];
+        short* right = &table_[629];
+        short* parent = &table_[1258];
+        ++weight_[current];
+        if (parent[current] != 1) {
+            short* parentSlot = &parent[current];
+            int currentParent = parent[current];
+            if (current == left[currentParent]) checkPath(current, right[currentParent]);
+            else checkPath(current, left[currentParent]);
+
+            do {
+                const int grandparent = parent[currentParent];
+                const int evenChild = left[grandparent];
+                const int sibling = currentParent == evenChild ? right[grandparent]
+                                                                 : evenChild;
+                if (weight_[sibling] < weight_[current]) {
+                    if (currentParent == evenChild) right[grandparent] = static_cast<short>(current);
+                    else left[grandparent] = static_cast<short>(current);
+                    const int evenVal = left[currentParent];
+                    int retainedSibling = 0;
+                    if (current == evenVal) {
+                        retainedSibling = right[currentParent];
+                        left[currentParent] = static_cast<short>(sibling);
+                    } else {
+                        retainedSibling = evenVal;
+                        right[currentParent] = static_cast<short>(sibling);
+                    }
+                    parent[sibling] = static_cast<short>(currentParent);
+                    *parentSlot = static_cast<short>(grandparent);
+                    checkPath(sibling, retainedSibling);
+                    parentSlot = &parent[sibling];
+                }
+                current = *parentSlot;
+                parentSlot = &parent[current];
+                currentParent = *parentSlot;
+            } while (currentParent != 1);
+        }
+    }
+
+    std::array<short, 2516> table_;
+    std::array<unsigned int, kNodeCount> weight_;
+};
+
+bool decodeD64(const std::vector<std::uint8_t>& input, quint32 expectedSize,
+               std::vector<std::uint8_t>* output) {
+    static const unsigned int shifts[] = {4, 6, 8, 10, 12, 14};
+    static const unsigned int bases[] = {0, 16, 80, 336, 1360, 5456};
+    static const std::size_t windowSize = 21902;
+    output->clear();
+    output->reserve(expectedSize);
+
+    D64BitReader reader(input);
+    D64HuffmanTree tree;
+    std::vector<std::uint8_t> window(windowSize, 0);
+    std::size_t writePos = 0;
+    bool ended = false;
+    while (!ended) {
+        unsigned int symbol = 0;
+        if (!tree.decode(&reader, &symbol)) return false;
+        if (symbol == 256) {
+            ended = true;
+            break;
+        }
+        if (symbol < 256) {
+            if (output->size() >= expectedSize) return false;
+            const std::uint8_t value = static_cast<std::uint8_t>(symbol);
+            output->push_back(value);
+            window[writePos] = value;
+            writePos = (writePos + 1) % windowSize;
+            continue;
+        }
+
+        const unsigned int shift = (symbol - 257) / 62;
+        if (shift >= sizeof(shifts) / sizeof(shifts[0])) return false;
+        const std::size_t copySize = symbol - shift * 62 - 254;
+        unsigned int extra = 0;
+        if (!reader.readLowBits(shifts[shift], &extra)) return false;
+        const std::size_t distance = bases[shift] + extra + copySize;
+        if (distance == 0 || distance > windowSize || copySize > expectedSize - output->size())
+            return false;
+        std::size_t copyPos = (writePos + windowSize - (distance % windowSize)) % windowSize;
+        for (std::size_t i = 0; i < copySize; ++i) {
+            const std::uint8_t value = window[copyPos];
+            output->push_back(value);
+            window[writePos] = value;
+            copyPos = (copyPos + 1) % windowSize;
+            writePos = (writePos + 1) % windowSize;
+        }
     }
     return ended && output->size() == expectedSize;
 }
@@ -340,7 +525,12 @@ ModulePtr WadModule::open(const fs::ByteStorePtr& f, const QString& n) {
             const std::vector<std::uint8_t> packed = f->readRange(
                 offsets.at(int(i)), static_cast<std::int64_t>(packedEnd - offsets.at(int(i))));
             std::vector<std::uint8_t> unpacked;
-            if (!decodeJaguarLzss(packed, sizes.at(int(i)), &unpacked)) {
+            const bool d64Lump = upperName.startsWith(QLatin1String("MAP")) ||
+                upperName.startsWith(QLatin1String("DEMO")) ||
+                mapRoles.at(int(i)) >= 0 || detectedNamespace == QLatin1String("T");
+            bool decoded = d64Lump && decodeD64(packed, sizes.at(int(i)), &unpacked);
+            if (!decoded) decoded = decodeJaguarLzss(packed, sizes.at(int(i)), &unpacked);
+            if (!decoded) {
                 m->info_.error = QStringLiteral("Invalid compressed WAD lump %1").arg(i);
                 m->resources_.clear();
                 return ModulePtr(std::move(m));

@@ -210,6 +210,7 @@ package-specific limits on ZIP-based files.
 | `.lha`, `.lzh`, `.pma` | LHA / LZH / PMarc | LHA/LZH archives; PMarc `-pm0-`, `-pm1-`, and `-pm2-` methods. See [PMA reader](formats/PMA.md). | Yes | No |
 | `.wad` | Doom resource archive | Standard little-endian IWAD and PWAD variants | Yes | Yes |
 | `.wad` | Atari Jaguar Doom WAD | Big-endian IWAD directory and Jaguar LZSS-compressed lumps | Yes | No |
+| `.wad` | Doom 64 N64 WAD | Compressed MAP/DEMO and texture-namespace lumps; D64 adaptive-Huffman LZSS with Jaguar LZSS fallback. Synthetic MAP01 fixture verified; retail cartridge coverage is not claimed. | Yes | No |
 | `.wad` | Quake resource archive | WAD2 variant; raw lumps | Yes | Yes |
 | `.wad` | Half-Life resource archive | WAD3 variant; raw, untyped lumps (no GoldSrc texture encoding) | Yes | Yes |
 | `.appx`, `.msix` | Windows application package | ZIP package with a validated application manifest | Yes | Yes |

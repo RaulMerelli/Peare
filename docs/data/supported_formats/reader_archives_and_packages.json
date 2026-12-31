@@ -424,6 +424,13 @@
     },
     {
       "extension": "`.wad`",
+      "format": "Doom 64 N64 WAD",
+      "description": "Compressed MAP/DEMO and texture-namespace lumps; D64 adaptive-Huffman LZSS with Jaguar LZSS fallback. Synthetic MAP01 fixture verified; retail cartridge coverage is not claimed.",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
+      "extension": "`.wad`",
       "format": "Quake resource archive",
       "description": "WAD2 variant; raw lumps",
       "read": "Yes",

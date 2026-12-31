@@ -65,6 +65,14 @@ marker used for Jaguar LZSS-compressed lumps. The LZSS path is checked through
 the public ABI with a FreeDoom-derived WAD made by an independent compressor.
 No Jaguar cartridge WAD is included or claimed as sample-verified.
 
+## Doom 64 N64 WAD
+
+Peare decodes N64 D64-compressed MAP/DEMO and texture-namespace lumps, with
+Jaguar LZSS as the alternate compressed-lump codec. The public ABI test checks
+a generated MAP01 lump byte-for-byte against its FreeDoom source WAD. This is
+codec evidence, not an authentic retail Doom 64 cartridge sample; directory
+and asset variants found only in retail data remain unverified.
+
 ## Xbox 360 XDBF/GPD
 
 Peare reads XDBF version 1.0 record tables, shows the GPD title string, and
