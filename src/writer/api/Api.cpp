@@ -7854,6 +7854,12 @@ static std::vector<peare::writer::DiskImageTarget> writerDiskTargets(const QStri
                                : peare::writer::DiskImageUpdate::targets(path);
 }
 
+static std::vector<peare::writer::DiskImageTarget> writerVdiTargets(const char* path) {
+    const QString file = QString::fromUtf8(path);
+    if (!peare::writer::DiskImageUpdate::hasVdiHeader(file)) return {};
+    return writerDiskTargets(file);
+}
+
 extern "C" {
 
 peare_writer_status peare_writer_create(peare_writer_handle* outWriter) {
@@ -9509,6 +9515,7 @@ peare_writer_status peare_writer_finish(peare_writer_handle writer);
 int peare_writer_can_add_files(const char* containerPathUtf8) {
     if (!containerPathUtf8 || !*containerPathUtf8) return 0;
     try {
+        if (!writerVdiTargets(containerPathUtf8).empty()) return 1;
         if (peare::writer::NarcArchiveWriter::canUpdate(
                 QString::fromUtf8(containerPathUtf8))) return 1;
         if (peare::writer::SevenZipArchiveWriter::canUpdate(
@@ -9594,8 +9601,11 @@ size_t peare_writer_add_target_count(const char* containerPathUtf8) {
 }
 
 size_t peare_writer_update_target_count(const char* containerPathUtf8) {
-    if (!peare_writer_can_add_files(containerPathUtf8)) return 0;
+    if (!containerPathUtf8 || !*containerPathUtf8) return 0;
     try {
+        const auto vdiTargets = writerVdiTargets(containerPathUtf8);
+        if (!vdiTargets.empty()) return vdiTargets.size();
+        if (!peare_writer_can_add_files(containerPathUtf8)) return 0;
         const size_t fatTargets = peare_writer_add_target_count(containerPathUtf8);
         return fatTargets ? fatTargets : 1;
     } catch (...) {
@@ -9697,6 +9707,23 @@ peare_writer_status peare_writer_get_update_capabilities(
     if (!outCapabilities || !containerPathUtf8 || !*containerPathUtf8)
         return PEARE_WRITER_INVALID_ARGUMENT;
     *outCapabilities = 0;
+    try {
+        const auto vdiTargets = writerVdiTargets(containerPathUtf8);
+        if (!vdiTargets.empty()) {
+            if (targetIndex >= vdiTargets.size()) return PEARE_WRITER_INVALID_ARGUMENT;
+            *outCapabilities = PEARE_WRITER_CAP_CREATE_FILE |
+                               PEARE_WRITER_CAP_CREATE_EMPTY_FILE |
+                               PEARE_WRITER_CAP_CREATE_DIRECTORY |
+                               PEARE_WRITER_CAP_UPDATE_FILE |
+                               PEARE_WRITER_CAP_RENAME_ENTRY |
+                               PEARE_WRITER_CAP_DELETE_ENTRY;
+            return PEARE_WRITER_OK;
+        }
+    } catch (const std::bad_alloc&) {
+        return PEARE_WRITER_ALLOCATION_FAILED;
+    } catch (...) {
+        return PEARE_WRITER_INTERNAL_ERROR;
+    }
     const size_t targetCount = peare_writer_update_target_count(containerPathUtf8);
     if (targetIndex >= targetCount) return PEARE_WRITER_INVALID_ARGUMENT;
     *outCapabilities = PEARE_WRITER_CAP_CREATE_FILE |

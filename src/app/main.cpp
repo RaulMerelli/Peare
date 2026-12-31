@@ -56,7 +56,9 @@
 
 #include <cstdio>
 #include <functional>
+#include <iostream>
 #include <limits>
+#include <string>
 
 static bool isPreviewModeRequested(int argc, char* argv[])
 {
@@ -1882,6 +1884,8 @@ int main(int argc, char* argv[])
     if (selectionTestMode && argc != 6) return 2;
     if (browserTestMode && argc != 4) return 2;
     const bool writerTestMode = isWriterTestRequested(argc, argv);
+    const bool writerSessionMode = writerTestMode && argc == 3 &&
+        QString::fromLocal8Bit(argv[2]) == QStringLiteral("--session");
     const bool startupIconTestMode = isStartupIconTestRequested(argc, argv);
     const bool folderOpenTestMode = isFolderOpenTestRequested(argc, argv);
     const bool fileAssociationTestMode = isFileAssociationTestRequested(argc, argv);
@@ -1895,7 +1899,7 @@ int main(int argc, char* argv[])
                      "An empty tree path selects the first leaf resource.\n");
         return 2;
     }
-    if (writerTestMode && argc != 6) {
+    if (writerTestMode && !writerSessionMode && argc != 6) {
         std::fprintf(stderr,
                      "Usage: Peare.exe --gui-writer-test <image-copy> <scenario.json> <report.json> <screenshot.png>\n");
         return 2;
@@ -2124,6 +2128,31 @@ int main(int argc, char* argv[])
                           app.arguments().at(4));
     }
     if (writerTestMode) {
+        if (writerSessionMode) {
+            std::string line;
+            while (std::getline(std::cin, line)) {
+                const QJsonObject request = QJsonDocument::fromJson(
+                    QByteArray::fromStdString(line)).object();
+                QString error;
+                const bool passed = !request.isEmpty() && window.runOffscreenWriterScenario(
+                    request.value(QStringLiteral("image")).toString(),
+                    request.value(QStringLiteral("scenario")).toString(),
+                    request.value(QStringLiteral("report")).toString(),
+                    request.value(QStringLiteral("screenshot")).toString(), &error);
+                const QString resetImage = request.value(QStringLiteral("reset_image")).toString();
+                if (passed && !resetImage.isEmpty()) {
+                    window.openFilePath(resetImage);
+                    app.processEvents();
+                    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                }
+                if (!passed)
+                    std::fprintf(stderr, "GUI writer test failed: %s\n", error.toUtf8().constData());
+                std::printf("PEARE_WRITER_RESULT %d\n", passed ? 0 : 1);
+                std::fflush(stdout);
+                if (!passed) return 3;
+            }
+            return 0;
+        }
         QString error;
         QThread::msleep(250);
         if (!window.runOffscreenWriterScenario(

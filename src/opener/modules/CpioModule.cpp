@@ -249,7 +249,6 @@ ModulePtr CpioModule::open(const QByteArray& data, const QString& logicalName) {
 
 ModulePtr CpioModule::open(const fs::ByteStorePtr& file, const QString& sourceName,
                            const QString& subPath) {
-    Q_UNUSED(subPath);
     auto module = peare::makeUnique<CpioModule>();
     module->info_.filePath = sourceName;
     module->info_.format = ModuleFormat::CPIO;
@@ -387,6 +386,26 @@ ModulePtr CpioModule::open(const fs::ByteStorePtr& file, const QString& sourceNa
         entry.isDirectory = true;
         entry.containerSubPath = path;
         module->resources_.push_back(std::move(entry));
+    }
+    if (!subPath.isEmpty()) {
+        const QStringList parent = subPath.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+        bool found = false;
+        QVector<ResourceEntry> children;
+        for (ResourceEntry& entry : module->resources_) {
+            QStringList path = entry.hierarchyPath;
+            path.push_back(entry.name);
+            if (path.size() < parent.size() ||
+                !std::equal(parent.begin(), parent.end(), path.begin())) continue;
+            if (path.size() == parent.size()) {
+                found = found || entry.isDirectory;
+            } else {
+                entry.hierarchyPath = entry.hierarchyPath.mid(parent.size());
+                children.push_back(std::move(entry));
+            }
+        }
+        if (!found && children.isEmpty())
+            module->info_.error = QStringLiteral("CPIO directory not found.");
+        module->resources_ = std::move(children);
     }
     return ModulePtr(std::move(module));
 }

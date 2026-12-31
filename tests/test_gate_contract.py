@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -234,11 +235,17 @@ foreach ($assignment in $assignments) {
     assert result["outside"] == []
 
 
-def test_quota_scan_counts_nested_files_without_cmdlet_construction(tmp_path):
+def test_quota_scan_counts_nested_files_through_gate(tmp_path):
     (tmp_path / "entry.txt").write_text("abc", encoding="ascii")
     nested = tmp_path / "nested"
     nested.mkdir()
     (nested / "entry.txt").write_text("xy", encoding="ascii")
-    body = "@{total=(Get-DirectoryBytes '" + str(tmp_path).replace("'", "''") + "')} | ConvertTo-Json -Compress"
+    python = sys.executable.replace("'", "''")
+    body = (
+        f"\nfunction Invoke-QuotaPython {{ & '{python}' @($args | Select-Object -Skip 1) }}\n"
+        "$inputPython = 'Invoke-QuotaPython'\n"
+        "@{total=(Get-DirectoryBytes '" + str(tmp_path).replace("'", "''") +
+        "')} | ConvertTo-Json -Compress"
+    )
     result = _gate_functions(tmp_path, ["Get-DirectoryBytes"], body)
     assert result["total"] == 5

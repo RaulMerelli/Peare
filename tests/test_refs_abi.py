@@ -49,12 +49,15 @@ def disk_image(tmp_path_factory):
                 block = reader.read(1024 * 1024)
                 if not block:
                     break
-                if any(block):
+                if block.count(b"\0") != len(block):
                     disk.seek(position)
                     disk.write(block)
                 position += len(block)
         disk.truncate(position)
-    return output
+    try:
+        yield output
+    finally:
+        output.unlink()
 
 
 def _resource_children(lib, opener):

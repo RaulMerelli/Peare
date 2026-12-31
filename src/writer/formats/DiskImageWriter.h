@@ -41,6 +41,7 @@ struct DiskImageTarget {
 
 class DiskImageUpdate final {
 public:
+    static bool hasVdiHeader(const QString& imagePath);
     static std::vector<DiskImageTarget> targets(const QString& imagePath);
     static std::vector<DiskImageTarget> inspectTargets(const QString& imagePath);
     static bool canUpdate(const QString& imagePath);

@@ -77,7 +77,11 @@ def test_rpm_create_directories_and_regular_file_metadata(writer_lib, peare_lib,
     assert_rpm_metadata(output, codec, expected, directory_paths)
     with peare_lib.open_file(str(output)) as opened:
         rows = opened.normalized_tree()
-        assert any(row["path"].rstrip("/").endswith("usr/share/empty") for row in rows)
+        paths = {row["path"].rstrip("/") for row in rows}
+        # Nonempty parents may be represented by the leaf's folder path.
+        leaves = {path for path in expected
+                  if not any(other.startswith(path + "/") for other in expected)}
+        assert leaves <= paths <= set(expected)
         if files:
             assert any(row["sha256"] == hashlib.sha256(before).hexdigest() for row in rows)
     replacement = tmp_path / "replacement.txt"

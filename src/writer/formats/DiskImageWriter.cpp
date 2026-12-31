@@ -11,8 +11,10 @@
 
 #include "third_party/fatfs/ff.h"
 #include "third_party/fatfs/diskio.h"
+#include "third_party/lzma/Sha256.h"
 
 #include <limits>
+#include <mutex>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDataStream>
@@ -1415,8 +1417,31 @@ bool defaultVhdxFatTarget(const std::vector<peare::writer::DiskImageTarget>& tar
     return true;
 }
 
+class ImageSha256 final {
+public:
+    ImageSha256() {
+        static std::once_flag once;
+        std::call_once(once, Sha256Prepare);
+        Sha256_Init(&state_);
+    }
+
+    void addData(const char* data, int size) {
+        Sha256_Update(&state_, reinterpret_cast<const Byte*>(data), size_t(size));
+    }
+
+    QByteArray result() const {
+        CSha256 copy = state_;
+        QByteArray digest(SHA256_DIGEST_SIZE, Qt::Uninitialized);
+        Sha256_Final(&copy, reinterpret_cast<Byte*>(digest.data()));
+        return digest;
+    }
+
+private:
+    CSha256 state_;
+};
+
 QByteArray hashFile(QFile* file, bool* ok) {
-    QCryptographicHash hash(QCryptographicHash::Sha256);
+    ImageSha256 hash;
     if (!file || !file->seek(0)) {
         *ok = false;
         return QByteArray();
@@ -1843,6 +1868,11 @@ static std::vector<DiskImageTarget> scanDiskImageTargets(const QString& imagePat
     return result;
 }
 
+bool DiskImageUpdate::hasVdiHeader(const QString& imagePath) {
+    QFile image(imagePath);
+    return image.open(QIODevice::ReadOnly) && hasVdiSignature(&image);
+}
+
 std::vector<DiskImageTarget> DiskImageUpdate::inspectTargets(const QString& imagePath) {
     if (QFileInfo::exists(imagePath + QStringLiteral(".peare-journal"))) return {};
     return scanDiskImageTargets(imagePath);
@@ -2006,7 +2036,7 @@ public:
                 info.st_mtime == originalInfo_.st_mtime &&
                 info.st_ctime == originalInfo_.st_ctime;
         }
-        QCryptographicHash hash(QCryptographicHash::Sha256);
+        ImageSha256 hash;
         std::vector<char> buffer(static_cast<size_t>(kCopyChunkSize));
         struct stat info;
         if (!valid_ || !pathMatchesDescriptor() ||
@@ -2463,6 +2493,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     const bool streamOptimizedSource = vmdkSource && isStreamOptimizedVmdk(&input);
     const bool splitVmdkSource = !vmdkSource && hasVmdkDescriptor(&input);
     const bool vdiSource = !vmdkSource && !splitVmdkSource && hasVdiSignature(&input);
+    bool fixedVdiSource = false;
     const bool vhdxSource = !vmdkSource && hasVhdxSignature(&input);
     const bool dynamicVhdSource = !vmdkSource && !splitVmdkSource && !vdiSource && !vhdxSource &&
         hasVhdSignature(&input);
@@ -2559,6 +2590,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
             return false;
         }
         logicalSize = sourceVdi.capacity();
+        fixedVdiSource = sourceVdi.isFixed();
     } else if (vhdxSource) {
         QString vhdxError;
         VhdxImageWriter sourceVhdx(&input, false, &vhdxError);
@@ -2648,7 +2680,8 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
     }
     std::unique_ptr<QTemporaryFile> staging;
 #ifdef Q_OS_WIN
-    if (!splitVmdkSource && !vdiSource)
+    // Dynamic VDI can resize its backing file; the overlay must not mask a shrink.
+    if (!splitVmdkSource && (!vdiSource || fixedVdiSource))
         staging.reset(new OverlayImageFile(QFileInfo(imagePath).absoluteDir().filePath(
             QStringLiteral(".peare-update-XXXXXX")), imagePath));
     else
@@ -2659,7 +2692,13 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
 #ifdef Q_OS_WIN
     OverlayImageFile* overlay = dynamic_cast<OverlayImageFile*>(staging.get());
     useOverlay = overlay != nullptr;
-    const bool opened = overlay ? overlay->openOverlay(inputSize, error) : staging->open();
+    bool opened = overlay ? overlay->openOverlay(inputSize, error) : staging->open();
+    if (!opened && overlay && fixedVdiSource) {
+        staging.reset(new QTemporaryFile);
+        useOverlay = false;
+        opened = staging->open();
+        if (opened && error) error->clear();
+    }
 #else
     const bool opened = staging->open();
 #endif
@@ -2667,7 +2706,7 @@ bool DiskImageUpdate::begin(const QString& imagePath, size_t targetIndex,
         if (error && error->isEmpty()) *error = staging->errorString();
         return false;
     }
-    QCryptographicHash originalHash(QCryptographicHash::Sha256);
+    ImageSha256 originalHash;
     if (!useOverlay) {
         std::vector<char> buffer(static_cast<size_t>(kCopyChunkSize));
         qint64 remaining = inputSize;

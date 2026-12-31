@@ -16945,6 +16945,16 @@ def test_vdi_create_and_complete_cud_abi(
             assert data_offset % 512 == 0
 
     assert len(_fat_writer_targets(writer_lib, image)) == 1
+    image_path = str(image).encode()
+    assert writer_lib.peare_writer_can_add_files(image_path)
+    assert writer_lib.peare_writer_update_target_count(image_path) == 1
+    capabilities = C.c_uint32()
+    assert writer_lib.peare_writer_get_update_capabilities(
+        image_path, 0, C.byref(capabilities)) == 0
+    assert capabilities.value == 0x3f
+    assert writer_lib.peare_writer_get_update_capabilities(
+        image_path, 1, C.byref(capabilities)) != 0
+    assert capabilities.value == 0
     with peare_lib.open_file(str(image)) as opened:
         original = {row["path"]: row["sha256"]
                     for row in opened.normalized_tree()}
@@ -17002,15 +17012,42 @@ def test_vdi_create_and_complete_cud_abi(
             capacity = struct.unpack("<Q", source_file.read(8))[0]
         assert raw.stat().st_size == capacity
 
-@pytest.mark.parametrize("variant", [
-    "v0.2-fixed", "v0.2-dynamic", "fixed", "dynamic"])
-@pytest.mark.parametrize("view", ["tree", "details"])
-@pytest.mark.parametrize("filesystem", [
-    "fat12", "fat16", "fat32", "exfat", "ntfs", "ext2", "ext3", "ext4"])
 def test_vdi_create_gui_cud_offscreen(
-        writer_lib, peare_lib, peare_gui_path, tmp_path, gui_cud_exclusive_lock,
-        variant, view,
-        filesystem):
+        writer_lib, peare_lib, peare_gui_path, tmp_path, gui_cud_exclusive_lock):
+    from itertools import product
+    from run_gui_writer_tests import WriterGuiSession
+
+    cases = list(product(
+        ["v0.2-fixed", "v0.2-dynamic", "fixed", "dynamic"],
+        ["tree", "details"],
+        ["fat12", "fat16", "fat32", "exfat", "ntfs", "ext2", "ext3", "ext4"]))
+    seed = ROOT / "tests/formats/tar/fixtures/docs.tar"
+    memory_dir = tmp_path.parent / f"{tmp_path.name}-memory"
+    memory_dir.mkdir()
+    with WriterGuiSession(peare_gui_path, seed, memory_dir) as session:
+        baseline = None
+        for variant, view, filesystem in cases:
+            started = time.monotonic()
+            case = tmp_path / f"{variant}-{filesystem}-{view}"
+            case.mkdir()
+            _vdi_gui_cud_case(writer_lib, peare_lib, peare_gui_path, case,
+                              variant, view, filesystem, session)
+            shutil.rmtree(case)
+            session.samples[-1]["case_seconds"] = round(time.monotonic() - started, 3)
+            session.write_samples()
+            if len(session.samples) == 8:
+                baseline = session.samples[-1]
+        assert len(session.samples) == len(cases)
+        key = "private_bytes" if os.name == "nt" else "rssanon_bytes"
+        assert baseline is not None
+        retained = session.samples[-1][key] - baseline[key]
+        assert retained <= 128 * 1024 * 1024, (
+            f"Persistent VDI GUI retained {retained} bytes after warm-up; "
+            f"memory report: {memory_dir / 'writer-session-memory.json'}")
+
+
+def _vdi_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
+                      variant, view, filesystem, session):
     image = tmp_path / f"gui-vdi-{variant}-{filesystem}-{view}.vdi"
     source = ROOT / "docs" / "SUPPORTED_FORMATS.md"
     options = _WriterCreateOptions(
@@ -17029,7 +17066,8 @@ def test_vdi_create_gui_cud_offscreen(
         gui_root = next(row["path"] for row in opened.normalized_tree(max_depth=1)
                         if row["is_container"])
     _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
-                      str(image), view, gui_root, timeout_seconds=600)
+                      str(image), view, gui_root, timeout_seconds=600,
+                      gui_session=session)
 
 def test_exfat_writer_cud_external_sample(writer_lib, peare_lib, tmp_path):
     sample = os.environ.get("PEARE_EXFAT_TEST_IMAGE")
@@ -17857,7 +17895,7 @@ def _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
                       sample, view, gui_root, target_index=0,
                       oracle_preserved_paths=(), tree_max_depth=8,
                       dos_83=False, timeout_seconds=180,
-                      open_password=None):
+                      open_password=None, gui_session=None):
     sample_hash = _sha256_file(sample)
     image_path = str(sample).encode()
     assert writer_lib.peare_writer_can_add_files(image_path) == 1
@@ -17907,13 +17945,16 @@ def _run_gui_cud_case(writer_lib, peare_lib, peare_gui_path, tmp_path,
         scenario["initial_password"] = open_password
     scenario_path.write_text(json.dumps(scenario, indent=2), encoding="utf-8")
     runner = ROOT / "tests" / "run_gui_writer_tests.py"
-    result = subprocess.run(
-        [sys.executable, str(runner), "--exe", str(peare_gui_path),
-         "--image", sample, "--scenario", str(scenario_path),
-         "--output-dir", str(disposable_dir), "--timeout",
-         str(timeout_seconds)],
-        capture_output=True, text=True, timeout=timeout_seconds + 60, check=False)
-    assert result.returncode == 0, result.stdout + result.stderr
+    if gui_session is None:
+        result = subprocess.run(
+            [sys.executable, str(runner), "--exe", str(peare_gui_path),
+             "--image", sample, "--scenario", str(scenario_path),
+             "--output-dir", str(disposable_dir), "--timeout",
+             str(timeout_seconds)],
+            capture_output=True, text=True, timeout=timeout_seconds + 60, check=False)
+        assert result.returncode == 0, result.stdout + result.stderr
+    else:
+        gui_session.run(sample, scenario_path, disposable_dir, timeout_seconds)
     assert _sha256_file(sample) == sample_hash
 
     report = json.loads((disposable_dir / "writer-test-report.json").read_text(

@@ -487,3 +487,26 @@ ABI. See the [fixture notes](../../tests/formats/amiga_rdb/fixtures/README.md).
 payload bytes, including nested and empty files, through the public ABI. Both
 fixtures are detected without relying on a filename extension. See the
 [fixture notes](../../tests/formats/amiga_sfs/fixtures/README.md).
+
+**VDI GUI memory regression**
+
+The VDI GUI CUD matrix runs all 64 variant, filesystem, and view combinations
+in one offscreen process. Each case uses a disposable image and checks the
+result through the Opener ABI. The test records retained memory after each
+case and enforces a growth budget after warm-up; it does not prove that the
+GUI has no leaks. The memory report includes the disposable copy size and
+duration, GUI scenario duration, and total elapsed time for each case.
+
+On Windows, updates to fixed VDI images can stage changed ranges in a sparse
+overlay and publish them with the existing rollback journal. Full staging
+remains available if the overlay cannot be opened, and dynamic VDI keeps its
+full staging path.
+
+VDI Writer capability queries use the content signature to reach the disk
+target scanner directly. The scanner still validates the VDI and its volumes;
+the signature alone does not make an image writable. The ABI matrix checks
+the target count, supported operations, and rejection of an invalid index.
+
+The ReFS ABI tests expand the original compressed disk into a disposable
+sparse file. They retain the full logical geometry and all nonzero blocks,
+and verify the original tree and payload hashes.

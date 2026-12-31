@@ -144,8 +144,8 @@ It rejects ignored fixtures, missing tracked inputs, and manifests or golden res
 The portable test suite uses a disposable user profile under `tmp/local-gate-home`.
 This excludes private sample collections that CI does not contain.
 Run those sample collections separately with the normal user profile.
-The Linux and Windows CI test jobs and local gate use four pytest-xdist workers
-with load scheduling. The worker count is bounded to match the hosted runners.
+The test runner uses pytest-xdist with load scheduling. Linux CI uses four
+workers; Windows CI and the local gate use two.
 The suite receives repository-relative library, executable, and offscreen-plugin
 paths, as the Windows CI job does. The Qt SDK plugin path remains absolute.
 Startup-icon tests also launch the executable with absolute and relative paths
@@ -174,9 +174,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build/verify_local.ps1
 ```
 
 The test runner stores pytest output in ignored `tmp/test-output`. The gate stores
-its logs and pass receipt in ignored `tmp`. It stops a test run if either
-directory reaches 10,000,000,000 bytes. The Android package test uses the same
-Gradle APK path that the Android CI job validates.
+its logs and pass receipt in ignored `tmp`. It checks the combined logical
+size of `tmp` and `tests/output` before, during, and after the run. The gate
+stops a running phase when that total reaches 10,000,000,000 bytes. The Android
+package test uses the same Gradle APK path that the Android CI job validates.
 
 `tools/build/build_windows.bat` expects:
 

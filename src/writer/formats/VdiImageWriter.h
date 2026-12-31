@@ -19,6 +19,7 @@ public:
                        QString* error);
 
     bool valid() const override { return valid_; }
+    bool isFixed() const { return fixed_; }
     qint64 capacity() const override { return diskSize_; }
     bool read(qint64 offset, char* data, qint64 length) const override;
     bool write(qint64 offset, const char* data, qint64 length) override;

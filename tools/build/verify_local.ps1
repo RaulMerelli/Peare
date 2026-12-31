@@ -18,54 +18,15 @@ function Invoke-Git {
     return ($output | Out-String).Trim()
 }
 
-function Get-TempBytes {
-    return Get-DirectoryBytes $tmpRoot
-}
-
 function Get-DirectoryBytes {
-    param([string]$Directory)
-    if (-not (Test-Path $Directory)) { return 0L }
-    [long]$total = 0
-    $pending = New-Object 'System.Collections.Generic.Stack[string]'
-    $pending.Push($Directory)
-    while ($pending.Count -gt 0) {
-        $directory = $pending.Pop()
-        try {
-            $entries = [System.IO.Directory]::GetFileSystemEntries($directory)
-        } catch [System.IO.DirectoryNotFoundException] {
-            continue
-        } catch [System.IO.FileNotFoundException] {
-            continue
-        }
-        foreach ($entry in $entries) {
-            try {
-                $attributes = [System.IO.File]::GetAttributes($entry)
-            } catch [System.IO.DirectoryNotFoundException] {
-                continue
-            } catch [System.IO.FileNotFoundException] {
-                continue
-            }
-            if (($attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {
-                if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
-                    $pending.Push($entry)
-                }
-                continue
-            }
-            try {
-                $file = [System.IO.FileInfo]::new($entry)
-                $total += $file.Length
-            } catch [System.IO.DirectoryNotFoundException] {
-                continue
-            } catch [System.IO.FileNotFoundException] {
-                continue
-            }
-        }
+    param([string[]]$Directories)
+    $helper = Join-Path $root "tests\check_gate_disk_usage.py"
+    $count = & $inputPython -3.12 -B $helper @Directories
+    [long]$bytes = 0
+    if ($LASTEXITCODE -ne 0 -or -not [long]::TryParse([string]$count, [ref]$bytes) -or $bytes -lt 0) {
+        throw "Could not measure local gate output size."
     }
-    return $total
-}
-
-function Get-TestOutputBytes {
-    return Get-DirectoryBytes $testOutput
+    return $bytes
 }
 
 function Assert-WorkingTreeMatchesIndex {
@@ -211,9 +172,13 @@ function Wait-LoggedProcess {
     $process = $Run.Process
     while (-not $process.WaitForExit(1000)) {
         $process.Refresh()
-        $used = Get-TempBytes
-        $testUsed = Get-TestOutputBytes
-        if (($used + $testUsed) -ge $limitBytes) {
+        try {
+            $used = Get-DirectoryBytes @($tmpRoot, $testOutput)
+        } catch {
+            Stop-LoggedProcess $Run
+            throw
+        }
+        if ($used -ge $limitBytes) {
             Stop-LoggedProcess $Run
             throw "Test output reached the 10 GB limit; stopped the test process."
         }
@@ -312,7 +277,9 @@ if ($Mode -eq "precommit" -and (Test-Path $receipt) -and
     Write-Output "Local gate already passed for staged tree $tree."
     exit 0
 }
-if ((Get-TempBytes) -ge $limitBytes) { throw "tmp is already at its 10 GB limit." }
+if ((Get-DirectoryBytes @($tmpRoot, $testOutput)) -ge $limitBytes) {
+    throw "Local gate output is already at its 10 GB limit."
+}
 
 $env:PEARE_NO_PAUSE = "1"
 $env:PEARE_EXTERNAL_ORACLES = "0"
@@ -536,7 +503,7 @@ if (-not (Test-PhaseCache "apk")) {
     Save-PhaseCache "apk" $junit
 }
 
-if ((Get-TempBytes) + (Get-TestOutputBytes) -ge $limitBytes) {
+if ((Get-DirectoryBytes @($tmpRoot, $testOutput)) -ge $limitBytes) {
     throw "Local gate output exceeded its 10 GB limit."
 }
 Assert-TestedTree -ExpectedTree $tree

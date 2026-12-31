@@ -4,11 +4,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import queue
 import re
 import shutil
 import struct
 import subprocess
 import sys
+import threading
 import time
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +46,7 @@ def process_memory(process):
             status = Path(f"/proc/{process.pid}/status").read_text()
             values = {}
             for line in status.splitlines():
-                if line.startswith(("VmRSS:", "VmHWM:")):
+                if line.startswith(("VmRSS:", "VmHWM:", "RssAnon:")):
                     key, value, _ = line.split(maxsplit=2)
                     values[key.rstrip(":").lower() + "_bytes"] = int(value) * 1024
             return values
@@ -105,6 +107,105 @@ def parse_args():
     parser.add_argument("--qt-platform-plugin-dir", type=Path)
     parser.add_argument("--timeout", type=int, default=180)
     return parser.parse_args()
+
+
+class WriterGuiSession:
+    """Run isolated image cases in one offscreen GUI process."""
+
+    def __init__(self, executable, reset_image, output_dir):
+        executable = Path(executable).resolve()
+        self.reset_image = Path(reset_image).resolve()
+        self.output_dir = output_dir
+        self.samples = []
+        self.lines = queue.Queue()
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PEARE_ENABLE_GUI_WRITER_TEST="1")
+        env.setdefault("QT_QPA_PLATFORM_PLUGIN_PATH", str(
+            REPO_ROOT / "build-windows/test-plugins/platforms" if sys.platform == "win32"
+            else executable.parent / "platforms"))
+        self.process = subprocess.Popen(
+            [str(executable), "--gui-writer-test", "--session"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding="utf-8", errors="replace", env=env)
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self):
+        for line in self.process.stdout:
+            self.lines.put(line.rstrip())
+        self.lines.put(None)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, *_):
+        try:
+            try:
+                self.process.stdin.close()
+            except BrokenPipeError:
+                if exc_type is None:
+                    raise
+            if exc_type is not None:
+                self.process.kill()
+            if self.process.wait(timeout=10) and exc_type is None:
+                raise RuntimeError("The persistent GUI did not exit cleanly.")
+        finally:
+            if self.process.poll() is None:
+                self.process.kill()
+                self.process.wait()
+            self.reader.join(timeout=10)
+            self.process.stdout.close()
+            self.write_samples()
+
+    def write_samples(self):
+        (self.output_dir / "writer-session-memory.json").write_text(
+            json.dumps({"pid": self.process.pid, "samples": self.samples}, indent=2),
+            encoding="utf-8")
+
+    def run(self, sample, scenario, output_dir, timeout):
+        output_dir.mkdir(parents=True, exist_ok=True)
+        started = time.monotonic()
+        copied = copy_image(Path(sample), output_dir)
+        copied_at = time.monotonic()
+        report = output_dir / "writer-test-report.json"
+        screenshot = output_dir / "writer-test.png"
+        request = {"image": str(copied.resolve()), "scenario": str(scenario.resolve()),
+                   "report": str(report.resolve()), "screenshot": str(screenshot.resolve()),
+                   "reset_image": str(self.reset_image)}
+        self.process.stdin.write(json.dumps(request) + "\n")
+        self.process.stdin.flush()
+        deadline = time.monotonic() + timeout
+        diagnostics = []
+        while True:
+            try:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise queue.Empty
+                line = self.lines.get(timeout=remaining)
+            except queue.Empty:
+                progress = report.read_text(encoding="utf-8") if report.exists() else ""
+                raise AssertionError(f"Persistent GUI case timed out: {sample}\n{progress}") from None
+            if line == "PEARE_WRITER_RESULT 0":
+                break
+            assert line not in (None, "PEARE_WRITER_RESULT 1"), "\n".join(diagnostics)
+            diagnostics.append(line)
+        memory = process_memory(self.process)
+        assert memory, "Could not measure the persistent GUI process."
+        self.samples.append({
+            "case": Path(sample).stem,
+            "copy_bytes": Path(sample).stat().st_size,
+            "copy_seconds": round(copied_at - started, 3),
+            "gui_seconds": round(time.monotonic() - copied_at, 3),
+            **memory,
+        })
+        assert_valid_screenshot(screenshot)
+
+
+def assert_valid_screenshot(screenshot):
+    with screenshot.open("rb") as stream:
+        header = stream.read(24)
+    assert len(header) == 24 and header[:8] == b"\x89PNG\r\n\x1a\n", "Invalid GUI screenshot."
+    width, height = struct.unpack(">II", header[16:24])
+    assert width >= 640 and height >= 400, "GUI screenshot is smaller than the test viewport."
 
 
 def main():
@@ -221,15 +322,10 @@ def main():
     if not report.is_file() or not screenshot.is_file():
         print("Peare did not produce the GUI report and screenshot.", file=sys.stderr)
         return 1
-    with screenshot.open("rb") as stream:
-        header = stream.read(24)
-    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n":
-        print("Peare did not produce a valid GUI screenshot.", file=sys.stderr)
-        return 1
-    width, height = struct.unpack(">II", header[16:24])
-    if width < 640 or height < 400:
-        print("The GUI screenshot is smaller than the minimum test viewport.",
-              file=sys.stderr)
+    try:
+        assert_valid_screenshot(screenshot)
+    except AssertionError as error:
+        print(error, file=sys.stderr)
         return 1
     data = json.loads(report.read_text(encoding="utf-8"))
     operations = data.get("operations", [])
