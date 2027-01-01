@@ -53,7 +53,7 @@ def test_dmg_udif_zlib_mbr_dispatches_to_fat(peare_lib):
     }
     for path, source in expected.items():
         assert path in rows
-        data = source.read_bytes()
+        data = source.read_bytes().replace(b"\r\n", b"\n")
         assert rows[path]["size"] == len(data)
         assert rows[path]["sha256"] == hashlib.sha256(data).hexdigest()
 
