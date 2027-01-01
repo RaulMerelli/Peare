@@ -166,7 +166,7 @@
     {
       "extension": "`.resources`",
       "format": ".NET binary resources",
-      "description": "Runtime formats 1 and 2; primitive, byte-array, stream, and opaque serialized user-type records; nested PE RCDATA resources",
+      "description": "Runtime formats 1 and 2; primitive, byte-array, stream, and opaque serialized user-type records; nested PE RCDATA and CLR manifest resources",
       "read": "Yes",
       "write": "No"
     },

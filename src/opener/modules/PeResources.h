@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 namespace peare {
@@ -15,6 +16,7 @@ struct PeResourceEntry {
     QString type;
     QString name;
     QString language;
+    QStringList hierarchyPath;
     quint32 dataRva = 0;
     quint32 size = 0;
     quint32 codePage = 0;

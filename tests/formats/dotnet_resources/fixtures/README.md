@@ -13,5 +13,10 @@ exposed as bytes without loading or deserializing the class.
 Windows SDK resource compiler. Its named `RCDATA` PE resource contains the
 independent `Standard.resources` sample and verifies nested resource dispatch.
 
+`PeManagedResourceFixture.dll` was built with the Microsoft .NET SDK 10.0.401
+compiler. Its CLR `ManifestResource` named `PeareManagedSample.resources`
+embeds `Standard.resources` unchanged and verifies CLR manifest-resource
+dispatch into the binary resource reader.
+
 Both files were written by Microsoft's independent ResourceWriter API. Peare
 did not create or alter either binary sample.

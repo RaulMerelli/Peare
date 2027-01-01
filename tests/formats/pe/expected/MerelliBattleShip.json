@@ -2,6 +2,146 @@
   "container_format": "PE",
   "tree": [
     {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Create.resources",
+      "size": 180,
+      "is_container": true,
+      "format": "DOTNET_RESOURCES",
+      "sha256": ""
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.FirstForm.resources",
+      "size": 180,
+      "is_container": true,
+      "format": "DOTNET_RESOURCES",
+      "sha256": ""
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Game.resources",
+      "size": 109777,
+      "is_container": true,
+      "format": "DOTNET_RESOURCES",
+      "sha256": ""
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Game.resources/Data/$this.Icon",
+      "size": 109467,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "dafc125197b6831904b3e3facf29bd7c9e433eaa683c71db78e0f5dcbee2ae25"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Join.resources",
+      "size": 180,
+      "is_container": true,
+      "format": "DOTNET_RESOURCES",
+      "sha256": ""
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources",
+      "size": 227035,
+      "is_container": true,
+      "format": "DOTNET_RESOURCES",
+      "sha256": ""
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/board1",
+      "size": 57520,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "749c59b0da52dfe2aebd0bd87b853880f11c2c93dbd82e3fb02e6b688ec54688"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/board2",
+      "size": 60169,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "14117d2ff0f6f220dcc6edeb3e4097bb9e1a4f115847822975964528b34b6d0c"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/cacciatorpediniere",
+      "size": 4019,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "969bab58917f440a1b8df57f9ef76dfb8a9a4ef87f8fa30bf2c391455507132d"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/incrociatore",
+      "size": 5083,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "18a23c7d8c35be5be64e3fcc8059a44264e30b39473e77c42ba189ad169b6216"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/motoscafo",
+      "size": 1304,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "a63828bbcfdfc3995e8b5e3998deef98e8b93a4f295a98035ad0e9590d298b9e"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/nave ausiliaria2",
+      "size": 3273,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "be9d667ed75ba25e6ad900c90fe3580771134053e81d79ad89518650d68f84d5"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/nave da battaglia",
+      "size": 6188,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "7357bbfee0c1c279407b4db9ca29edff691fe61441cbe8f4545f7a9f5d9fb22e"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/nave da battaglia 2",
+      "size": 4673,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "89c95423e4929f10b60271409895d43190fc1a050d2941d5cf5cb76fd81c475e"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/nave_ausiliaria",
+      "size": 2111,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "463a93fb4cb9282d79e9df82f8cf821bfa078b04cbc179423a5f230b2094cc27"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/portaerei",
+      "size": 5142,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "cd000d2c71e064ed9683485c53bb873c32454e752672a5457b7630fd4a215053"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/ship",
+      "size": 70982,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "db4adca63a4bfe79ddaf1dd65b00f7c5fdca54dac0cfc54ce22b6ebfda855b04"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/submarine",
+      "size": 3283,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "b232ab9e2280c96af98a9eaa254699171159c2455c050fc514e8e6c02008ebcb"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.Properties.Resources.resources/Data/submarine2",
+      "size": 2522,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "ceb4415a25bdf7322c8c2139e291a1034c7b729f330bd92bcbd315df7035a83c"
+    },
+    {
+      "path": ".clr/ManifestResource/MerelliBattleShip.settings.resources",
+      "size": 180,
+      "is_container": true,
+      "format": "DOTNET_RESOURCES",
+      "sha256": ""
+    },
+    {
       "path": ".reloc",
       "size": 512,
       "is_container": false,

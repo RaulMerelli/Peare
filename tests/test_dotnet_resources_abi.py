@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 
 from conftest import ROOT
@@ -9,6 +10,10 @@ USER_TYPE_SAMPLE = (
 )
 PE_SAMPLE = (
     ROOT / "tests" / "formats" / "dotnet_resources" / "fixtures" / "PeResource.resources.dll"
+)
+MANAGED_PE_SAMPLE = (
+    ROOT / "tests" / "formats" / "dotnet_resources" / "fixtures"
+    / "PeManagedResourceFixture.dll"
 )
 
 
@@ -75,3 +80,17 @@ def test_dotnet_resources_inside_pe_resource_is_opened_recursively(peare_lib):
         assert len(resource_rows) == 1
         assert resource_rows[0]["resource_type"] == "DOTNET_RESOURCES_VALUE (String)"
         assert resource_rows[0]["size"] == len(b"hello .resources")
+
+
+def test_dotnet_resources_inside_clr_manifest_resource_is_opened_recursively(peare_lib):
+    with peare_lib.open_file(str(MANAGED_PE_SAMPLE)) as opener:
+        rows = opener.normalized_tree(include_resource_type=True)
+        resource_rows = [row for row in rows if row["path"].endswith("/greeting")]
+        assert len(resource_rows) == 1
+        assert resource_rows[0]["path"].startswith(
+            ".clr/ManifestResource/PeareManagedSample.resources/"
+        )
+        assert resource_rows[0]["resource_type"] == "DOTNET_RESOURCES_VALUE (String)"
+        assert resource_rows[0]["sha256"] == hashlib.sha256(
+            b"hello .resources"
+        ).hexdigest()

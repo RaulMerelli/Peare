@@ -52,6 +52,7 @@ local.properties
 *.so.*
 *.dylib
 *.dll
+!tests/formats/dotnet_resources/fixtures/PeManagedResourceFixture.dll
 *.exe
 !/tests/formats/pe/fixtures/MerelliBattleShip.exe
 *.exp

@@ -23,8 +23,9 @@ void appendPeResources(QVector<ResourceEntry>& destination,
         // archive/firmware image. Structural PE regions (headers/sections) are
         // deliberately not marked this way, preventing self-recursive opens.
         target.isEmbeddedFile = true;
-        target.hierarchyPath = QStringList()
-            << QStringLiteral(".rsrc") << source.type << source.name << source.language;
+        target.hierarchyPath = source.hierarchyPath.isEmpty()
+            ? QStringList() << QStringLiteral(".rsrc") << source.type << source.name << source.language
+            : source.hierarchyPath;
         destination.push_back(std::move(target));
     }
 }
