@@ -190,7 +190,8 @@ enum class ModuleFormat {
     NRG,
     AMIGA_DMS,
     REFS,
-    DOTNET_RESOURCES
+    DOTNET_RESOURCES,
+    JFS2
 };
 
 struct ModuleFormatInfo {

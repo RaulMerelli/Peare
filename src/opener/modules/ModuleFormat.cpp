@@ -1866,6 +1866,22 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     // Probe both so a volume with a damaged primary copy remains discoverable.
     const qint64 jfsSuperOffsets[] = {0x8000, 0xF000};
     for (qint64 superOffset : jfsSuperOffsets) {
+        if (file.size() >= superOffset + 80) {
+            char raw2[80];
+            if (file.seek(superOffset) && file.read(raw2, sizeof(raw2)) == qint64(sizeof(raw2)) &&
+                std::memcmp(raw2, "J2FS", 4) == 0) {
+                const auto* sb = reinterpret_cast<const unsigned char*>(raw2);
+                const quint32 version = (quint32(sb[4]) << 24) | (quint32(sb[5]) << 16) |
+                                        (quint32(sb[6]) << 8) | sb[7];
+                const quint32 blockSize = (quint32(sb[64]) << 24) | (quint32(sb[65]) << 16) |
+                                          (quint32(sb[66]) << 8) | sb[67];
+                if (version == 2 && blockSize >= 512 && blockSize <= 4096 &&
+                    (blockSize & (blockSize - 1)) == 0) {
+                    file.seek(0);
+                    return {ModuleFormat::JFS2, 0, QStringLiteral("AIX JFS2 volume"), {}};
+                }
+            }
+        }
         if (file.size() < superOffset + 24) continue;
         char raw[24];
         if (!file.seek(superOffset) || file.read(raw, sizeof(raw)) != qint64(sizeof(raw)))
@@ -2578,6 +2594,19 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
     const qsizetype earlyJfsSuperOffsets[] = {0x8000, 0xF000};
     for (qsizetype superOffset : earlyJfsSuperOffsets) {
+        if (data.size() < superOffset + 80 ||
+            std::memcmp(data.constData() + superOffset, "J2FS", 4) != 0)
+            continue;
+        const auto* sb = reinterpret_cast<const unsigned char*>(data.constData() + superOffset);
+        const quint32 version = (quint32(sb[4]) << 24) | (quint32(sb[5]) << 16) |
+                                (quint32(sb[6]) << 8) | sb[7];
+        const quint32 blockSize = (quint32(sb[64]) << 24) | (quint32(sb[65]) << 16) |
+                                  (quint32(sb[66]) << 8) | sb[67];
+        if (version == 2 && blockSize >= 512 && blockSize <= 4096 &&
+            (blockSize & (blockSize - 1)) == 0)
+            return {ModuleFormat::JFS2, 0, QStringLiteral("AIX JFS2 volume"), {}};
+    }
+    for (qsizetype superOffset : earlyJfsSuperOffsets) {
         if (data.size() < superOffset + 24 ||
             std::memcmp(data.constData() + superOffset, "JFS1", 4) != 0)
             continue;
@@ -2650,6 +2679,19 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::BTRFS, 0, QStringLiteral("Btrfs volume"), {}};
 
     const qsizetype jfsSuperOffsets[] = {0x8000, 0xF000};
+    for (qsizetype superOffset : jfsSuperOffsets) {
+        if (data.size() < superOffset + 80 ||
+            std::memcmp(data.constData() + superOffset, "J2FS", 4) != 0)
+            continue;
+        const auto* sb = reinterpret_cast<const unsigned char*>(data.constData() + superOffset);
+        const quint32 version = (quint32(sb[4]) << 24) | (quint32(sb[5]) << 16) |
+                                (quint32(sb[6]) << 8) | sb[7];
+        const quint32 blockSize = (quint32(sb[64]) << 24) | (quint32(sb[65]) << 16) |
+                                  (quint32(sb[66]) << 8) | sb[67];
+        if (version == 2 && blockSize >= 512 && blockSize <= 4096 &&
+            (blockSize & (blockSize - 1)) == 0)
+            return {ModuleFormat::JFS2, 0, QStringLiteral("AIX JFS2 volume"), {}};
+    }
     for (qsizetype superOffset : jfsSuperOffsets) {
         if (data.size() < superOffset + 24 ||
             std::memcmp(data.constData() + superOffset, "JFS1", 4) != 0)
@@ -3227,6 +3269,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::NTFS: return QStringLiteral("NTFS");
     case ModuleFormat::XFS: return QStringLiteral("XFS");
     case ModuleFormat::JFS: return QStringLiteral("JFS");
+    case ModuleFormat::JFS2: return QStringLiteral("AIX JFS2");
     case ModuleFormat::HPFS: return QStringLiteral("HPFS");
     case ModuleFormat::SQUASHFS: return QStringLiteral("SquashFS");
     case ModuleFormat::CRAMFS: return QStringLiteral("CramFS");

@@ -167,6 +167,7 @@
 #include "NtfsModule.h"
 #include "XfsModule.h"
 #include "JfsModule.h"
+#include "Jfs2Module.h"
 #include "HpfsModule.h"
 #include "SquashFsModule.h"
 #include "CramFsModule.h"
@@ -1015,6 +1016,8 @@ ModulePtr ModuleFactory::openParts(const std::vector<std::pair<fs::ByteStorePtr,
 {
     if (parts.empty() || !parts[0].first) return ModulePtr();
     if (parts.size() == 1) return veeamRestorePoint ? ModulePtr() : open(parts[0].first, parts[0].second, QString(), password, tibxPrivateKey, tibxKeyPassphrase);
+    ModulePtr aixJfs2 = Jfs2Module::openParts(parts);
+    if (aixJfs2) return aixJfs2;
     if (!veeamRestorePoint && ErofsModule::hasHeader(parts[0].first)) return ErofsModule::openParts(parts);
     if (!veeamRestorePoint && F2fsModule::hasHeader(parts[0].first)) return F2fsModule::openParts(parts);
     bool hasVbm = false;
@@ -1608,6 +1611,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::NTFS) return NtfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::XFS) return XfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::JFS) return JfsModule::open(disc, sourceName, subPath);
+    if (detected.format == ModuleFormat::JFS2) return Jfs2Module::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::HPFS) return HpfsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::SQUASHFS) return SquashFsModule::open(disc, sourceName, subPath);
     if (detected.format == ModuleFormat::CRAMFS) return CramFsModule::open(disc, sourceName, subPath);

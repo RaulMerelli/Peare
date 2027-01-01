@@ -39,6 +39,7 @@ package-specific limits on ZIP-based files.
 | XFS file system | XFS versions 4 and 5 | Yes | No |
 | JFS file system | JFS1 version 1 with inline journal | Yes | Yes |
 | JFS file system | JFS1 version 2 with external journal | Yes | No |
+| AIX JFS2 file system | AIX JFS2 superblock version 2 in linear, unmirrored, unstriped AIX original/big-volume-group logical volumes; ABI-tested with an external synthetic fixture, not an AIX-produced volume | Yes | No |
 | HPFS file system | OS/2 HPFS | Yes | No |
 | Btrfs file system | Single-device volumes | Yes | No |
 | SquashFS file system | SquashFS version 4 | Yes | No |

@@ -291,6 +291,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::NTFS: return PEARE_CONTAINER_NTFS;
     case peare::ModuleFormat::XFS: return PEARE_CONTAINER_XFS;
     case peare::ModuleFormat::JFS: return PEARE_CONTAINER_JFS;
+    case peare::ModuleFormat::JFS2: return PEARE_CONTAINER_JFS2;
     case peare::ModuleFormat::HPFS: return PEARE_CONTAINER_HPFS;
     case peare::ModuleFormat::SQUASHFS: return PEARE_CONTAINER_SQUASHFS;
     case peare::ModuleFormat::CRAMFS: return PEARE_CONTAINER_CRAMFS;

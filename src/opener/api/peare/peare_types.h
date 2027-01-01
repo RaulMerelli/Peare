@@ -264,7 +264,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_NRG,
     PEARE_CONTAINER_AMIGA_DMS,
     PEARE_CONTAINER_REFS,
-    PEARE_CONTAINER_DOTNET_RESOURCES
+    PEARE_CONTAINER_DOTNET_RESOURCES,
+    PEARE_CONTAINER_JFS2
 } peare_container_format;
 
 typedef enum peare_platform {

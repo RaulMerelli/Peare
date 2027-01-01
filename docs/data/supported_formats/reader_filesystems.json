@@ -80,6 +80,12 @@
       "write": "No"
     },
     {
+      "format": "AIX JFS2 file system",
+      "description": "AIX JFS2 superblock version 2 in linear, unmirrored, unstriped AIX original/big-volume-group logical volumes; ABI-tested with an external synthetic fixture, not an AIX-produced volume",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
       "format": "HPFS file system",
       "description": "OS/2 HPFS",
       "read": "Yes",

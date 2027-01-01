@@ -638,6 +638,8 @@ add_library(PeareOpener SHARED
     src/opener/fs/XfsReader.cpp
     src/opener/fs/JfsReader.h
     src/opener/fs/JfsReader.cpp
+    src/opener/fs/Jfs2Reader.h
+    src/opener/fs/Jfs2Reader.cpp
     src/opener/fs/HpfsReader.h
     src/opener/fs/HpfsReader.cpp
     src/opener/fs/SquashFsReader.h
@@ -818,6 +820,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/XfsModule.cpp
     src/opener/modules/JfsModule.h
     src/opener/modules/JfsModule.cpp
+    src/opener/modules/Jfs2Module.h
+    src/opener/modules/Jfs2Module.cpp
     src/opener/modules/HpfsModule.h
     src/opener/modules/HpfsModule.cpp
     src/opener/modules/SquashFsModule.h
