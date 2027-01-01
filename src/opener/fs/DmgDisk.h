@@ -5,6 +5,7 @@
 // range lazily.
 
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <string>
 #include <vector>
@@ -29,6 +30,7 @@ public:
 
     std::int64_t capacity() const override { return sectorCount_ * 512; }
     int read(std::int64_t pos, std::uint8_t* dst, int count) const override;
+    bool verifyChecksum(std::uint32_t expected) const;
     bool valid() const { return valid_; }
     std::string error() const { return error_; }
 
@@ -42,6 +44,8 @@ private:
     std::string error_;
 
     mutable std::map<std::size_t, std::vector<std::uint8_t> > cache_;
+    mutable std::deque<std::size_t> cacheOrder_;
+    mutable std::size_t cacheBytes_ = 0;
 };
 
 }  // namespace fs

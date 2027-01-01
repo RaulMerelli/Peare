@@ -143,7 +143,7 @@ package-specific limits on ZIP-based files.
 | `.bin`, `.cue` | CDRWIN multi-track image | Multi-track optical-disc images | Yes | No |
 | `.nrg` | Nero optical-disc image | NERO and NER5 trailers; ETNF/ETN2 and DAOI/DAOX track tables; CUEX/CUES points; Mode 1/Mode 2 data and audio extents. See [NRG](formats/NRG.md) for parsing and validation limits. | Yes | No |
 | `.mdf`, `.mds` | Alcohol disc image | MDF images with MDS descriptors | Yes | No |
-| `.dmg` | Apple disk image | UDIF disk images | Yes | No |
+| `.dmg` | Apple disk image | Single-file UDIF v4 with BLKX maps; zero, raw, ignored, ADC, zlib, BZip2, LZFSE, and LZMA runs; verifies data-fork, master, and BLKX CRC32 checksums. Segmented images and non-CRC32 checksums remain unsupported; binary plist and LZFSE v1 lack independent fixture coverage. See [DMG](formats/DMG.md) | Yes | No |
 | `.sparsebundle` | Apple sparsebundle | Directory-backed, unencrypted backing-store version 1; see [Sparsebundle](formats/SPARSEBUNDLE.md) | Yes | No |
 | `.sparseimage` | Apple sparseimage | Single-file unencrypted UDSP version 3, including chained band tables; see [Sparseimage](formats/SPARSEIMAGE.md) | Yes | No |
 | `.hdx` | 86Box Extended HDI | 512-byte sectors and nested partitions; see [HDX](formats/HDX.md) | Yes | No |

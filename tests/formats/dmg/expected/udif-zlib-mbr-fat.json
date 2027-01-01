@@ -1,0 +1,47 @@
+{
+  "container_format": "DMG",
+  "tree": [
+    {
+      "path": "UDIF block 1",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "aae26af22732633570aedc08e581de803166318943b6c90eadc657b8457b74f1"
+    },
+    {
+      "path": "UDIF block 2",
+      "size": 16777216,
+      "is_container": true,
+      "format": "FAT",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 2/inputs",
+      "size": 0,
+      "is_container": true,
+      "format": "FAT",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 2/inputs/hello.txt",
+      "size": 20,
+      "is_container": false,
+      "format": "FAT",
+      "sha256": "7992c8419079cd19b81964bee1ae0a1708ed22d051eb222f9b5a01bea1d99c51"
+    },
+    {
+      "path": "UDIF block 2/inputs/nested",
+      "size": 0,
+      "is_container": true,
+      "format": "FAT",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 2/inputs/nested/detail.txt",
+      "size": 60,
+      "is_container": false,
+      "format": "FAT",
+      "sha256": "6205fab6ec8470c8ac4155cf4d1958d43224f9088c852c6d4f97e6bdf5216753"
+    }
+  ]
+}

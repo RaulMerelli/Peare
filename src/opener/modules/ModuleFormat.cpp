@@ -992,6 +992,15 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
     }
+    if (file.size() >= 512) {
+        char footer[4];
+        if (file.seek(file.size() - 512) && file.read(footer, sizeof(footer)) == sizeof(footer) &&
+            std::memcmp(footer, "koly", sizeof(footer)) == 0) {
+            file.seek(0);
+            return {ModuleFormat::DMG, 0, QStringLiteral("Apple UDIF disk image (DMG)"), {}};
+        }
+        file.seek(0);
+    }
     if (file.peek(2) == QByteArrayLiteral("MZ")) {
         const QByteArray executablePrefix = file.read(16 * 1024 * 1024);
         const int arjOffset = findArjHeader(executablePrefix, 16 * 1024 * 1024);
@@ -1612,12 +1621,6 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     // and differencing disks usually also mirror the same footer at the front.
     if (file.size() >= 512) {
         char footer[8];
-        char dmgFooter[4];
-        if (file.seek(file.size() - 512) && file.read(dmgFooter, 4) == 4 &&
-            std::memcmp(dmgFooter, "koly", 4) == 0) {
-            file.seek(0);
-            return {ModuleFormat::DMG, 0, QStringLiteral("Apple UDIF disk image (DMG)"), {}};
-        }
         file.seek(0);
         if (file.seek(file.size() - 512) && file.read(footer, 8) == 8 &&
             std::memcmp(footer, "conectix", 8) == 0) {
@@ -2169,6 +2172,9 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
 
 ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 {
+    if (data.size() >= 512 &&
+        std::memcmp(data.constData() + data.size() - 512, "koly", 4) == 0)
+        return {ModuleFormat::DMG, 0, QStringLiteral("Apple UDIF disk image (DMG)"), {}};
     if (data.size() >= 56) {
         const fs::ByteStorePtr sfsStore = std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()),
@@ -2669,9 +2675,6 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
 
     if (data.size() >= 4 && std::memcmp(data.constData(), "hsqs", 4) == 0)
         return {ModuleFormat::SQUASHFS, 0, QStringLiteral("SquashFS image"), {}};
-
-    if (data.size() >= 512 && std::memcmp(data.constData() + data.size() - 512, "koly", 4) == 0)
-        return {ModuleFormat::DMG, 0, QStringLiteral("Apple UDIF disk image (DMG)"), {}};
 
     if (data.size() >= 1026) {
         const quint16 hfsSig = (quint16(quint8(data[1024])) << 8) | quint16(quint8(data[1025]));

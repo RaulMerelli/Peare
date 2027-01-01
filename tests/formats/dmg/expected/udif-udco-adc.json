@@ -1,0 +1,89 @@
+{
+  "container_format": "DMG",
+  "tree": [
+    {
+      "path": "UDIF block 1",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "e45b26acbb7374b7007c469af42f6ccd31a3f58f07f21b023b6ff390f8a47121"
+    },
+    {
+      "path": "UDIF block 2",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "2e73de9b77937a806175d5fc218ea2dfd9548730563399782f0f4d0a14a210c1"
+    },
+    {
+      "path": "UDIF block 3",
+      "size": 16384,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "361001ef56cd01eca5efa7b137575bda4f5826287ea52a667d9c7e1eeb88d830"
+    },
+    {
+      "path": "UDIF block 4",
+      "size": 3072,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "e80232b4d18d0bb7e794be263ba937626f383f9917d4b8a737ba893a8f752293"
+    },
+    {
+      "path": "UDIF block 5",
+      "size": 1904640,
+      "is_container": true,
+      "format": "HFSPLUS",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 5/.HFS+ Private Directory Data\r",
+      "size": 0,
+      "is_container": true,
+      "format": "HFSPLUS",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 5/hello.txt",
+      "size": 10,
+      "is_container": false,
+      "format": "HFSPLUS",
+      "sha256": "c6ced9f772ab08b591a1d3a1057bf4fd267ab64b1536d170f61722afb16677de"
+    },
+    {
+      "path": "UDIF block 5/sub",
+      "size": 0,
+      "is_container": true,
+      "format": "HFSPLUS",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 5/sub/nested.txt",
+      "size": 12,
+      "is_container": false,
+      "format": "HFSPLUS",
+      "sha256": "414f8e9fd34ff68f66cbdab5ec63a5e738aa107f3454fa7edb51f49528abf9c6"
+    },
+    {
+      "path": "UDIF block 6",
+      "size": 1536,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca"
+    },
+    {
+      "path": "UDIF block 7",
+      "size": 16384,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "361001ef56cd01eca5efa7b137575bda4f5826287ea52a667d9c7e1eeb88d830"
+    },
+    {
+      "path": "UDIF block 8",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "96d1a7a8c9f05c7bf74cec44785ad4f4e664924a138669fd4160ccda3067ca7a"
+    }
+  ]
+}

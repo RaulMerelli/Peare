@@ -187,7 +187,7 @@
     {
       "extension": "`.dmg`",
       "format": "Apple disk image",
-      "description": "UDIF disk images",
+      "description": "Single-file UDIF v4 with BLKX maps; zero, raw, ignored, ADC, zlib, BZip2, LZFSE, and LZMA runs; verifies data-fork, master, and BLKX CRC32 checksums. Segmented images and non-CRC32 checksums remain unsupported; binary plist and LZFSE v1 lack independent fixture coverage. See [DMG](formats/DMG.md)",
       "read": "Yes",
       "write": "No"
     },

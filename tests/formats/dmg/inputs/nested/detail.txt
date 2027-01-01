@@ -1,0 +1,1 @@
+Nested payload for the independently generated DMG fixture.

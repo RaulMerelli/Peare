@@ -1,0 +1,61 @@
+{
+  "container_format": "DMG",
+  "tree": [
+    {
+      "path": "UDIF block 1",
+      "size": 512,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "5722f3ab575da068dc3c0abac442a2b8f94e52a6777e9343d72065d5ded1afbc"
+    },
+    {
+      "path": "UDIF block 2",
+      "size": 1048064,
+      "is_container": false,
+      "format": "UNKNOWN",
+      "sha256": "63d1aa0b6ac3a37da1be35713d58d6f502a2a33340309d06a0f0dc641a01666e"
+    },
+    {
+      "path": "UDIF block 3",
+      "size": 1474560,
+      "is_container": true,
+      "format": "FAT",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 3/BLANK.BIN",
+      "size": 0,
+      "is_container": false,
+      "format": "FAT",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 3/Documents",
+      "size": 0,
+      "is_container": true,
+      "format": "FAT",
+      "sha256": ""
+    },
+    {
+      "path": "UDIF block 3/Documents/Field notes.txt",
+      "size": 12,
+      "is_container": false,
+      "format": "FAT",
+      "sha256": "f17684c5d405a1a0abd32a3eb4649b4a7c669a1e0347e64e5bf9c7181b09c84c"
+    },
+    {
+      "path": "UDIF block 3/Documents/Palette.bin",
+      "size": 1280,
+      "is_container": false,
+      "format": "FAT",
+      "sha256": "d414b085826eb06778483ba35564dc849e643359f69ed9747878ba6e54985bed"
+    },
+    {
+      "path": "UDIF block 3/Empty",
+      "size": 0,
+      "is_container": true,
+      "format": "FAT",
+      "sha256": ""
+    }
+  ]
+}

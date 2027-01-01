@@ -185,6 +185,8 @@ add_library(PeareOpener SHARED
     src/opener/compression/ArjGost40.cpp
     src/opener/compression/PackMp3Decoder.h
     src/opener/compression/PackMp3Decoder.cpp
+    src/opener/compression/LzfseDecoder.h
+    src/opener/compression/LzfseDecoder.cpp
     src/opener/compression/third_party/packmp3/packmp3.cpp
     src/opener/compression/third_party/packmp3/bitops.cpp
     src/opener/compression/third_party/packmp3/bitops.h

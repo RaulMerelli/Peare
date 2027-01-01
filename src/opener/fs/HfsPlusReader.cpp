@@ -313,7 +313,7 @@ void HfsPlusReader::parseLeafNode(const std::vector<std::uint8_t>& node) {
         const std::uint32_t parent = be32(node, start + 2);
         std::size_t nameBytes = 0;
         const std::string name = readUtf16BeName(node, start + 6, keyLen - 4, &nameBytes);
-        if (name.empty()) continue;
+        if (name.empty() || name.find('\0') != std::string::npos) continue;
         const std::size_t dataOff = start + 2 + keyLen;
         if (!validRange(node.size(), dataOff, 2)) continue;
         const std::uint16_t type = be16(node, dataOff);
