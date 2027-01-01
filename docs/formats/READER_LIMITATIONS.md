@@ -55,6 +55,18 @@ read as raw files when the RESX is opened directly from disk. Missing references
 and references inside a nested container remain visible as unresolved reference
 text; they are not silently treated as resolved content.
 
+## .NET binary resources
+
+The reader supports ResourceReader runtime formats 1 and 2 and exposes
+primitive, string, byte-array, stream, and user-defined serialized records.
+User-defined payloads remain opaque; Peare never loads CLR types or invokes a
+deserializer. PE resource-directory payloads containing a complete
+`.resources` file are opened through nested dispatch. Managed `ManifestResource`
+entries stored in the CLI metadata directory are not extracted by the current
+PE reader. The committed independent fixtures use runtime format 2; runtime
+format 1 parsing follows Microsoft's reference-reader layout but does not yet
+have a separate independent fixture.
+
 ## Quake WAD2
 
 The reader lists lumps and returns their stored bytes. It does not decompress

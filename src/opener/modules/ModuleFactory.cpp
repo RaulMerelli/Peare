@@ -63,6 +63,7 @@
 #include "Rar4Module.h"
 #include "Rar5Module.h"
 #include "ResxModule.h"
+#include "DotNetResourcesModule.h"
 #include "CueBinModule.h"
 #include "CabModule.h"
 #include "RawDiskModule.h"
@@ -521,6 +522,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::RAR4) return Rar4Module::open(filePath, password);
     if (info.format == ModuleFormat::RAR5) return Rar5Module::open(filePath, password);
     if (info.format == ModuleFormat::RESX) return ResxModule::open(filePath);
+    if (info.format == ModuleFormat::DOTNET_RESOURCES)
+        return DotNetResourcesModule::open(filePath);
     if (info.format == ModuleFormat::CUE_BIN) {
         return CueBinModule::open(filePath);
     }
@@ -1941,6 +1944,8 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         return Os2EaModule::open(data, logicalName);
     if (direct.format == ModuleFormat::RESX)
         return ResxModule::open(data, logicalName);
+    if (direct.format == ModuleFormat::DOTNET_RESOURCES)
+        return DotNetResourcesModule::open(data, logicalName);
     if (direct.format == ModuleFormat::ACE)
         return AceModule::open(data, logicalName, password);
     if (direct.format == ModuleFormat::ALZ)

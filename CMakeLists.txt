@@ -459,6 +459,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/YencModule.cpp
     src/opener/modules/ResxModule.h
     src/opener/modules/ResxModule.cpp
+    src/opener/modules/DotNetResourcesModule.h
+    src/opener/modules/DotNetResourcesModule.cpp
     src/opener/modules/CueBinModule.h
     src/opener/modules/CueBinModule.cpp
     src/opener/modules/SiemensImgModule.h

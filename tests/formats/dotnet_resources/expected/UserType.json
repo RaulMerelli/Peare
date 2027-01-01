@@ -1,0 +1,12 @@
+{
+  "container_format": "DOTNET_RESOURCES",
+  "tree": [
+    {
+      "path": "Data/custom",
+      "size": 127,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "5ee5715daa6ca6c30678aabe64aa3f702ab38a423ecf1182820cb13847ec9c16"
+    }
+  ]
+}

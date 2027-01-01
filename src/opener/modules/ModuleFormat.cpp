@@ -22,6 +22,7 @@
 #include "MsgModule.h"
 #include "AsarModule.h"
 #include "ResourceForkModule.h"
+#include "DotNetResourcesModule.h"
 #include "AppleForkModule.h"
 #include "MacBinaryModule.h"
 #include "BinHexModule.h"
@@ -1556,6 +1557,10 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
         file.seek(0);
         return {ModuleFormat::WINCE_ROM, 0, QStringLiteral("Windows CE ROM / IMGFS"), {}};
     }
+    if (DotNetResourcesModule::hasCandidateHeader(winceHead)) {
+        file.seek(0);
+        return {ModuleFormat::DOTNET_RESOURCES, 0, QStringLiteral(".NET binary resources"), {}};
+    }
     if (isResxDocument(winceHead)) {
         file.seek(0);
         return {ModuleFormat::RESX, 0, QStringLiteral(".NET XML resource (RESX)"), {}};
@@ -1974,6 +1979,8 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
                 QStringLiteral("Siemens FSF Windows CE flash-file archive"), {}};
     }
 
+    if (DotNetResourcesModule::hasCandidateHeader(data))
+        return {ModuleFormat::DOTNET_RESOURCES, 0, QStringLiteral(".NET binary resources"), {}};
     if (isResxDocument(data)) {
         return {ModuleFormat::RESX, 0, QStringLiteral(".NET XML resource (RESX)"), {}};
     }
@@ -2421,6 +2428,8 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::SIEMENS_ADONIS, 0,
                 QStringLiteral("Siemens ADONIS / SMART_OS flat ARM image"), {}};
 
+    if (DotNetResourcesModule::hasCandidateHeader(data))
+        return {ModuleFormat::DOTNET_RESOURCES, 0, QStringLiteral(".NET binary resources"), {}};
     if (isResxDocument(data))
         return {ModuleFormat::RESX, 0, QStringLiteral(".NET XML resource (RESX)"), {}};
 
@@ -2936,6 +2945,8 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
     if (isSiemensAdonisFlatHeader(data))
         return {ModuleFormat::SIEMENS_ADONIS, 0,
                 QStringLiteral("Siemens ADONIS / SMART_OS flat ARM image"), {}};
+    if (DotNetResourcesModule::hasCandidateHeader(data))
+        return {ModuleFormat::DOTNET_RESOURCES, 0, QStringLiteral(".NET binary resources"), {}};
     if (isResxDocument(data))
         return {ModuleFormat::RESX, 0, QStringLiteral(".NET XML resource (RESX)"), {}};
     if (isB000ffHeader(data) ||
@@ -3193,6 +3204,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::FFU: return QStringLiteral("FFU");
     case ModuleFormat::OS2_EA: return QStringLiteral("OS/2 EA");
     case ModuleFormat::RESX: return QStringLiteral("RESX");
+    case ModuleFormat::DOTNET_RESOURCES: return QStringLiteral(".resources");
     case ModuleFormat::CUE_BIN: return QStringLiteral("BIN/CUE");
     case ModuleFormat::FLOPPY_IMAGE: return QStringLiteral("Floppy image");
     case ModuleFormat::PS3_PUP: return QStringLiteral("PS3 PUP");

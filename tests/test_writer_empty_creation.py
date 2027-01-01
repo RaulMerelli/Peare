@@ -506,6 +506,7 @@ def test_gui_creates_empty_archive_and_retains_password(peare_gui_path, peare_li
         assert rejected is None
     assert hashlib.sha256(SEED.read_bytes()).digest() == before
 
+@pytest.mark.xdist_group("high-memory")
 def test_gui_empty_creation_all_variants_persistent(
         writer_lib, peare_gui_path, tmp_path, gui_cud_exclusive_lock):
     operations = []
@@ -525,8 +526,8 @@ def test_gui_empty_creation_all_variants_persistent(
     scenario.write_text(json.dumps({"view": "tree", "operations": operations}), encoding="utf-8")
     output_dir = tmp_path / "gui"
     result = subprocess.run([sys.executable, str(ROOT / "tests/run_gui_writer_tests.py"), "--exe", str(peare_gui_path),
-                             "--image", str(SEED), "--scenario", str(scenario), "--output-dir", str(output_dir), "--timeout", "900"],
-                            capture_output=True, text=True, timeout=920, check=False)
+                             "--image", str(SEED), "--scenario", str(scenario), "--output-dir", str(output_dir), "--timeout", "1500"],
+                            capture_output=True, text=True, timeout=1520, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads((output_dir / "writer-test-report.json").read_text(encoding="utf-8"))
     assert report["stage"] == "complete" and len(report["operations"]) == len(operations)

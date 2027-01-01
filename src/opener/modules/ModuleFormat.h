@@ -189,7 +189,8 @@ enum class ModuleFormat {
     DAX,
     NRG,
     AMIGA_DMS,
-    REFS
+    REFS,
+    DOTNET_RESOURCES
 };
 
 struct ModuleFormatInfo {

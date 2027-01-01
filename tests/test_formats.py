@@ -97,7 +97,10 @@ def _discover():
             continue
         for fx in sorted(fixtures.iterdir()):
             if _is_fixture(fx) and (fmt_dir.name, fx.name) not in _SKIP_FORMAT_FIXTURES:
-                cases.append(pytest.param(fx, id=f"{fmt_dir.name}/{fx.name}"))
+                marks = pytest.mark.xdist_group("high-memory") if (
+                    fmt_dir.name == "refs" and fx.name == "win10-1803-refs3.4.raw.zst"
+                ) else ()
+                cases.append(pytest.param(fx, id=f"{fmt_dir.name}/{fx.name}", marks=marks))
     return cases
 
 

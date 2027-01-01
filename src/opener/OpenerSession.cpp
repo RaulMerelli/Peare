@@ -189,6 +189,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::DMG:
     case ModuleFormat::BTRFS:
     case ModuleFormat::RESX:
+    case ModuleFormat::DOTNET_RESOURCES:
     case ModuleFormat::CUE_BIN:
     case ModuleFormat::PS3_PUP:
     case ModuleFormat::WAD:
@@ -825,6 +826,8 @@ void OpenerSession::rebuildFolders()
             entry.type == QStringLiteral("RESX_FILE_REF") ||
             entry.type == QStringLiteral("RESX_BINARY") ||
             entry.type == QStringLiteral("RESX_SERIALIZED_OBJECT") ||
+            entry.type == QStringLiteral("DOTNET_RESOURCES_BYTE_ARRAY") ||
+            entry.type == QStringLiteral("DOTNET_RESOURCES_STREAM") ||
             entry.type == QStringLiteral("CUE_SHEET") ||
             entry.type == QStringLiteral("CUE_METADATA") ||
             entry.type == QStringLiteral("CUE_BINARY_FILE") ||

@@ -263,7 +263,8 @@ typedef enum peare_container_format {
     PEARE_CONTAINER_DAX,
     PEARE_CONTAINER_NRG,
     PEARE_CONTAINER_AMIGA_DMS,
-    PEARE_CONTAINER_REFS
+    PEARE_CONTAINER_REFS,
+    PEARE_CONTAINER_DOTNET_RESOURCES
 } peare_container_format;
 
 typedef enum peare_platform {

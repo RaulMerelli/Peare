@@ -139,6 +139,17 @@ def test_ci_test_contract_requires_four_bounded_workers(tmp_path):
     assert not result["passed"] and "PEARE_TEST_WORKERS" in result["message"], result
 
 
+def test_high_memory_tests_share_a_serial_xdist_group():
+    runner = (ROOT / "tests/run_tests.py").read_text(encoding="utf-8")
+    formats = (ROOT / "tests/test_formats.py").read_text(encoding="utf-8")
+    writer = (ROOT / "tests/test_writer.py").read_text(encoding="utf-8")
+    empty_writer = (ROOT / "tests/test_writer_empty_creation.py").read_text(encoding="utf-8")
+    assert '["-n", workers, "--dist=loadgroup"]' in runner
+    assert 'pytest.mark.xdist_group("high-memory")' in formats
+    assert '@pytest.mark.xdist_group("high-memory")' in writer
+    assert '@pytest.mark.xdist_group("high-memory")' in empty_writer
+
+
 @pytest.mark.parametrize("directory,plugins", [
     (r"build-windows\Release", r"build-windows\test-plugins\platforms"),
     ("dist", r"build\test-plugins\platforms"),

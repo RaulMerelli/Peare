@@ -145,7 +145,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - Atari Jaguar WAD metadata and Jaguar LZSS-compressed lumps are implemented.
   Doom 64 N64 D64-compressed MAP/DEMO and texture-namespace lumps now have a
   generated codec fixture; authentic retail cartridge validation remains open.
-- .NET resources embedded in PE files.
 - In-place editing of executable resources.
 
 ## Improve existing support

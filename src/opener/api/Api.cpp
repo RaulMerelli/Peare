@@ -317,6 +317,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::FFU: return PEARE_CONTAINER_FFU;
     case peare::ModuleFormat::OS2_EA: return PEARE_CONTAINER_OS2_EA;
     case peare::ModuleFormat::RESX: return PEARE_CONTAINER_RESX;
+    case peare::ModuleFormat::DOTNET_RESOURCES: return PEARE_CONTAINER_DOTNET_RESOURCES;
     case peare::ModuleFormat::CUE_BIN: return PEARE_CONTAINER_CUE_BIN;
     case peare::ModuleFormat::FLOPPY_IMAGE: return PEARE_CONTAINER_FLOPPY_IMAGE;
     case peare::ModuleFormat::PS3_PUP: return PEARE_CONTAINER_PS3_PUP;

@@ -343,6 +343,12 @@ $env:PEARE_DECODER_LIB = 'build-windows/Release/PeareDecoder.dll'
 $env:PEARE_WRITER_LIB = 'build-windows/Release/PeareWriter.dll'
 ```
 
+When pytest-xdist is enabled, `tests/run_tests.py` uses `loadgroup` scheduling.
+The 2 GiB ReFS compressed fixture, VHD/VHDX GUI CUD cases, and persistent GUI
+empty-creation matrix share the `high-memory` group, so those full-coverage
+cases run sequentially instead of competing for memory. Other test groups
+remain parallel.
+
 Tests that require a library skip when that library is unavailable. Local sample
 tests skip unless their documented environment variables point to existing
 files. They write only to temporary copies; they do not change the original

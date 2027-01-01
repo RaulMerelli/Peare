@@ -1441,6 +1441,7 @@ def test_jfs_writer_cud_on_disposable_arcaos_copy(writer_lib, peare_lib, tmp_pat
     after = _jfs_directory_listing(peare_lib, image, "/")
     assert after == baseline
 
+@pytest.mark.xdist_group("high-memory")
 @pytest.mark.parametrize(("format_id", "variant"), [
     ("raw-disk", "mbr"), ("raw-disk", "gpt"),
     ("vhd", "fixed"), ("vhd", "dynamic"),

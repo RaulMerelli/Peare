@@ -164,6 +164,13 @@
       "write": "No"
     },
     {
+      "extension": "`.resources`",
+      "format": ".NET binary resources",
+      "description": "Runtime formats 1 and 2; primitive, byte-array, stream, and opaque serialized user-type records; nested PE RCDATA resources",
+      "read": "Yes",
+      "write": "No"
+    },
+    {
       "extension": "`.msi`, `.msm`, `.msp`, `.mst`, `.pcp`, `.cub`",
       "format": "Windows Installer CFB",
       "description": "Windows Installer compound files",

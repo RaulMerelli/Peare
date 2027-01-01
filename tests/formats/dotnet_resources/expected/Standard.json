@@ -1,0 +1,131 @@
+{
+  "container_format": "DOTNET_RESOURCES",
+  "tree": [
+    {
+      "path": "Data/answer",
+      "size": 4,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "e8a4b2ee7ede79a3afb332b5b6cc3d952a65fd8cffb897f5d18016577c33d7cc"
+    },
+    {
+      "path": "Data/boolean",
+      "size": 1,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+    },
+    {
+      "path": "Data/byte",
+      "size": 1,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "aa687b58b0e73e2e383f8c500d75b591e188efe0168b3ffbcd3771caaa6dd4c7"
+    },
+    {
+      "path": "Data/character",
+      "size": 2,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "4a79c98b052670666740915f1c38d3341d1bb4a007f54382e188b33efdf3def4"
+    },
+    {
+      "path": "Data/date",
+      "size": 8,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "d36cf136b0c5a12743f47c5a57edf67dc59919d625e090508344afea35e70598"
+    },
+    {
+      "path": "Data/decimal",
+      "size": 16,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "88b3d788fba0791321e9f2d4730af3f1b6e96d1546a29ceb37019eabbfbb218f"
+    },
+    {
+      "path": "Data/duration",
+      "size": 8,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "ba23e19b24617c11a6dc4340085e662ccef6a16f3e22cc28859d676f6eadec8e"
+    },
+    {
+      "path": "Data/greeting",
+      "size": 16,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "075e95ff107e58dd78ccb4531fc9323cec7300f1f264239e53fe8fb4edc4c869"
+    },
+    {
+      "path": "Data/int16",
+      "size": 2,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "fdd9d82961edf686f5cb6014140fbd228fa2f45aa4e2f57233b14b2fa114d471"
+    },
+    {
+      "path": "Data/int64",
+      "size": 8,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "f7444af1c452e81132cbc2ffe3dbf100e0c9423d8923814e894b983c0c4bcc7b"
+    },
+    {
+      "path": "Data/payload.bin",
+      "size": 6,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "da2cb6ad175bc966de5e79c6e16777f8a98b610c2424a894132df2815be50677"
+    },
+    {
+      "path": "Data/ratio",
+      "size": 8,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "3e10a43778297c121ed0ac6548e7da2e81b020867cb7cede04de84f408b825a3"
+    },
+    {
+      "path": "Data/sbyte",
+      "size": 1,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "2017ff3461395672aa0aa4f64894fd2f95a4b120e2690e8951656d79adc2eed2"
+    },
+    {
+      "path": "Data/single",
+      "size": 4,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "c0e336a5f371ef22cd534e094269f2c1a9635cd080b71ffa671086832d3b60b7"
+    },
+    {
+      "path": "Data/stream.bin",
+      "size": 4,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "63d987d1c6d69751c17297f410f5b3547a65d096a8993b35bcb4f9cad054f176"
+    },
+    {
+      "path": "Data/uint16",
+      "size": 2,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "eb23d644b87651fee3a3bfce26bb0e6da31f5771c69794281f4229583cf05199"
+    },
+    {
+      "path": "Data/uint32",
+      "size": 4,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "19da1e084ec48ca0afcf8c36e97eb08ed3e1253e0f5bfab2a5ffa50d02a87642"
+    },
+    {
+      "path": "Data/uint64",
+      "size": 8,
+      "is_container": false,
+      "format": "DOTNET_RESOURCES",
+      "sha256": "94ccf68f4e90ce49596004824725791741dfc7f5b1438dd0142b5ea92e6678ea"
+    }
+  ]
+}
