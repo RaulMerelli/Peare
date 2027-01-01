@@ -144,10 +144,10 @@ QStringList safePath(const std::uint8_t* bytes, std::size_t size)
 }
 
 bool readEntries(const fs::ByteStorePtr& file, std::vector<ArjEntry>* entries,
-                 bool* hasNextVolume)
+                 bool* hasNextVolume, std::uint64_t startOffset = 0)
 {
     if (!file || !entries || !hasNextVolume) return false;
-    std::uint64_t offset = 0;
+    std::uint64_t offset = startOffset;
     HeaderBlock mainHeader;
     bool end = false;
     if (!readBlock(file, offset, true, &mainHeader, &end) || end ||
@@ -342,7 +342,7 @@ QString volumePath(const QString& currentPath, int nextVolume)
 }
 
 bool loadArchiveVolumes(const QString& firstPath, const fs::ByteStorePtr& firstStore,
-                        std::vector<ArjEntry>* entries)
+                        std::vector<ArjEntry>* entries, std::uint64_t firstOffset)
 {
     std::map<QString, std::size_t> splitEntries;
     fs::ByteStorePtr store = firstStore;
@@ -351,7 +351,8 @@ bool loadArchiveVolumes(const QString& firstPath, const fs::ByteStorePtr& firstS
     bool hasNext = false;
     do {
         std::vector<ArjEntry> volumeEntries;
-        if (!readEntries(store, &volumeEntries, &hasNext)) return false;
+        if (!readEntries(store, &volumeEntries, &hasNext,
+                         volume == 0 ? firstOffset : 0)) return false;
         for (ArjEntry& item : volumeEntries) {
             const bool segmented = (item.flags & 0x0cU) != 0;
             const QString key = item.path.join(QLatin1Char('/'));
@@ -394,33 +395,35 @@ bool loadArchiveVolumes(const QString& firstPath, const fs::ByteStorePtr& firstS
 
 } // namespace
 
-ModulePtr ArjModule::open(const QString& filePath, const QString& password)
+ModulePtr ArjModule::open(const QString& filePath, const QString& password,
+                          quint32 headerOffset)
 {
-    return open(storeForFile(filePath), filePath, password);
+    return open(storeForFile(filePath), filePath, password, headerOffset);
 }
 
 ModulePtr ArjModule::open(const QByteArray& data, const QString& logicalName,
-                          const QString& password)
+                          const QString& password, quint32 headerOffset)
 {
     return open(std::make_shared<fs::MemoryStore>(
         reinterpret_cast<const std::uint8_t*>(data.constData()),
-        static_cast<std::size_t>(data.size())), logicalName, password);
+        static_cast<std::size_t>(data.size())), logicalName, password, headerOffset);
 }
 
 ModulePtr ArjModule::open(const fs::ByteStorePtr& file, const QString& sourceName,
-                          const QString& password)
+                          const QString& password, quint32 headerOffset)
 {
     auto module = peare::makeUnique<ArjModule>();
     module->info_.filePath = sourceName;
     module->info_.format = ModuleFormat::ARJ;
     module->info_.description = QStringLiteral("ARJ archive");
+    module->info_.headerOffset = headerOffset;
     std::vector<ArjEntry> entries;
     const QFileInfo sourceInfo(sourceName);
     const bool hasFilesystemSource = sourceInfo.exists() && sourceInfo.isFile();
     bool hasNextVolume = false;
     const bool valid = file && (hasFilesystemSource
-        ? loadArchiveVolumes(sourceName, file, &entries)
-        : readEntries(file, &entries, &hasNextVolume) && !hasNextVolume);
+        ? loadArchiveVolumes(sourceName, file, &entries, headerOffset)
+        : readEntries(file, &entries, &hasNextVolume, headerOffset) && !hasNextVolume);
     if (!valid) {
         module->info_.error = QStringLiteral("Invalid or damaged ARJ archive");
         return ModulePtr(std::move(module));

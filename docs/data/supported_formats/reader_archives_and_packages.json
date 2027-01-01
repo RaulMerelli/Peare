@@ -369,7 +369,7 @@
     {
       "extension": "`.arj`",
       "format": "Compressed archive",
-      "description": "Methods 0-4, legacy, GOST40, GOST256, and GOST256L password encryption, and split volumes",
+      "description": "Methods 0-4, legacy, GOST40, GOST256, and GOST256L password encryption, split volumes, and ARJ SFX appended to executables",
       "read": "Yes",
       "write": "No"
     },

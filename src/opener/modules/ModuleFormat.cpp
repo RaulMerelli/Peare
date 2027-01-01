@@ -307,8 +307,31 @@ bool hasArjHeader(const QByteArray& data)
     if (data.size() < 34 || uchar(data[0]) != 0x60 || uchar(data[1]) != 0xEA)
         return false;
     const quint16 blockSize = readLe16(data, 2);
-    return blockSize >= 30 && blockSize <= 2600 &&
-           uchar(data[4]) >= 30 && uchar(data[4]) <= blockSize && uchar(data[10]) == 2;
+    if (blockSize < 30 || blockSize > 2600 ||
+        uchar(data[4]) < 30 || uchar(data[4]) > blockSize || uchar(data[10]) != 2 ||
+        data.size() < 4 + blockSize + 4)
+        return false;
+    const auto* header = reinterpret_cast<const std::uint8_t*>(data.constData() + 4);
+    return readLe32(data, 4 + blockSize) == compression::crc32(header, blockSize);
+}
+
+int findArjHeader(const QByteArray& data, int scanLimit)
+{
+    if (!data.startsWith("MZ")) return -1;
+    const int limit = qMin(data.size(), scanLimit);
+    for (int offset = 0; offset + 34 <= limit; ++offset) {
+        if (uchar(data[offset]) != 0x60 || uchar(data[offset + 1]) != 0xEA) continue;
+        const quint16 blockSize = readLe16(data, offset + 2);
+        if (blockSize < 30 || blockSize > 2600 || offset + 4 + blockSize + 4 > data.size())
+            continue;
+        if (uchar(data[offset + 4]) < 30 || uchar(data[offset + 4]) > blockSize ||
+            uchar(data[offset + 10]) != 2)
+            continue;
+        const auto* header = reinterpret_cast<const std::uint8_t*>(data.constData() + offset + 4);
+        const quint32 storedCrc = readLe32(data, offset + 4 + blockSize);
+        if (storedCrc == compression::crc32(header, blockSize)) return offset;
+    }
+    return -1;
 }
 
 bool looksLikeAdonisArmVectorWord(quint32 word)
@@ -968,6 +991,14 @@ ModuleFormatInfo ModuleFormatDetector::detectFile(const QString &filePath)
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
         return {ModuleFormat::Unknown, 0, {}, file.errorString()};
+    }
+    if (file.peek(2) == QByteArrayLiteral("MZ")) {
+        const QByteArray executablePrefix = file.read(16 * 1024 * 1024);
+        const int arjOffset = findArjHeader(executablePrefix, 16 * 1024 * 1024);
+        if (arjOffset >= 0)
+            return {ModuleFormat::ARJ, quint32(arjOffset),
+                    QStringLiteral("ARJ self-extracting archive"), {}};
+        file.seek(0);
     }
     if (fs::hasNrgFooter(*std::make_shared<fs::QFileByteStore>(filePath)))
         return {ModuleFormat::NRG, 0, QStringLiteral("Nero optical disc image"), {}};
@@ -2283,6 +2314,10 @@ ModuleFormatInfo ModuleFormatDetector::detectBuffer(const QByteArray &data)
         return {ModuleFormat::XAR, 0, QStringLiteral("XAR archive"), {}};
     if (hasArjHeader(data))
         return {ModuleFormat::ARJ, 0, QStringLiteral("ARJ archive"), {}};
+    const int arjOffset = findArjHeader(data, 16 * 1024 * 1024);
+    if (arjOffset >= 0)
+        return {ModuleFormat::ARJ, quint32(arjOffset),
+                QStringLiteral("ARJ self-extracting archive"), {}};
     const ModuleFormatInfo optical = detectOpticalBuffer(data);
     if (optical.format != ModuleFormat::Unknown)
         return optical;
@@ -2810,6 +2845,10 @@ ModuleFormatInfo ModuleFormatDetector::detectNestedBuffer(const QByteArray& data
         return {ModuleFormat::XAR, 0, QStringLiteral("XAR archive"), {}};
     if (hasArjHeader(data))
         return {ModuleFormat::ARJ, 0, QStringLiteral("ARJ archive"), {}};
+    const int arjOffset = findArjHeader(data, 16 * 1024 * 1024);
+    if (arjOffset >= 0)
+        return {ModuleFormat::ARJ, quint32(arjOffset),
+                QStringLiteral("ARJ self-extracting archive"), {}};
     const QByteArray rar5Marker("Rar!\x1a\x07\x01\x00", 8);
     const qsizetype rar5Offset = data.left(qMin<qsizetype>(
         data.size(), qsizetype(1024 * 1024 + 8))).indexOf(rar5Marker);

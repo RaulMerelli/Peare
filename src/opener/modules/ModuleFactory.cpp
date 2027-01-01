@@ -487,7 +487,8 @@ ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString
     if (info.format == ModuleFormat::BROTLI) return BrotliModule::open(filePath);
     if (info.format == ModuleFormat::LZ4) return Lz4FrameModule::open(filePath);
     if (info.format == ModuleFormat::AR) return ArModule::open(filePath);
-    if (info.format == ModuleFormat::ARJ) return ArjModule::open(filePath);
+    if (info.format == ModuleFormat::ARJ)
+        return ArjModule::open(filePath, password, info.headerOffset);
     if (info.format == ModuleFormat::ACE) return AceModule::open(filePath, password);
     if (info.format == ModuleFormat::ALZ) return AlzModule::open(filePath, password);
     if (info.format == ModuleFormat::EGG) return EggModule::open(filePath, password);
@@ -847,7 +848,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
         return Lz4FrameModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName);
     if (detected.format == ModuleFormat::ARJ)
         return ArjModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName,
-                               password);
+                               password, detected.headerOffset);
     if (detected.format == ModuleFormat::ACE)
         return AceModule::open(std::make_shared<fs::QFileByteStore>(physicalPath), logicalName,
                                password);
@@ -934,7 +935,7 @@ ModulePtr ModuleFactory::open(const QString& physicalPath, const QString& logica
     if (detected.format == ModuleFormat::AR)
         return ArModule::open(data, logicalName);
     if (detected.format == ModuleFormat::ARJ)
-        return ArjModule::open(data, logicalName, password);
+        return ArjModule::open(data, logicalName, password, detected.headerOffset);
     if (detected.format == ModuleFormat::ACE)
         return AceModule::open(data, logicalName, password);
     if (detected.format == ModuleFormat::ALZ)
@@ -1140,6 +1141,19 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     const QByteArray header(reinterpret_cast<const char*>(head.data()),
                             static_cast<int>(head.size()));
     ModuleFormatInfo detected = ModuleFormatDetector::detectBuffer(header);
+    if (header.startsWith("MZ") && detected.format == ModuleFormat::PE) {
+        const std::int64_t scanSize = std::min<std::int64_t>(disc->capacity(), 16 * 1024 * 1024);
+        if (scanSize > static_cast<std::int64_t>(header.size())) {
+            std::vector<std::uint8_t> executablePrefix(static_cast<std::size_t>(scanSize));
+            if (disc->readExactlyChecked(0, executablePrefix.data(), static_cast<int>(scanSize))) {
+                const ModuleFormatInfo nested = ModuleFormatDetector::detectNestedBuffer(
+                    QByteArray(reinterpret_cast<const char*>(executablePrefix.data()),
+                               static_cast<int>(executablePrefix.size())));
+                if (nested.format == ModuleFormat::ARJ && nested.headerOffset > 0)
+                    detected = nested;
+            }
+        }
+    }
     if ((detected.format == ModuleFormat::Unknown || detected.format == ModuleFormat::RAW_DISK) &&
         disc->cheapRandomAccess() && fs::isCloopDisk(disc)) detected.format = ModuleFormat::CLOOP;
     if (detected.format == ModuleFormat::Unknown && disc->cheapRandomAccess() && Qnx6Module::hasHeader(disc))
@@ -1416,7 +1430,7 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
     if (detected.format == ModuleFormat::AR)
         return ArModule::open(disc, sourceName);
     if (detected.format == ModuleFormat::ARJ)
-        return ArjModule::open(disc, sourceName, password);
+        return ArjModule::open(disc, sourceName, password, detected.headerOffset);
     if (detected.format == ModuleFormat::ACE)
         return AceModule::open(disc, sourceName, password);
     if (detected.format == ModuleFormat::ALZ)
@@ -1764,6 +1778,13 @@ ModulePtr ModuleFactory::open(const QByteArray& data, const QString& logicalName
         const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(
             reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
         return Rar5Module::open(source, logicalName, password);
+    }
+    const ModuleFormatInfo nestedArj = ModuleFormatDetector::detectNestedBuffer(
+        data.left(qMin<qsizetype>(data.size(), 16 * 1024 * 1024)));
+    if (nestedArj.format == ModuleFormat::ARJ && nestedArj.headerOffset > 0) {
+        const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(
+            reinterpret_cast<const std::uint8_t*>(data.constData()), std::size_t(data.size()));
+        return ArjModule::open(source, logicalName, password, nestedArj.headerOffset);
     }
     if (direct.format == ModuleFormat::UNREAL_PAK) {
         const fs::ByteStorePtr source = std::make_shared<fs::MemoryStore>(

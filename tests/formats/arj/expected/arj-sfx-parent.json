@@ -1,0 +1,19 @@
+{
+  "container_format": "ZIP",
+  "tree": [
+    {
+      "path": "arj-sfx.exe",
+      "size": 1850236,
+      "is_container": true,
+      "format": "PE",
+      "sha256": ""
+    },
+    {
+      "path": "arj-sfx.exe/fixture-payload.txt",
+      "size": 52,
+      "is_container": false,
+      "format": "ARJ",
+      "sha256": "282e9b08768370ac16888f11974660e3471d26d4a2ff5c858434194d7a3fe6bd"
+    }
+  ]
+}

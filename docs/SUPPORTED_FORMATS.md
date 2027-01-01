@@ -202,7 +202,7 @@ package-specific limits on ZIP-based files.
 | `.br` | Brotli stream | RFC 7932; standalone discovery requires `.br` because streams have no magic signature; trailing bytes are rejected; no stream checksum. See [Brotli Stream Reader](formats/BROTLI_STREAM.md). | Yes | No |
 | `.lz4` | LZ4 stream | Standard and legacy frames; linked/independent blocks, concatenated frames, skippable frames, and supported checksums. External dictionaries are not supported. See [LZ4 Stream Reader](formats/LZ4_STREAM.md). | Yes | No |
 | `.a` | Unix ar | GNU and BSD archives with short and extended member names; thin archives are not supported | Yes | Yes |
-| `.arj` | Compressed archive | Methods 0-4, legacy, GOST40, GOST256, and GOST256L password encryption, and split volumes | Yes | No |
+| `.arj` | Compressed archive | Methods 0-4, legacy, GOST40, GOST256, and GOST256L password encryption, split volumes, and ARJ SFX appended to executables | Yes | No |
 | `.xar` | Extensible archive | Version 1 with stored, zlib, or bzip2 file data | Yes | Yes |
 | `.pkg` | Apple flat installer package | XAR-based package layout and package metadata | Yes | No |
 | `.cpio` | Copy-in/copy-out archive | SVR4 `newc` and CRC, POSIX `odc`, afio large ASCII, and old binary little- and big-endian archives | Yes | Yes |
