@@ -159,7 +159,7 @@
     {
       "extension": "`.resx`",
       "format": ".NET resource XML",
-      "description": ".NET XML resource files",
+      "description": "Typed values, serialized payload bytes, and local ResXFileRef targets",
       "read": "Yes",
       "write": "No"
     },

@@ -150,7 +150,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 ## Improve existing support
 
-- .NET RESX typed objects and resource references.
 - XBE resource structures. The current resource layout is too synthetic.
 - MSI stream and table character decoding.
 

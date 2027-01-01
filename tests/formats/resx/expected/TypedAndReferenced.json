@@ -1,0 +1,19 @@
+{
+  "container_format": "RESX",
+  "tree": [
+    {
+      "path": "Data/linkedIcon",
+      "size": 109211,
+      "is_container": false,
+      "format": "RESX",
+      "sha256": "39e75483cab411f5f9e4f0542a594bb74d1b45db95d43d164dd0fae934e03572"
+    },
+    {
+      "path": "Data/typedPoint",
+      "size": 6,
+      "is_container": false,
+      "format": "RESX",
+      "sha256": "b04387e642f85e6f5c530deb618213132c9926c053bd8891de13904db4f82820"
+    }
+  ]
+}

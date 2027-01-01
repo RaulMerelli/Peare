@@ -13,6 +13,10 @@ public:
     const QVector<ResourceEntry>& resources() const noexcept override { return resources_; }
 
 private:
+    static std::unique_ptr<ResxModule> open(const QByteArray& data,
+                                            const QString& logicalName,
+                                            const QString& baseDirectory);
+
     ModuleInfo info_;
     QVector<ResourceEntry> resources_;
 };

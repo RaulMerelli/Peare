@@ -46,6 +46,15 @@ Peare validates the DXBC header, chunk offsets, sizes, and non-overlap. It
 exposes raw chunks and does not validate the container checksum or decode shader
 instructions.
 
+## .NET RESX
+
+Peare preserves declared CLR type names and exposes type-converted text and
+serialized object bytes without loading or instantiating .NET types. Binary
+Formatter and SOAP payloads are not deserialized. Local `ResXFileRef` paths are
+read as raw files when the RESX is opened directly from disk. Missing references
+and references inside a nested container remain visible as unresolved reference
+text; they are not silently treated as resolved content.
+
 ## Quake WAD2
 
 The reader lists lumps and returns their stored bytes. It does not decompress

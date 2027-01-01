@@ -258,7 +258,7 @@ package-specific limits on ZIP-based files.
 | `.dxbc` | DirectX Shader Container | Version 1 containers; validated chunk table and lazy raw chunk access | Yes | No |
 | `.xdbf`, `.gpd` | Xbox 360 database | Version 1.0 records, title string, and image records | Yes | No |
 | `.xnb` | XNA / MonoGame content | Versions 4 and 5; uncompressed, LZX, and raw LZ4; metadata and serialized root asset, with Color Texture2D preview | Yes | No |
-| `.resx` | .NET resource XML | .NET XML resource files | Yes | No |
+| `.resx` | .NET resource XML | Typed values, serialized payload bytes, and local ResXFileRef targets | Yes | No |
 | `.msi`, `.msm`, `.msp`, `.mst`, `.pcp`, `.cub` | Windows Installer CFB | Windows Installer compound files | Yes | No |
 | `.msg` | Outlook message | Outlook MSG files | Yes | No |
 | varies | Apple resource fork | Generic Apple resource records, including data-fork resource maps | Yes | No |

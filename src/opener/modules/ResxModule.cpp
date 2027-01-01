@@ -1,7 +1,9 @@
 #include "ResxModule.h"
 #include "Compat.h"
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QXmlStreamReader>
 #include <utility>
 
@@ -101,6 +103,13 @@ bool isFileReference(const ResxNode& node)
     return node.type.contains(QStringLiteral("System.Resources.ResXFileRef"), Qt::CaseInsensitive);
 }
 
+QString declaredType(const ResxNode& node)
+{
+    if (isFileReference(node))
+        return node.value.split(QLatin1Char(';')).value(1).trimmed();
+    return node.type.trimmed();
+}
+
 bool readNamedNode(QXmlStreamReader& xml, ResxNode* node)
 {
     const QXmlStreamAttributes attributes = xml.attributes();
@@ -151,9 +160,15 @@ bool makeEntry(const ResxNode& node, bool metadata, ResourceEntry* output, QStri
         entry.type = QStringLiteral("RESX_BINARY");
     } else if (encoded) {
         entry.type = QStringLiteral("RESX_SERIALIZED_OBJECT");
+    } else if (!node.type.trimmed().isEmpty()) {
+        entry.type = QStringLiteral("RESX_TYPED_VALUE");
     } else {
         entry.type = QStringLiteral("RESX_DATA");
     }
+
+    const QString typeName = declaredType(node);
+    if (!metadata && !typeName.isEmpty())
+        entry.type += QStringLiteral(" (%1)").arg(typeName);
 
     if (encoded) {
         if (!decodeBase64(node.value, &entry.data, error)) {
@@ -195,10 +210,17 @@ std::unique_ptr<ResxModule> ResxModule::open(const QString& filePath)
         module->info_.error = QStringLiteral("RESX file exceeds the safety limit");
         return module;
     }
-    return open(file.readAll(), filePath);
+    return open(file.readAll(), filePath, QFileInfo(filePath).absolutePath());
 }
 
 std::unique_ptr<ResxModule> ResxModule::open(const QByteArray& data, const QString& logicalName)
+{
+    return open(data, logicalName, QString());
+}
+
+std::unique_ptr<ResxModule> ResxModule::open(const QByteArray& data,
+                                             const QString& logicalName,
+                                             const QString& baseDirectory)
 {
     auto module = peare::makeUnique<ResxModule>();
     module->info_.filePath = logicalName;
@@ -237,6 +259,31 @@ std::unique_ptr<ResxModule> ResxModule::open(const QByteArray& data, const QStri
                 !makeEntry(node, metadata, &entry, &parseError)) {
                 if (parseError.isEmpty()) parseError = xml.errorString();
                 break;
+            }
+
+            if (!metadata && isFileReference(node)) {
+                const QString referencePath = node.value.split(QLatin1Char(';')).value(0).trimmed();
+                const QString resolvedPath = QDir::isAbsolutePath(referencePath)
+                    ? referencePath : QDir(baseDirectory).filePath(referencePath);
+                const QFileInfo referenceInfo(resolvedPath);
+                QFile referencedFile(resolvedPath);
+                if (!baseDirectory.isEmpty() && referenceInfo.isFile() &&
+                    referenceInfo.size() <= kMaxDecodedResourceSize &&
+                    referencedFile.open(QIODevice::ReadOnly)) {
+                    const QByteArray referencedData = referencedFile.readAll();
+                    if (referencedFile.error() == QFileDevice::NoError &&
+                        referencedData.size() == referenceInfo.size()) {
+                        entry.data = referencedData;
+                        entry.dataSize = quint64(entry.data.size());
+                        entry.isEmbeddedFile = true;
+                    } else {
+                        entry.type.replace(QStringLiteral("RESX_FILE_REF"),
+                                           QStringLiteral("RESX_FILE_REF_UNRESOLVED"));
+                    }
+                } else {
+                    entry.type.replace(QStringLiteral("RESX_FILE_REF"),
+                                       QStringLiteral("RESX_FILE_REF_UNRESOLVED"));
+                }
             }
             module->resources_.push_back(std::move(entry));
         } else {
