@@ -11,8 +11,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 - TIA Portal projects: versioned `.apXX` project files and their project folders.
 - Browse project files and HMI assets as a read-only project tree. Do not claim that Peare can validate or run PLC logic.
-- SIMATIC WinCC Classic projects: `.MCP` project files and their project folders.
-- Browse documented project content such as `GraCS`, `CommonArchiving`, `.MDF`, and `RT.MDF` files. Treat database files as opaque payloads until their formats are understood.
 - Include WinCC engineering data stored inside TIA Portal projects in the TIA project view. Do not treat it as a separate archive format.
 - Account for version differences. Confirm additional project and database variants with versioned samples.
 

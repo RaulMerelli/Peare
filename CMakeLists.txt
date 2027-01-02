@@ -776,6 +776,8 @@ add_library(PeareOpener SHARED
     src/opener/modules/ParallelsModule.cpp
     src/opener/modules/TiaProjectModule.h
     src/opener/modules/TiaProjectModule.cpp
+    src/opener/modules/WinCcProjectModule.h
+    src/opener/modules/WinCcProjectModule.cpp
     src/opener/modules/Ps2RomdirParser.h
     src/opener/modules/Ps2RomdirParser.cpp
     src/opener/modules/Ps2RomdirModule.h

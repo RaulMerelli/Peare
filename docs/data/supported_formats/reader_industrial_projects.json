@@ -16,6 +16,13 @@
       "description": "Read-only browsing of the project directory tree and file payloads; see [TIA Portal projects](formats/TIA_PORTAL.md).",
       "read": "Yes",
       "write": "No"
+    },
+    {
+      "extension": "`.MCP`",
+      "format": "SIMATIC WinCC Classic project",
+      "description": "Read-only project-directory browsing and validated nested MCP OLE streams; V8.0 and V8.1 samples; see [WinCC Classic projects](formats/WINCC_CLASSIC.md).",
+      "read": "Yes",
+      "write": "No"
     }
   ]
 }

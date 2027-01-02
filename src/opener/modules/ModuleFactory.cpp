@@ -89,6 +89,7 @@
 #include "MdfMdsModule.h"
 #include "ParallelsModule.h"
 #include "TiaProjectModule.h"
+#include "WinCcProjectModule.h"
 #include "Ps2RomdirModule.h"
 #include "MsiModule.h"
 #include "ResourceForkModule.h"
@@ -391,6 +392,7 @@ ModulePtr ModuleFactory::open(const QString& filePath, const QByteArray& tibxPri
 ModulePtr ModuleFactory::openWithPassword(const QString& filePath, const QString& password,
                                           const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase)
 {
+    if (WinCcProjectModule::hasProjectFile(filePath)) return WinCcProjectModule::open(filePath);
     if (TiaProjectModule::hasProjectFile(filePath)) return TiaProjectModule::open(filePath);
     if (fs::isSparseBundle(filePath)) return SparseBundleModule::open(filePath);
     if (RpmModule::hasSupportedExtension(filePath)) return RpmModule::open(filePath);
@@ -1075,6 +1077,8 @@ ModulePtr ModuleFactory::openStore(const fs::ByteStorePtr& disc, const QString& 
                                    const QByteArray& tibxPrivateKey, const QString& tibxKeyPassphrase,
                                    bool allowBufferFallback)
 {
+    ModulePtr winCcProject = WinCcProjectModule::openStore(disc, sourceName, subPath);
+    if (winCcProject) return winCcProject;
     ModulePtr tiaProject = TiaProjectModule::openStore(disc, sourceName, subPath);
     if (tiaProject) return tiaProject;
     const auto restored = std::dynamic_pointer_cast<fs::AcronisRestoredStore>(disc);

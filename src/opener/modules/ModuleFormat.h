@@ -192,7 +192,8 @@ enum class ModuleFormat {
     REFS,
     DOTNET_RESOURCES,
     JFS2,
-    TIA_PROJECT
+    TIA_PROJECT,
+    WINCC_PROJECT
 };
 
 struct ModuleFormatInfo {

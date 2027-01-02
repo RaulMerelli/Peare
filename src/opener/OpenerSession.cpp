@@ -2,6 +2,7 @@
 #include "modules/Compat.h"
 
 #include "modules/ModuleFactory.h"
+#include "modules/WinCcProjectModule.h"
 #include "modules/LittleFsModule.h"
 #include "modules/SpiffsModule.h"
 #include "modules/Jffs2Module.h"
@@ -215,6 +216,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::QUAKE_PAK:
     case ModuleFormat::NARC:
     case ModuleFormat::TIA_PROJECT:
+    case ModuleFormat::WINCC_PROJECT:
         return ResourcePlatform::Other;
     case ModuleFormat::MSI:
     case ModuleFormat::MSG:
@@ -469,6 +471,8 @@ static void probeResource(ResourceEntry& entry)
         if (readFailed) return;
         ModuleFormat nestedFormat = prefix.isEmpty() ? ModuleFormat::Unknown
             : ModuleFormatDetector::detectNestedBuffer(prefix).format;
+        if (WinCcProjectModule::hasMcpHeader(prefix, entry.name))
+            nestedFormat = ModuleFormat::WINCC_PROJECT;
         if ((nestedFormat == ModuleFormat::Unknown || nestedFormat == ModuleFormat::RAW_DISK) &&
             entry.isEmbeddedFile && entry.content && entry.content->cheapRandomAccess() &&
             fs::isCloopDisk(entry.content)) nestedFormat = ModuleFormat::CLOOP;

@@ -337,6 +337,7 @@ peare_container_format toCFormat(peare::ModuleFormat f)
     case peare::ModuleFormat::QUAKE_PAK: return PEARE_CONTAINER_QUAKE_PAK;
     case peare::ModuleFormat::NARC: return PEARE_CONTAINER_NARC;
     case peare::ModuleFormat::TIA_PROJECT: return PEARE_CONTAINER_TIA_PROJECT;
+    case peare::ModuleFormat::WINCC_PROJECT: return PEARE_CONTAINER_WINCC_PROJECT;
     case peare::ModuleFormat::WPI: return PEARE_CONTAINER_WPI;
     case peare::ModuleFormat::APPX: return PEARE_CONTAINER_APPX;
     case peare::ModuleFormat::MSIX: return PEARE_CONTAINER_MSIX;
