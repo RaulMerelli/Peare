@@ -102,7 +102,7 @@ package-specific limits on ZIP-based files.
 | `.cow` | Legacy QEMU / UML COW | Sector bitmap and local backing chains; see [COW](formats/COW.md) | Yes | No |
 | `.cloop`, `.ci`, `.uci`, or no suffix | Compressed loop | Historical indexes and V2/V4 block layouts; see [cloop](formats/CLOOP.md) | Yes | No |
 | `.img`, `.redolog`, or no suffix | Bochs disk | Sparse, growing, undoable and volatile redologs; flat images use raw disk detection. See [Bochs](formats/BOCHS.md). | Yes | No |
-| `.hdd` | Parallels disk image | Expandable sparse disk images | Yes | No |
+| `.hdd`, `.hds` | Parallels disk image | Expandable sparse disk images (v2 sector/cluster BAT variants); see [Parallels HDD](formats/PARALLELS_HDD.md) | Yes | No |
 
 ### Backups and Deployment Images
 

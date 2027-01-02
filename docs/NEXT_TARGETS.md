@@ -163,7 +163,9 @@ independent fixture coverage remains open:
 - NTBackup BKF: the same local sample covers only one unencoded data layout;
   compression, sparse streams, media spanning, and catalog variants remain
   unverified or unsupported.
-- Parallels Desktop Hard Disk (HDD).
+- Parallels HDD has independent QEMU sample coverage for non-empty BAT data
+  using the extended magic. Sample validation for the legacy magic remains
+  open; see [Parallels HDD](formats/PARALLELS_HDD.md).
 
 Use real samples or files created by independent tools. Do not create format
 samples in test code. Do not add restricted samples to the repository. See the

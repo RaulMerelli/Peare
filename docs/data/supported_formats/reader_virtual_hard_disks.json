@@ -185,9 +185,9 @@
       "write": "No"
     },
     {
-      "extension": "`.hdd`",
+      "extension": "`.hdd`, `.hds`",
       "format": "Parallels disk image",
-      "description": "Expandable sparse disk images",
+      "description": "Expandable sparse disk images (v2 sector/cluster BAT variants); see [Parallels HDD](formats/PARALLELS_HDD.md)",
       "read": "Yes",
       "write": "No"
     }
