@@ -191,7 +191,8 @@ enum class ModuleFormat {
     AMIGA_DMS,
     REFS,
     DOTNET_RESOURCES,
-    JFS2
+    JFS2,
+    TIA_PROJECT
 };
 
 struct ModuleFormatInfo {

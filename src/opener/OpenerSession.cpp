@@ -214,6 +214,7 @@ ResourcePlatform platformFor(const ResourceEntry& entry)
     case ModuleFormat::BINHEX:
     case ModuleFormat::QUAKE_PAK:
     case ModuleFormat::NARC:
+    case ModuleFormat::TIA_PROJECT:
         return ResourcePlatform::Other;
     case ModuleFormat::MSI:
     case ModuleFormat::MSG:

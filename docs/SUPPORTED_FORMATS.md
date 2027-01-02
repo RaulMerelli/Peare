@@ -278,6 +278,12 @@ package-specific limits on ZIP-based files.
 | varies | Windows Registry hive | Windows Registry hive files | Yes | No |
 | `.bcd` | Windows boot configuration | Boot entry data | Yes | No |
 
+### Industrial Projects
+
+| Extension | Format | Description | Read | Write |
+|---|---|---|---:|---:|
+| `.ap17` | TIA Portal V17 project folder | Read-only browsing of the project directory tree and file payloads; see [TIA Portal projects](formats/TIA_PORTAL.md). | Yes | No |
+
 ## Decoder
 
 The Decoder interprets raw files and payloads from Reader formats. The tables

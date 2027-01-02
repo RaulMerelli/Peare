@@ -1,0 +1,21 @@
+{
+  "id": "reader_industrial_projects",
+  "section": "Reader and Writer",
+  "title": "Industrial Projects",
+  "columns": [
+    { "key": "extension", "label": "Extension", "alignment": "left" },
+    { "key": "format", "label": "Format", "alignment": "left" },
+    { "key": "description", "label": "Description", "alignment": "left" },
+    { "key": "read", "label": "Read", "alignment": "right" },
+    { "key": "write", "label": "Write", "alignment": "right" }
+  ],
+  "rows": [
+    {
+      "extension": "`.ap17`",
+      "format": "TIA Portal V17 project folder",
+      "description": "Read-only browsing of the project directory tree and file payloads; see [TIA Portal projects](formats/TIA_PORTAL.md).",
+      "read": "Yes",
+      "write": "No"
+    }
+  ]
+}

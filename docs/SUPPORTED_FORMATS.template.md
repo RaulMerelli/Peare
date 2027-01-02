@@ -54,6 +54,10 @@ package-specific limits on ZIP-based files.
 
 {{SUPPORTED_FORMATS_TABLE:reader_binaries}}
 
+### Industrial Projects
+
+{{SUPPORTED_FORMATS_TABLE:reader_industrial_projects}}
+
 ## Decoder
 
 The Decoder interprets raw files and payloads from Reader formats. The tables

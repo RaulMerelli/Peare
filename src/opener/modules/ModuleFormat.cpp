@@ -3315,6 +3315,7 @@ QString ModuleFormatDetector::formatName(ModuleFormat format)
     case ModuleFormat::BINHEX: return QStringLiteral("BinHex 4.0");
     case ModuleFormat::QUAKE_PAK: return QStringLiteral("Quake PAK");
     case ModuleFormat::NARC: return QStringLiteral("NARC");
+    case ModuleFormat::TIA_PROJECT: return QStringLiteral("TIA Portal project");
     case ModuleFormat::WPI: return QStringLiteral("OS/2 WarpIN");
     case ModuleFormat::Unknown: return QStringLiteral("Unknown");
     }
