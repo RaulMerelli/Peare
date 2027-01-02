@@ -11,8 +11,8 @@
   ],
   "rows": [
     {
-      "extension": "`.ap17`",
-      "format": "TIA Portal V17 project folder",
+      "extension": "`.ap17`, `.ap21`",
+      "format": "TIA Portal V17/V21 project folders",
       "description": "Read-only browsing of the project directory tree and file payloads; see [TIA Portal projects](formats/TIA_PORTAL.md).",
       "read": "Yes",
       "write": "No"

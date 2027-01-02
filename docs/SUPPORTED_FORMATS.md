@@ -282,7 +282,7 @@ package-specific limits on ZIP-based files.
 
 | Extension | Format | Description | Read | Write |
 |---|---|---|---:|---:|
-| `.ap17` | TIA Portal V17 project folder | Read-only browsing of the project directory tree and file payloads; see [TIA Portal projects](formats/TIA_PORTAL.md). | Yes | No |
+| `.ap17`, `.ap21` | TIA Portal V17/V21 project folders | Read-only browsing of the project directory tree and file payloads; see [TIA Portal projects](formats/TIA_PORTAL.md). | Yes | No |
 | `.MCP` | SIMATIC WinCC Classic project | Read-only project-directory browsing and validated nested MCP OLE streams; V8.0 and V8.1 samples; see [WinCC Classic projects](formats/WINCC_CLASSIC.md). | Yes | No |
 
 ## Decoder

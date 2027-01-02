@@ -34,7 +34,7 @@ private:
 bool readProjectInfo(const QString& path, QString* version, QString* name)
 {
     const QFileInfo fileInfo(path);
-    const QRegularExpression suffix(QStringLiteral("^ap([0-9]{2})$"),
+    const QRegularExpression suffix(QStringLiteral("^ap([0-9]{2})(?:_([0-9]+))?$"),
                                     QRegularExpression::CaseInsensitiveOption);
     const QRegularExpressionMatch match = suffix.match(fileInfo.suffix());
     if (!fileInfo.isFile() || !match.hasMatch()) return false;
@@ -49,9 +49,12 @@ bool readProjectInfo(const QString& path, QString* version, QString* name)
     if (attributes.value(QStringLiteral("Type")) != QStringLiteral("Project") ||
         compatibility.isEmpty() || projectName.isEmpty()) return false;
 
-    const QRegularExpression versionPattern(QStringLiteral("^([0-9]{2})\\.[0-9]+\\.[0-9]+\\.[0-9]+$"));
+    const QRegularExpression versionPattern(QStringLiteral("^([0-9]{2})\\.([0-9]+)\\.[0-9]+\\.[0-9]+$"));
     const QRegularExpressionMatch versionMatch = versionPattern.match(compatibility);
-    if (!versionMatch.hasMatch() || versionMatch.captured(1) != match.captured(1)) return false;
+    const QString suffixMinor = match.captured(2);
+    const QString expectedMinor = suffixMinor.isEmpty() ? QStringLiteral("0") : suffixMinor;
+    if (!versionMatch.hasMatch() || versionMatch.captured(1) != match.captured(1) ||
+        versionMatch.captured(2) != expectedMinor) return false;
     while (!xml.atEnd()) xml.readNext();
     if (xml.hasError()) return false;
 
