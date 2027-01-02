@@ -17,6 +17,11 @@ quint32 le32(const std::uint8_t* p) {
 quint64 le64(const std::uint8_t* p) {
     return quint64(le32(p)) | (quint64(le32(p + 4)) << 32);
 }
+quint16 wordXor(const std::uint8_t* p, std::size_t n) {
+    quint16 value = 0;
+    for (std::size_t i = 0; i + 1 < n; i += 2) value ^= le16(p + i);
+    return value;
+}
 quint64 alignUp(quint64 v, quint64 a) {
     return a ? ((v + a - 1) / a) * a : v;
 }
@@ -83,18 +88,22 @@ ModulePtr MtfModule::open(const fs::ByteStorePtr& f, const QString& n) {
     m->info_.filePath = n;
     m->info_.format = ModuleFormat::MTF;
     m->info_.description = "Microsoft Tape Format / NTBackup BKF";
-    if (!f || f->capacity() < 52) {
+    if (!f || f->capacity() < 94) {
         m->info_.error = "Truncated MTF header";
         return ModulePtr(std::move(m));
     }
     m->file_ = f;
     auto th = f->readRange(0, std::min<std::int64_t>(512, f->capacity()));
-    if (!tag(th, "TAPE") || le64(th.data() + 20) != 0) {
+    if (th.size() < 94 || !tag(th, "TAPE") || le64(th.data() + 20) != 0 ||
+        wordXor(th.data(), 50) != le16(th.data() + 50)) {
         m->info_.error = "Invalid MTF TAPE descriptor";
         return ModulePtr(std::move(m));
     }
-    quint64 flb = th.size() >= 88 ? le16(th.data() + 86) : 512;
-    if (flb != 512 && flb != 1024) flb = 512;
+    quint64 flb = le16(th.data() + 84);
+    if (flb != 512 && flb != 1024) {
+        m->info_.error = "Invalid MTF format logical block size";
+        return ModulePtr(std::move(m));
+    }
     QHash<quint32, QString> dirs;
     QString volume;
     int count = 0;
@@ -105,6 +114,10 @@ ModulePtr MtfModule::open(const fs::ByteStorePtr& f, const QString& n) {
         if (!known(h)) {
             pos += flb;
             continue;
+        }
+        if (h.size() < 52 || wordXor(h.data(), 50) != le16(h.data() + 50)) {
+            m->info_.error = QStringLiteral("Invalid MTF descriptor checksum at 0x%1").arg(pos, 0, 16);
+            return ModulePtr(std::move(m));
         }
         quint16 first = le16(h.data() + 8);
         quint8 st = h[48];
@@ -128,6 +141,10 @@ ModulePtr MtfModule::open(const fs::ByteStorePtr& f, const QString& n) {
         bool spad = false;
         while (cur + 22 <= quint64(f->capacity())) {
             auto sh = f->readRange(cur, 22);
+            if (sh.size() != 22 || wordXor(sh.data(), 20) != le16(sh.data() + 20)) {
+                m->info_.error = QStringLiteral("Invalid MTF stream checksum at 0x%1").arg(cur, 0, 16);
+                return ModulePtr(std::move(m));
+            }
             QByteArray id(reinterpret_cast<const char*>(sh.data()), 4);
             quint64 len = le64(sh.data() + 8), dataOff = cur + 22;
             quint16 enc = le16(sh.data() + 16), comp = le16(sh.data() + 18);

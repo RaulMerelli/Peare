@@ -108,7 +108,7 @@ package-specific limits on ZIP-based files.
 
 | Extension | Format | Description | Read | Write |
 |---|---|---|---:|---:|
-| `.mtf`, `.bkf` | Microsoft tape backup | MTF and NTBackup BKF | Yes | No |
+| `.mtf`, `.bkf` | Microsoft tape backup | MTF 1.00a: verified DBLK/stream headers and unencoded STAN payloads; compressed, sparse, encrypted, and multi-media cases are not supported. See [MTF reader scope](formats/MTF_READER.md). | Yes | No |
 | `.tib` | Acronis True Image Backup | Reader scope and limits: [Acronis TIB/TIBX compatibility](formats/ACRONIS_READER.md) | Yes | No |
 | `.tibx` | Acronis TIBX backup | Reader scope and limits: [Acronis TIB/TIBX compatibility](formats/ACRONIS_READER.md) | Yes | No |
 | `.vbk`, `.vib`, `.vrb` | Veeam backup | VBR 13 forward chains and a two-point reverse chain verified; encryption unsupported. See [Veeam Backup Reader](formats/VEEAM_VBK.md). | Yes | No |

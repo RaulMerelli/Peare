@@ -152,12 +152,17 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 - XBE resource structures. The current resource layout is too synthetic.
 - MSI stream and table character decoding.
 
-## Implemented, sample validation needed
+## Implemented, coverage still needed
 
-The readers below are implemented. No sample verification exists yet:
+The readers below have implementation and some sample evidence. Broader
+independent fixture coverage remains open:
 
-- Microsoft Tape Format (MTF).
-- NTBackup BKF.
+- Microsoft Tape Format (MTF): one local public-demo BKF was checked through
+  the ABI; its redistribution terms are unknown, so it is not a repository
+  fixture. See [MTF reader scope](formats/MTF_READER.md).
+- NTBackup BKF: the same local sample covers only one unencoded data layout;
+  compression, sparse streams, media spanning, and catalog variants remain
+  unverified or unsupported.
 - Parallels Desktop Hard Disk (HDD).
 
 Use real samples or files created by independent tools. Do not create format

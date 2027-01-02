@@ -33,7 +33,7 @@
     {
       "extension": "`.mtf`, `.bkf`",
       "format": "Microsoft tape backup",
-      "description": "MTF and NTBackup BKF",
+      "description": "MTF 1.00a: verified DBLK/stream headers and unencoded STAN payloads; compressed, sparse, encrypted, and multi-media cases are not supported. See [MTF reader scope](formats/MTF_READER.md).",
       "read": "Yes",
       "write": "No"
     },
