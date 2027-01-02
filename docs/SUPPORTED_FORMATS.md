@@ -247,7 +247,7 @@ package-specific limits on ZIP-based files.
 | varies | Windows PE executable | 32-bit and 64-bit PE | Yes | No |
 | varies | OS/2 LE executable | OS/2 LE | Yes | No |
 | varies | OS/2 LX executable | OS/2 LX | Yes | No |
-| `.xbe` | Xbox XBE executable | Original Xbox XBE | Yes | No |
+| `.xbe` | Xbox XBE executable | Original Xbox XBE headers, sections, and embedded XPR0 resource descriptors/data spans. See [XBE Reader](formats/XBE_READER.md). | Yes | No |
 | `.xex` | Xbox 360 executable | XEX1 and XEX2 | Yes | No |
 | `.hex`, `.ihx` | Intel HEX firmware records | Record types 00-05, 32-bit extended addressing, checksums, and sparse data segments | Yes | No |
 | `.srec`, `.s19`, `.s28`, `.s37` | Motorola S-Record firmware | S0-S3 and S5-S9 records; validates checksums and optional record counts, preserves sparse addresses, rejects overlaps. See [Motorola S-Record Reader](formats/MOTOROLA_SREC.md). | Yes | No |

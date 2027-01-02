@@ -94,6 +94,7 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 ### Packages and archives
 
+- Xbox XPR1 indexed archives (`.xpr`), distinct from embedded XPR0 graphics resource packages; confirm the documented name/offset table and identify additional producer variants with independent samples.
 - Android Binary XML manifest decoding is supported.
 - XXencode is a binary-to-text encoding, not an archive; it is listed in the
   [format matrix](SUPPORTED_FORMATS.md).
@@ -147,7 +148,6 @@ Add reader support first. Plan writer support after real-sample reader coverage.
 
 ## Improve existing support
 
-- XBE resource structures. The current resource layout is too synthetic.
 - MSI stream and table character decoding.
 
 ## Implemented, coverage still needed

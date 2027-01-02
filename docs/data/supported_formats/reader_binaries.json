@@ -75,7 +75,7 @@
     {
       "extension": "`.xbe`",
       "format": "Xbox XBE executable",
-      "description": "Original Xbox XBE",
+      "description": "Original Xbox XBE headers, sections, and embedded XPR0 resource descriptors/data spans. See [XBE Reader](formats/XBE_READER.md).",
       "read": "Yes",
       "write": "No"
     },

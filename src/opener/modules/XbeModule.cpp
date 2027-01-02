@@ -1,5 +1,6 @@
 #include "XbeModule.h"
 
+#include <algorithm>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QStringList>
@@ -102,11 +103,51 @@ struct EmbeddedResourceCandidate {
     QString extension;
 };
 
+struct XprResourceRecord {
+    qsizetype recordOffset = 0;
+    quint32 common = 0;
+    quint32 dataOffset = 0;
+    quint32 lock = 0;
+    quint32 format = 0;
+    quint32 size = 0;
+};
+
 bool isXprMagic(const QByteArray& data, qsizetype offset) {
     if (offset < 0 || offset + 4 > data.size()) return false;
-    return data.mid(offset, 4) == QByteArrayLiteral("XPR0") ||
-           data.mid(offset, 4) == QByteArrayLiteral("XPR1") ||
-           data.mid(offset, 4) == QByteArrayLiteral("XPR2");
+    return data.mid(offset, 4) == QByteArrayLiteral("XPR0");
+}
+
+bool readXprResourceRecords(const QByteArray& xpr, QVector<XprResourceRecord>* records) {
+    if (!records || xpr.size() < 36 || !isXprMagic(xpr, 0)) return false;
+    const quint32 totalSize = le32(xpr, 4);
+    const quint32 headerSize = le32(xpr, 8);
+    if (totalSize < 36 || quint64(totalSize) > quint64(xpr.size()) || headerSize < 36 ||
+        headerSize > totalSize)
+        return false;
+
+    records->clear();
+    for (qsizetype offset = 12; offset + 4 <= qsizetype(headerSize);) {
+        const quint32 common = le32(xpr, offset);
+        if (common == 0xffffffffu || common == 0xadadadadu) return true;
+        if (offset + 20 > qsizetype(headerSize)) return false;
+        XprResourceRecord record;
+        record.recordOffset = offset;
+        record.common = common;
+        record.dataOffset = le32(xpr, offset + 4);
+        record.lock = le32(xpr, offset + 8);
+        record.format = le32(xpr, offset + 12);
+        record.size = le32(xpr, offset + 16);
+        if (records->size() >= 65536) return false;
+        records->push_back(record);
+        offset += 20;
+    }
+    return false;
+}
+
+QString xprResourceKind(quint32 common) {
+    static const char* names[] = {"VERTEX_BUFFER", "INDEX_BUFFER", "UNKNOWN_2", "UNKNOWN_3",
+                                  "TEXTURE", "UNKNOWN_5", "UNKNOWN_6", "UNKNOWN_7"};
+    return QString::fromLatin1(names[(common >> 16) & 7u]);
 }
 
 QVector<EmbeddedResourceCandidate> findEmbeddedResources(const QByteArray& section) {
@@ -115,10 +156,11 @@ QVector<EmbeddedResourceCandidate> findEmbeddedResources(const QByteArray& secti
         if (isXprMagic(section, offset)) {
             if (offset + 12 > section.size()) continue;
             const quint32 totalSize = le32(section, offset + 4);
-            const quint32 headerSize = le32(section, offset + 8);
-            if (totalSize < 12 || headerSize < 12 || headerSize > totalSize ||
-                quint64(offset) + totalSize > quint64(section.size()))
+            if (quint64(offset) + totalSize > quint64(section.size()))
                 continue;
+            const QByteArray xpr = section.mid(offset, qsizetype(totalSize));
+            QVector<XprResourceRecord> records;
+            if (!readXprResourceRecords(xpr, &records)) continue;
             EmbeddedResourceCandidate candidate;
             candidate.relativeOffset = offset;
             candidate.size = qsizetype(totalSize);
@@ -147,7 +189,8 @@ QVector<EmbeddedResourceCandidate> findEmbeddedResources(const QByteArray& secti
     return found;
 }
 
-QByteArray xprMetadata(const QByteArray& xpr);
+void appendXprResources(QVector<ResourceEntry>* resources, const QByteArray& xpr,
+                        quint64 xprFileOffset, const QString& packageName, int baseId);
 
 void appendEmbeddedSectionResources(QVector<ResourceEntry>* resources, const QByteArray& section,
                                     quint64 sectionFileOffset, const QString& sectionName,
@@ -169,10 +212,9 @@ void appendEmbeddedSectionResources(QVector<ResourceEntry>* resources, const QBy
                        sectionFileOffset + quint64(candidate.relativeOffset), payload,
                        100000 + sectionIndex * 1000 + item);
         if (candidate.type == QStringLiteral("XPR_PACKAGE")) {
-            appendResource(resources, ModuleFormat::XBE, QStringLiteral("XPR_METADATA"),
-                           name + QStringLiteral(".txt"),
-                           sectionFileOffset + quint64(candidate.relativeOffset),
-                           xprMetadata(payload), 110000 + sectionIndex * 1000 + item);
+            appendXprResources(resources, payload,
+                               sectionFileOffset + quint64(candidate.relativeOffset), name,
+                               110000 + sectionIndex * 1000 + item);
         }
     }
 }
@@ -196,18 +238,59 @@ QString readDebugString(const QByteArray& data, quint32 address, quint32 baseAdd
                    : readAsciiZ(data, offset);
 }
 
-QByteArray xprMetadata(const QByteArray& xpr) {
-    if (xpr.size() < 12 || !isXprMagic(xpr, 0)) return {};
-    const QString magic = QString::fromLatin1(xpr.constData(), 4);
-    const quint32 totalSize = le32(xpr, 4);
+void appendXprResources(QVector<ResourceEntry>* resources, const QByteArray& xpr,
+                        quint64 xprFileOffset, const QString& packageName, int baseId) {
+    QVector<XprResourceRecord> records;
+    if (!readXprResourceRecords(xpr, &records)) return;
     const quint32 headerSize = le32(xpr, 8);
-    const quint32 payloadSize = totalSize >= headerSize ? totalSize - headerSize : 0;
-    return QStringLiteral("Magic: %1\nTotal size: %2\nHeader size: %3\nPayload size: %4\n")
-        .arg(magic)
-        .arg(totalSize)
-        .arg(headerSize)
-        .arg(payloadSize)
-        .toUtf8();
+    const quint32 totalSize = le32(xpr, 4);
+    const quint32 payloadSize = totalSize - headerSize;
+    QVector<quint32> dataOffsets;
+    dataOffsets.reserve(records.size());
+    for (const XprResourceRecord& record : records) {
+        if (record.dataOffset <= payloadSize) dataOffsets.push_back(record.dataOffset);
+    }
+    std::sort(dataOffsets.begin(), dataOffsets.end());
+    const QString stem = packageName.left(packageName.lastIndexOf(QLatin1Char('.')));
+    for (int i = 0; i < records.size(); ++i) {
+        const XprResourceRecord& record = records[i];
+        const QString label = QStringLiteral("%1_resource_%2")
+                                  .arg(stem)
+                                  .arg(i, 4, 10, QLatin1Char('0'));
+        const QString kind = xprResourceKind(record.common);
+        const QString summary =
+            QStringLiteral("Index: %1\nKind: %2\nCommon: 0x%3\nData offset: 0x%4\n"
+                           "Lock: 0x%5\nFormat: 0x%6\nSize: 0x%7\n")
+                .arg(i)
+                .arg(kind)
+                .arg(record.common, 8, 16, QLatin1Char('0'))
+                .arg(record.dataOffset, 8, 16, QLatin1Char('0'))
+                .arg(record.lock, 8, 16, QLatin1Char('0'))
+                .arg(record.format, 8, 16, QLatin1Char('0'))
+                .arg(record.size, 8, 16, QLatin1Char('0'))
+                .toUpper();
+        appendResource(resources, ModuleFormat::XBE, QStringLiteral("XPR_RESOURCE_METADATA"),
+                       label + QStringLiteral(".txt"),
+                       xprFileOffset + quint64(record.recordOffset), summary.toUtf8(),
+                       baseId + i * 3);
+        appendResource(resources, ModuleFormat::XBE, QStringLiteral("XPR_RESOURCE_DESCRIPTOR"),
+                       label + QStringLiteral(".bin"),
+                       xprFileOffset + quint64(record.recordOffset),
+                       xpr.mid(record.recordOffset, 20), baseId + i * 3 + 1);
+
+        if (record.dataOffset > payloadSize) continue;
+        quint32 endOffset = payloadSize;
+        const auto next = std::upper_bound(dataOffsets.cbegin(), dataOffsets.cend(),
+                                           record.dataOffset);
+        if (next != dataOffsets.cend()) endOffset = *next;
+        const quint32 dataSize = endOffset - record.dataOffset;
+        appendResource(resources, ModuleFormat::XBE,
+                       QStringLiteral("XPR_RESOURCE_") + kind,
+                       label + QStringLiteral("_payload.bin"),
+                       xprFileOffset + quint64(headerSize) + record.dataOffset,
+                       xpr.mid(qsizetype(headerSize + record.dataOffset), qsizetype(dataSize)),
+                       baseId + i * 3 + 2);
+    }
 }
 
 QString certificateSummary(quint32 titleId, const QString& title, quint32 allowedMedia,
